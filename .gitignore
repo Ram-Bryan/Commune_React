@@ -1,0 +1,116 @@
+# ============================================================
+# Build output (Ant) — the "built files" making the repo huge
+# ============================================================
+build/
+dist/
+out/
+target/
+bin/
+*.war
+*.ear
+*.class
+*.jar
+build-file/
+arbiochem-war/web/build/
+arbiochem-war/web/dist/
+arbiochem-war/web/WEB-INF/classes/
+arbiochem-war/web/dateBuild.txt
+
+
+# ============================================================
+# IDE / editor files
+# ============================================================
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+.metadata/
+*.launch
+*.swp
+*~
+
+# ============================================================
+# OS junk
+# ============================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================================
+# Logs / temp
+# ============================================================
+*.log
+logs/
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# ============================================================
+# Python leftovers (you have .pyc files)
+# ============================================================
+__pycache__/
+*.pyc
+*.pyo
+
+# ============================================================
+# Secrets / local config — DO NOT COMMIT
+# ============================================================
+.env
+*.env
+
+# ============================================================
+# Flashed / generated report files (Jasper)
+# ============================================================
+*.jasper
+arbiochem-war/web/dateBuild.txt
+
+# ============================================================
+# C# / .NET build artifacts
+# ============================================================
+# Sorties de compilation
+[Dd]ebug/
+[Rr]elease/
+**/bin/
+**/obj/
+**/out/
+dotnet/publish/
+**/publish/
+**/TestResults/
+**/BenchmarkDotNet.Artifacts/
+
+# Fichiers générés par MSBuild / NuGet
+**/project.assets.json
+**/project.nuget.cache
+**/*.nuget.g.props
+**/*.nuget.g.targets
+**/*.dll
+**/*.pdb
+**/*.mdb
+**/*.cache
+**/*.sourcelink.json
+**/*.deps.json
+**/*.runtimeconfig.json
+**/*.staticwebassets.endpoints.json
+**/*.staticwebassets.runtime.json
+
+# Couverture et résultats de tests
+*.coverage
+*.coveragexml
+*.trx
+TestResults/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.rsuser
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.DotSettings.user
+*.nupkg
+*.snupkg
