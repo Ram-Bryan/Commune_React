@@ -114,3 +114,5 @@ TestResults/
 *.DotSettings.user
 *.nupkg
 *.snupkg
+
+docs/cinema
