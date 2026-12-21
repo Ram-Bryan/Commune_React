@@ -28,8 +28,8 @@ public class UserEJBBean implements UserEJB {
     private MapUtilisateurServiceDirection u;
     private MapUtilisateur uVue;
     private String type;
-    private String home_page = "commune/actes/liste.jsp";
-    private String homePageUrl = "commune/actes/liste.jsp";
+    private String home_page = "commune/dashboard.jsp";
+    private String homePageUrl = "commune/dashboard.jsp";
     private String langue = "fr";
     private Map<String, String> mapTraduction = new HashMap<String, String>();
     private ActionRole[] actionRole = new ActionRole[0];
@@ -92,7 +92,7 @@ public class UserEJBBean implements UserEJB {
             uVue = u;
             this.type = u.getIdrole();
             this.actionRole = uVue.getActionRoles(c);
-            this.home_page = "commune/actes/liste.jsp";
+            this.home_page = "commune/dashboard.jsp";
             this.homePageUrl = this.home_page;
             if (this.langue == null || this.langue.isEmpty()) this.langue = "fr";
             this.mapTraduction = new HashMap<String, String>();

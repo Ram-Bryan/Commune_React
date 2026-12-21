@@ -302,7 +302,7 @@ INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM0501', 'Liste', 'home', '/module.jsp?but=commune/logements/liste.jsp', 1, 3, 'MNDNCOMM05');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
+VALUES ('MNDNCOMM06', 'Tableau de bord', 'dashboard', '/module.jsp?but=commune/dashboard.jsp', 6, 2, 'MNDNCOMM');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM07', 'Types d''acte', 'list', '/module.jsp?but=commune/typeactes/liste.jsp', 7, 2, 'MNDNCOMM');

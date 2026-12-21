@@ -24,7 +24,7 @@
         session.setAttribute("lien", "module.jsp");
         session.setAttribute("menu", "commune");
 
-        String destination = "module.jsp?but=commune/actes/liste.jsp";
+        String destination = "module.jsp?but=commune/dashboard.jsp";
         Object pageName = session.getAttribute("pageName");
         if (pageName != null) {
             String p = String.valueOf(pageName).trim();

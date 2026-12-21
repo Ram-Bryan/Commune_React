@@ -6,6 +6,10 @@
 <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 <aside class="sidebar" aria-label="Navigation principale">
     <nav>
+        <section class="nav-section" aria-label="Vue d’ensemble">
+            <h2 class="side-title">Vue d’ensemble</h2>
+            <a href="<%=base%>commune/dashboard.jsp"><span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg></span>Tableau de bord</a>
+        </section>
         <section class="nav-section" aria-label="Territoire">
             <h2 class="side-title">Territoire</h2>
             <a href="<%=base%>commune/communes/liste.jsp"><span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/></svg></span>Communes</a>

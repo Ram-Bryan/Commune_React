@@ -18,7 +18,7 @@
         <button class="header-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" data-sidebar-toggle>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
-        <a class="brand" href="<%=ctx%>/pages/module.jsp?but=commune/actes/liste.jsp">
+        <a class="brand" href="<%=ctx%>/pages/module.jsp?but=commune/dashboard.jsp">
             <span class="brand-mark" aria-hidden="true">
                 <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6M8 10h.01M12 10h.01M16 10h.01"/></svg>
             </span>

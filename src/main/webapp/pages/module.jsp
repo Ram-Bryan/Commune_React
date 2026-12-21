@@ -4,7 +4,7 @@
 <%
     String but = (String) request.getParameter("but");
     if (but == null || but.trim().isEmpty()) {
-        but = "commune/actes/liste.jsp";
+        but = "commune/dashboard.jsp";
     }
     String langue = request.getParameter("langue");
     if (langue != null && !langue.trim().isEmpty()) {
