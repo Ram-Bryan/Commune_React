@@ -1,114 +1,53 @@
-
-<%@page import="bean.TypeObjet"%>
-<%@page import="mg.cnaps.configuration.Configuration"%>
-<%@page import="user.*"%>
-<%@ page import="utilitaire.*" %>
-<%@ page import="bean.CGenUtil" %>
-<%@ page import="lc.Direction" %>
-<%@ page import="java.net.InetAddress" %>
-<%@ page import="chatbot.ChatBot" %>
-<%@ page import="utils.ConstanteAsync" %>
-<%@ page import="java.io.FileReader" %>
+<%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
+<%@ page import="user.UserEJB" %>
+<%@ page import="user.UserEJBBean" %>
+<%@ page import="historique.MapUtilisateur" %>
 <%
-    UserEJB u = new UserEJBBean();
-    String username = null;
-    String pwd = null;
-    String interim = null;
-    String service = null;
-    historique.MapUtilisateur ut = null;
-    String lien;
-    String queryString;
-    String ip = null;
-    String host = null;
-    String mot_vide = "";
-    String mot_avec_espace = "mot espace";
-    String mot = "mot";
-    String mot_null = null;
-    Configuration[] configo = null;
-    String escale=null;
-    String idPoint = "";
-
-%>
-
-<%    try {
-    
-        username = request.getParameter("identifiant");
-        pwd = request.getParameter("passe");
-        escale = request.getParameter("escale");
-        interim = request.getParameter("interim");
-        service = request.getParameter("service");
-        idPoint = ConstanteAsync.MAGAGIN;
-        //u = UserEJBClient.lookupUserEJBBeanLocal();
-        
-        u.testLogin(username, pwd, interim, service);
-        String langue = "fr";
-        if (request.getParameter("langue") != null && !request.getParameter("langue").isEmpty()) langue = request.getParameter("langue");
-        u.setLangue(langue);
-        if (langue.equalsIgnoreCase("fr")==false){
-            String filePath = request.getServletContext().getRealPath("/traduction.txt");
-            u.setMapTraduction(MultiLangue.fileToHash(new FileReader(filePath)));
+    try {
+        String username = request.getParameter("identifiant");
+        String pwd = request.getParameter("passe");
+        if (username == null || username.trim().isEmpty() || pwd == null || pwd.isEmpty()) {
+            throw new Exception("Identifiant et mot de passe obligatoires");
         }
-        session.setAttribute("langue",langue);
-        configo = u.findConfiguration();
+        UserEJBBean u = new UserEJBBean();
+        u.testLogin(username, pwd, request.getParameter("interim"), request.getParameter("service"));
+        String langue = request.getParameter("langue");
+        if (langue == null || langue.trim().isEmpty()) {
+            langue = "fr";
+        }
+        u.setLangue(langue);
+        session.setAttribute("langue", langue);
+        session.setAttribute("lang", langue);
         session.setMaxInactiveInterval(216000);
         session.setAttribute("u", u);
-        session.setAttribute("config", configo);
-        ut = u.getUser();
-        TypeObjet crd = new TypeObjet();
-        crd.setNomTable("LOG_DIRECTION");
-        crd.setId(ut.getAdruser());
-        System.out.println("AVANT MIDATY LOG DIR "+utilitaire.Utilitaire.heureCouranteHMS());
-        TypeObjet[] ret = (TypeObjet[]) CGenUtil.rechercher(crd, null, null, "");
-        System.out.println("APRESSS MIDATY LOG DIR "+utilitaire.Utilitaire.heureCouranteHMS());
-        session.setAttribute("entmenu", "_all-skins");
-        session.setAttribute("langue", "fr");
-        lien = "module.jsp";
-        if(session.getAttribute("pageName") != null){
-            String pageName = session.getValue("pageName").toString();
-            if(!pageName.equals("")){
-               lien = pageName; 
+        MapUtilisateur ut = u.getUser();
+        session.setAttribute("lien", "module.jsp");
+        session.setAttribute("menu", "commune");
+
+        String destination = "module.jsp?but=commune/actes/liste.jsp";
+        Object pageName = session.getAttribute("pageName");
+        if (pageName != null) {
+            String p = String.valueOf(pageName).trim();
+            if (!p.isEmpty() && !p.equalsIgnoreCase("index.jsp") && !p.equalsIgnoreCase("testLogin.jsp")
+                    && !p.equalsIgnoreCase("module.jsp")) {
+                String qs = request.getQueryString();
+                destination = "module.jsp?but=" + p + (qs == null || qs.isEmpty() ? "" : "&" + qs);
             }
-        }        
-        queryString = "but="+u.findHomePageServices(u.getUser().getIdrole());
-        String queryURL = request.getQueryString();
-        if(queryURL != null && !queryURL.equals("")){
-
-            queryString = queryURL;
         }
-        if (ret.length > 0) {
-            session.setAttribute("dirlib", ret[0].getVal());
-            u.setIdDirection(ret[0].getVal());
-        }
-        else{
-            session.setAttribute("dirlib","%");
-        }
-        session.setAttribute("dir","%");
-        session.setAttribute("lien", lien);
-        String menu = "admin.jsp";
-        session.setAttribute("menu", menu);
-        try{
-            ChatBot.triggerSessionEndpoint(ConstanteAsync.ADK_URL);
-        }
-        catch (Exception e){
-            System.out.println("ADK Server for OCR NOT RUNNING, please consult Ms.Fits");
-            e.printStackTrace();
-        }
-
-        out.println("<script language='JavaScript'> document.location.replace('" + lien + "?" + queryString + "');</script>");
-        
-    } catch (Exception e) {
-
-        e.printStackTrace();
+        session.removeAttribute("pageName");
 %>
 <script language="JavaScript">
-    alert('<%=e.getMessage() %>');
+    document.location.replace("<%=destination%>");
+</script>
+<%
+    } catch (Exception e) {
+        String msg = e.getMessage() == null ? "Erreur de connexion" : e.getMessage();
+        msg = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+%>
+<script language="JavaScript">
+    alert('<%=msg%>');
     history.back();
 </script>
 <%
-        return;
     }
 %>
-
-
-
-<script language='JavaScript'> document.location.replace('<%=lien%>?"<%=queryString%>');</script>

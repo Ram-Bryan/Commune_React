@@ -1,111 +1,59 @@
 <%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
-<%@page import="javax.ejb.ConcurrentAccessTimeoutException"%>
-<%@page import="user.UserEJB"%>
+<%@ page import="user.UserEJB" %>
 <%@ page import="utilitaire.*" %>
-
 <%
-    try {
-
-        String but = "index.jsp";
-        String lien = "module.jsp";
-        String lienContenu = "index.jsp";
-        String menu = "elements/menu/";
-        String langue = "";
-        if (request.getParameter("langue") != null) {
-            session.setAttribute("langue", (String) request.getParameter("langue"));
-        }
-        langue = (String) session.getAttribute("langue");
-%>
-<%@include file="security-login.jsp"%>
-<%    if (session.getAttribute("lien") != null) {
-        lien = (String) session.getAttribute("lien");
+    String but = (String) request.getParameter("but");
+    if (but == null || but.trim().isEmpty()) {
+        but = "commune/actes/liste.jsp";
     }
-    if (request.getParameter("idmenu") != null) {
-        session.setAttribute("lien", lien);
-        session.setAttribute("menu", (String) request.getParameter("idmenu"));
+    String langue = request.getParameter("langue");
+    if (langue != null && !langue.trim().isEmpty()) {
+        session.setAttribute("langue", langue);
+        session.setAttribute("lang", langue);
     }
-    if ((request.getParameter("but") != null) && session.getAttribute("u") != null) {
-        but = request.getParameter("but");
-    } else {%>
-<script language="JavaScript">
-    alert("Veuillez vous connecter pour acceder a ce contenu");
-    document.location.replace("${pageContext.request.contextPath}/index.jsp");
-</script>
-<% }
 %>
+<%@ include file="security-login.jsp" %>
 <%
-    UserEJB user = (UserEJB) request.getSession().getAttribute("u");
-    String favicon = user.getMaSociete().getFavicon();
+    if (session.getAttribute("u") == null) {
+        return;
+    }
+    session.setAttribute("lien", "module.jsp");
+    UserEJB user = (UserEJB) session.getAttribute("u");
 %>
 <!DOCTYPE html>
-<html>
-    <head>
-        <!--<meta charset="UTF-8">-->
-        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-15">
-        <title>ERP-Prospection</title>
-        <!-- Tell the browser to be responsive to screen width -->
-        <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
-        <jsp:include page='elements/css.jsp'/>
-        <script type="module" src="${pageContext.request.contextPath}/assets/js/breadcrumb/breadcrumb.js"></script>
-        <link rel="icon" type="image/png" href="${pageContext.request.contextPath}/<%=favicon%>">
-        <script src="${pageContext.request.contextPath}/dist/js/chart.js"></script>
-    </head>
-    <body class="skin-yellow-light sidebar-mini">
-        <!-- Loader  -->
-        <div id="loader" style="display: none;" class="loading-state">
-            <div class="loading"></div>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Commune - Gestion</title>
+    <jsp:include page="elements/css.jsp"/>
+</head>
+<body>
+<div class="wrapper">
+    <jsp:include page="elements/header.jsp"/>
+    <jsp:include page="elements/menu/module.jsp"/>
+    <main id="butjsp">
+        <%
+            try {
+        %>
+        <jsp:include page="<%=but%>"/>
+        <%
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? "Erreur d'affichage" : e.getMessage();
+                msg = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+        %>
+        <div class="content-wrapper">
+            <div class="alert"><%=msg%></div>
         </div>
-
-        <!-- Site wrapper -->
-        <div class="wrapper" style="max-width:none !important;padding: 0 !important;">
-            <!-- Header -->
-            <jsp:include page='elements/header.jsp'/>
-            <!-- =============================================== -->
-            <!-- chatbot -->
-            <jsp:include page='Chatbot/chat.jsp'/>
-            <!-- Menu Gauche -->
-            <jsp:include page='elements/menu/module.jsp'/>
-            <!-- =============================================== -->
-            <!-- Content -->
-            <% try {%>
-            <div id="butjsp"> <jsp:include page="<%=but%>"/></div>
-            <% } catch (Exception e) {%>
-            <script language="JavaScript"> alert('<%=e.getMessage().toUpperCase()%>');
-                history.back();</script>
-                <%
-                    }
-                %>
-            <!-- =============================================== -->
-            <!-- Modal d'apercu de fichier partage : fournit openPreview() a toutes les pages -->
-            <jsp:include page='elements/apercu-fichier.jsp'/>
-            <!-- =============================================== -->
-            <!-- Footer -->
-            <jsp:include page='elements/footer.jsp'/>
-            <!-- =============================================== -->
-            <!-- Panel -->
-<%--            <jsp:include page='elements/panel.jsp'/>--%>
-            <!-- =============================================== -->
-        </div>
-        <!-- ./wrapper -->
-        <jsp:include page='elements/js.jsp'/>
-        <script>
-
-            runWScommunication('<%=user.getUser().getTuppleID()%>');
-        </script>
-        <script src="${pageContext.request.contextPath}/apjplugins/champcalcul.js" defer></script>      
-        <script src="${pageContext.request.contextPath}/apjplugins/champdate.js" defer></script>      
-        <script src="${pageContext.request.contextPath}/apjplugins/champautocomplete.js" defer></script>
-        <script src="${pageContext.request.contextPath}/apjplugins/addLine.js" defer></script>
-        <script src="${pageContext.request.contextPath}/apjplugins/moreAction.js" defer></script>
         <script language="JavaScript">
-
+            alert('<%=msg%>');
         </script>
-    </body>
-    <script>
-    </script>
+        <%
+            }
+        %>
+    </main>
+    <jsp:include page="elements/footer.jsp"/>
+</div>
+<jsp:include page="elements/js.jsp"/>
+</body>
 </html>
-<%
-    } catch (ConcurrentAccessTimeoutException e) {
-        out.println("<script language='JavaScript'> document.location.replace('/cnaps-war/');</script>");
-    }
-%>

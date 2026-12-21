@@ -1,88 +1,50 @@
 <%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
-<%@page import="javax.ejb.ConcurrentAccessTimeoutException"%>
-<%@page import="user.UserEJB"%>
-<%@ page import="utilitaire.*" %>
-
+<%@ page import="user.UserEJB" %>
 <%
-    try {
-
-        String but = "index.jsp";
-        String lien = "module.jsp";
-        String lienContenu = "index.jsp";
-        String menu = "elements/menu/";
-        String langue = "";
-        if (request.getParameter("langue") != null) {
-            session.setAttribute("langue", (String) request.getParameter("langue"));
-        }
-        langue = (String) session.getAttribute("langue");
-%>
-<%@include file="security-login.jsp"%>
-<%    if (session.getAttribute("lien") != null) {
-    lien = (String) session.getAttribute("lien");
-}
-    if (request.getParameter("idmenu") != null) {
-        //session.setAttribute("lien", lien);
-        session.setAttribute("menu", (String) request.getParameter("idmenu"));
+    String but = request.getParameter("but");
+    if (but == null || but.trim().isEmpty()) {
+        but = "commune/actes/liste.jsp";
     }
-    if ((request.getParameter("but") != null) && session.getAttribute("u") != null) {
-        but = request.getParameter("but");
+    String langue = request.getParameter("langue");
+    if (langue != null && !langue.trim().isEmpty()) {
+        session.setAttribute("langue", langue);
+        session.setAttribute("lang", langue);
     }
-    else {%>
-<script language="JavaScript">
-    alert("Veuillez vous connecter pour acceder a ce contenu");
-    document.location.replace("${pageContext.request.contextPath}/index.jsp");
-</script>
-<% }
 %>
-
+<%@ include file="security-login.jsp" %>
+<%
+    if (session.getAttribute("u") == null) {
+        return;
+    }
+    session.setAttribute("lien", "module.jsp");
+%>
 <!DOCTYPE html>
-<html>
-<%--<jsp:include page='elements/css.jsp'/>--%>
-
-<style>
-    .modal-content {
-        max-height: 90vh;
-        overflow: auto;
-        padding: 0 !important;
-    }
-
-    .modal-dialog.modal-dialog-centered {
-        margin-top: 0;
-        background-color: var(--Background-primaire);
-        border-radius: var(--Bases-4-space-2);
-        position: relative;
-    }
-
-    #linkModal {
-        padding: 20rem 0 0 !important;
-        overflow-y: hidden;
-    }
-
-</style>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Commune</title>
+    <jsp:include page="elements/css.jsp"/>
+</head>
 <body>
-<!-- Site wrapper -->
-    <% try {%>
-     <jsp:include page="<%=but%>"/>
-
-    <% } catch (Exception e) {%>
-    <script language="JavaScript"> alert('<%=e.getMessage().toUpperCase()%>');
-    history.back();</script>
+<div class="content-wrapper">
+    <%
+        try {
+    %>
+    <jsp:include page="<%=but%>"/>
+    <%
+        } catch (Exception e) {
+            String msg = e.getMessage() == null ? "Erreur d'affichage" : e.getMessage();
+            msg = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+    %>
+    <div class="alert"><%=msg%></div>
+    <script language="JavaScript">
+        alert('<%=msg%>');
+    </script>
     <%
         }
     %>
-
-
-
-    <%
-        UserEJB user = (UserEJB) request.getSession().getAttribute("u");
-    %>
-
-
+</div>
+<jsp:include page="elements/js.jsp"/>
 </body>
-
 </html>
-<%
-    } catch (ConcurrentAccessTimeoutException e) {
-        out.println("<script language='JavaScript'> document.location.replace('/cnaps-war/');</script>");
-    }
-%>
