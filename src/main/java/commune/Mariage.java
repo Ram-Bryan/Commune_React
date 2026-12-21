@@ -1,6 +1,7 @@
 package commune;
 
 import bean.ClassMAPTable;
+import bean.CGenUtil;
 import java.sql.Connection;
 import java.sql.Date;
 
@@ -88,6 +89,26 @@ public class Mariage extends ClassMAPTable {
 
     public void setIdactefin(String idactefin) {
         this.idactefin = idactefin;
+    }
+
+    @Override
+    public void controler(Connection c) throws Exception {
+        if (idconjoint1 == null || idconjoint2 == null || idconjoint1.equals(idconjoint2)) {
+            throw new Exception("Un mariage exige deux conjoints distincts.");
+        }
+        if (datedebut == null) throw new Exception("La date de début du mariage est obligatoire.");
+        verifierConjointLibre(idconjoint1, c);
+        verifierConjointLibre(idconjoint2, c);
+    }
+
+    private void verifierConjointLibre(String idPersonne, Connection c) throws Exception {
+        Mariage filtre = new Mariage();
+        Mariage[] ouverts = (Mariage[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idactefin IS NULL AND (idconjoint1='" + idPersonne
+                        + "' OR idconjoint2='" + idPersonne + "')");
+        if (ouverts != null && ouverts.length > 0) {
+            throw new Exception("Un conjoint possède déjà un mariage ouvert.");
+        }
     }
 
 }

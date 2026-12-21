@@ -4,9 +4,12 @@ import bean.ClassEtat;
 import bean.ClassMAPTable;
 import bean.ResultatEtSomme;
 import bean.ValidationException;
+import commune.Personne;
+import commune.Residence;
 import historique.MapUtilisateur;
 import historique.MapUtilisateurServiceDirection;
 import java.sql.Connection;
+import java.sql.Date;
 import java.util.HashMap;
 import java.util.Map;
 import javax.servlet.http.HttpServletRequest;
@@ -65,6 +68,10 @@ public interface UserEJB {
     Object createObject(ClassMAPTable o, String action) throws Exception;
     Object createObject(ClassMAPTable o, Connection c) throws Exception;
     Object createObject(ClassMAPTable[] o) throws Exception;
+    Personne createPersonneComplete(Personne personne, Residence reprise, boolean acteNaissance,
+            String idCommune, String idDemandeur, Date dateActe) throws Exception;
+    String exporterGeoJson(String niveau, String idParent) throws Exception;
+    void enregistrerGeoJson(String niveau, String id, String geoJson) throws Exception;
     Object createObjectMultiple(ClassMAPTable mere, String colonneMere, ClassMAPTable[] fille) throws Exception;
     Object createObjectMultiple(ClassMAPTable mere, String colonneMere, ClassMAPTable[] fille, Connection c) throws Exception;
     void createObjectFilleMultiple(String idMere, String colonneMere, ClassMAPTable[] fille) throws Exception;

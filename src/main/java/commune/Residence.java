@@ -1,6 +1,7 @@
 package commune;
 
 import bean.ClassMAPTable;
+import bean.CGenUtil;
 import java.sql.Connection;
 import java.sql.Date;
 
@@ -88,6 +89,27 @@ public class Residence extends ClassMAPTable {
 
     public void setIdactedebut(String idactedebut) {
         this.idactedebut = idactedebut;
+    }
+
+    @Override
+    public void controler(Connection c) throws Exception {
+        if (idpersonne == null || idlogement == null || datedebut == null) {
+            throw new Exception("Une résidence exige une personne, un logement et une date de début.");
+        }
+        Personne personne = new Personne();
+        personne.setId(idpersonne);
+        Personne[] personnes = (Personne[]) CGenUtil.rechercher(personne, null, null, c, "");
+        if (personnes == null || personnes.length == 0) throw new Exception("La personne de la résidence n'existe pas.");
+        if (personnes[0].getDatenaissance() != null && datedebut.before(personnes[0].getDatenaissance())) {
+            throw new Exception("La résidence ne peut pas commencer avant la naissance de la personne.");
+        }
+        Residence filtre = new Residence();
+        filtre.setIdpersonne(idpersonne);
+        Residence[] ouvertes = (Residence[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND datefin IS NULL");
+        if (ouvertes != null && ouvertes.length > 0) {
+            throw new Exception("La personne possède déjà une résidence actuelle.");
+        }
     }
 
 }

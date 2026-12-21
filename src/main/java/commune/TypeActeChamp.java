@@ -1,6 +1,7 @@
 package commune;
 
 import bean.ClassMAPTable;
+import bean.CGenUtil;
 import java.sql.Connection;
 
 public class TypeActeChamp extends ClassMAPTable {
@@ -69,6 +70,24 @@ public class TypeActeChamp extends ClassMAPTable {
 
     public void setObligatoire(int obligatoire) {
         this.obligatoire = obligatoire;
+    }
+
+    @Override
+    public void controler(Connection c) throws Exception {
+        boolean connu = false;
+        for (String nom : NOMS_CHAMPS) if (nom.equals(nomchamp)) connu = true;
+        if (!connu) throw new Exception("Le champ configuré n'est pas pris en charge.");
+        if (obligatoire != 0 && obligatoire != 1) throw new Exception("Le caractère obligatoire doit valoir 0 ou 1.");
+        TypeActe type = new TypeActe();
+        type.setId(idtypeacte);
+        TypeActe[] types = (TypeActe[]) CGenUtil.rechercher(type, null, null, c, "");
+        if (types == null || types.length == 0) throw new Exception("Le type d'acte configuré n'existe pas.");
+    }
+
+    @Override
+    public int updateObject(String refUser, Connection c) throws Exception {
+        controler(c);
+        return super.updateObject(refUser, c);
     }
 
 

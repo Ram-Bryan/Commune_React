@@ -116,6 +116,46 @@ public class TypeActe extends ClassMAPTable {
         this.ciblepossible = ciblepossible;
     }
 
+    @Override
+    public void controler(Connection c) throws Exception {
+        if (nom == null || nom.trim().isEmpty()) throw new Exception("Le nom du type d'acte est obligatoire.");
+        boolean operationConnue = false;
+        for (String valeur : OPERATIONS) {
+            if (valeur.equals(operation)) operationConnue = true;
+        }
+        if (!operationConnue) throw new Exception("L'opération du type d'acte n'est pas reconnue.");
+        if (prix < 0) throw new Exception("Le tarif ne peut pas être négatif.");
+        if (personnesmin < 1) throw new Exception("Le nombre minimum de personnes doit être positif.");
+        if (personnesmax > 0 && personnesmax < personnesmin) {
+            throw new Exception("Le nombre maximum doit être supérieur ou égal au minimum.");
+        }
+        if (ageminimum < 0 || dureevaliditemois < 0) {
+            throw new Exception("L'âge minimum et la durée de validité ne peuvent pas être négatifs.");
+        }
+        if (ciblepossible != 0 && ciblepossible != 1) {
+            throw new Exception("Le champ cible possible doit valoir 0 ou 1.");
+        }
+    }
+
+    @Override
+    public int updateObject(String refUser, Connection c) throws Exception {
+        controler(c);
+        return super.updateObject(refUser, c);
+    }
+
+    @Override
+    public void controlerDelete(Connection c) throws Exception {
+        Acte acte = new Acte();
+        acte.setIdtypeacte(id);
+        Acte[] actes = (Acte[]) bean.CGenUtil.rechercher(acte, null, null, c, "");
+        if (actes != null && actes.length > 0) throw new Exception("Ce type d'acte est déjà utilisé.");
+
+        TypeActeChamp champ = new TypeActeChamp();
+        champ.setIdtypeacte(id);
+        TypeActeChamp[] champs = (TypeActeChamp[]) bean.CGenUtil.rechercher(champ, null, null, c, "");
+        if (champs != null && champs.length > 0) throw new Exception("Ce type d'acte possède des champs configurés.");
+    }
+
 
     public static final String[] OPERATIONS = {
         "NAISSANCE", "DECES", "MARIAGE", "DIVORCE", "RESIDENCE",
