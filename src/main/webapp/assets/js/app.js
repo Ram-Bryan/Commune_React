@@ -1,6 +1,7 @@
 /* Fonctions utilitaires minimales pour les formulaires APJ (sans jQuery). */
 (function () {
     window.datepicker = function () { /* saisie manuelle au format jj/mm/aaaa */ };
+    window.synchro = window.calculer = window.dependantewithtiret = window.uploadFormWS = function () {};
 
     window.CocheToutCheckbox = window.CocherToutCheckBox = function (master, name) {
         var form = master.form || document;
@@ -118,11 +119,13 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         updateCounters();
+        document.addEventListener('input', function(e) { var row=e.target.closest && e.target.closest('tr[id^=ligne-multiple-]'); if(row){ var cb=row.querySelector('input[type=checkbox][name=ids]'); if(cb) cb.checked=true; } });
+        document.addEventListener('change', function(e) { var row=e.target.closest && e.target.closest('tr[id^=ligne-multiple-]'); if(row){ var cb=row.querySelector('input[type=checkbox][name=ids]'); if(cb) cb.checked=true; } });
         // Les boutons de ligne "Supprimer" du framework portent name="acte" value="deleteFille".
         var forms = document.querySelectorAll('form');
         for (var i = 0; i < forms.length; i++) {
             (function (form) {
-                form.addEventListener('submit', function () {
+                form.addEventListener('submit', function (event) {
                     var submitter = document.activeElement;
                     if (submitter && submitter.name === 'acte' && submitter.value === 'deleteFille' &&
                         !form.querySelector('input[type=checkbox][name=ids]:checked')) {

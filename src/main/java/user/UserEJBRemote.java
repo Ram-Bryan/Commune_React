@@ -1,8 +1,5 @@
 package user;
 
-import javax.ejb.Remote;
-
-/** Interface distante minimale (non utilisée par l'application Commune). */
-@Remote
+/** Interface distante conservée pour compatibilité source, sans API EJB côté Tomcat. */
 public interface UserEJBRemote {
 }

@@ -20,5 +20,5 @@
     <a href="<%=base%>commune/actepersonnes/liste.jsp">Actes - Personnes</a>
     <a href="<%=base%>commune/typeactes/liste.jsp">Types d'actes</a>
     <a href="<%=base%>commune/typeactechamps/liste.jsp">Champs type d'acte</a>
-    <a href="<%=base%>commune/typeactenecessaires/liste.jsp">Types n&eacute;cessaires</a>
+    <a href="<%=base%>commune/typeactecessaires/liste.jsp">Types n&eacute;cessaires</a>
 </aside>

@@ -275,42 +275,40 @@ VALUES ('MNDNCOMM', 'Commune', 'home', NULL, 10, 1, NULL);
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM01', 'Actes', 'file', NULL, 1, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0101', 'Liste', 'file', '/module.jsp?but=/Pages/Actes/Index.cshtml', 1, 3, 'MNDNCOMM01');
+VALUES ('MNDNCOMM0101', 'Liste', 'file', '/module.jsp?but=commune/actes/liste.jsp', 1, 3, 'MNDNCOMM01');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0102', 'Saisie', 'file', '/module.jsp?but=/Pages/Actes/Saisie.cshtml', 2, 3, 'MNDNCOMM01');
+VALUES ('MNDNCOMM0102', 'Saisie', 'file', '/module.jsp?but=commune/actes/saisie.jsp', 2, 3, 'MNDNCOMM01');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM02', 'Personnes', 'user', NULL, 2, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0201', 'Liste', 'user', '/module.jsp?but=/Pages/Personnes/Index.cshtml', 1, 3, 'MNDNCOMM02');
+VALUES ('MNDNCOMM0201', 'Liste', 'user', '/module.jsp?but=commune/personnes/liste.jsp', 1, 3, 'MNDNCOMM02');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0202', 'Saisie', 'user', '/module.jsp?but=/Pages/Personnes/Saisie.cshtml', 2, 3, 'MNDNCOMM02');
+VALUES ('MNDNCOMM0202', 'Saisie', 'user', '/module.jsp?but=commune/personnes/saisie.jsp', 2, 3, 'MNDNCOMM02');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM03', 'Communes', 'folder', NULL, 3, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0301', 'Liste', 'folder', '/module.jsp?but=/Pages/Communes/Index.cshtml', 1, 3, 'MNDNCOMM03');
+VALUES ('MNDNCOMM0301', 'Liste', 'folder', '/module.jsp?but=commune/communes/liste.jsp', 1, 3, 'MNDNCOMM03');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM04', 'Fokontany', 'group', NULL, 4, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0401', 'Liste', 'group', '/module.jsp?but=/Pages/Fokontany/Index.cshtml', 1, 3, 'MNDNCOMM04');
+VALUES ('MNDNCOMM0401', 'Liste', 'group', '/module.jsp?but=commune/fokontany/liste.jsp', 1, 3, 'MNDNCOMM04');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM05', 'Logements', 'home', NULL, 5, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0501', 'Liste', 'home', '/module.jsp?but=/Pages/Logements/Index.cshtml', 1, 3, 'MNDNCOMM05');
+VALUES ('MNDNCOMM0501', 'Liste', 'home', '/module.jsp?but=commune/logements/liste.jsp', 1, 3, 'MNDNCOMM05');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM06', 'Tableau de bord', 'bar-chart', '/module.jsp?but=/Pages/Index.cshtml', 6, 2, 'MNDNCOMM');
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM0601', 'Carte', 'map', '/module.jsp?but=/Pages/Carte.cshtml', 1, 3, 'MNDNCOMM06');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM07', 'Types d''acte', 'list', '/module.jsp?but=/Pages/TypeActes/Index.cshtml', 7, 2, 'MNDNCOMM');
+VALUES ('MNDNCOMM07', 'Types d''acte', 'list', '/module.jsp?but=commune/typeactes/liste.jsp', 7, 2, 'MNDNCOMM');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-VALUES ('MNDNCOMM08', 'Saisie Residence', 'list', '/module.jsp?but=/Pages/Residence/Saisie.cshtml', 7, 2, 'MNDNCOMM');
+VALUES ('MNDNCOMM08', 'Saisie Residence', 'list', '/module.jsp?but=commune/residences/liste.jsp', 7, 2, 'MNDNCOMM');
 
 INSERT INTO USERMENU (ID, REFUSER, IDMENU, IDROLE, CODESERVICE, CODEDIR, INTERDIT)
 SELECT 'UMECOMM_' || ID, '*', ID, NULL, NULL, NULL, 0
