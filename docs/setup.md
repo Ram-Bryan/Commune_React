@@ -1,133 +1,165 @@
-## Setup DB:
+# Mise en place et test de l'application Commune
 
-Creer le conteneur docker oracle. Run le conteneur:
+Ce guide décrit le parcours actuellement utilisé : frontend Angular, API REST
+Java/APJ, Oracle 11g et Tomcat 9. Les instructions pour importer un ancien dump,
+utiliser WildFly ou lancer la migration Cinema ne font pas partie de ce parcours.
 
-docker run -d --name oracle --restart unless-stopped --shm-size=1g -p 1521:1521 obsmartsoft/orcl.db.11g:latest
+## Prérequis
 
-sudo systemctl enable docker
+- JDK 17 ou plus récent (le driver `ojdbc17.jar` du backend requiert Java 17+) ;
+- Ant ;
+- Node.js et npm ;
+- Oracle 11g accessible sur le port `1521` ;
+- Tomcat 9 accessible sur le port `8080` (le backend utilise `javax.servlet`).
 
-Ensuite:
+Les jars Java ne sont pas versionnés. Voir [`backend/lib/README.md`](../backend/lib/README.md).
+La configuration JDBC locale se trouve dans
+`backend/src/main/resources/apj.properties`.
 
-docker exec -it oracle bash
+## Démarrer l'environnement existant
+
+Vérifier que le conteneur Oracle existe et est démarré :
+
+```bash
+docker ps --filter name=oracle11g
+```
+
+S'il existe mais est arrêté, le démarrer avec `docker start oracle11g`. Ne pas
+recréer le conteneur ni relancer les scripts de schéma sur une base déjà
+initialisée.
+
+Si Tomcat n'est pas déjà lancé, démarrer le Tomcat 9 local dans un terminal :
+
+```bash
+export TOMCAT_9_HOME="$HOME/Dev/L3/S5/Tomcat_9"
+"$TOMCAT_9_HOME/bin/catalina.sh" run
+```
+
+Le serveur écoute sur `http://localhost:8080`. Garder ce terminal ouvert.
+
+## Construire et déployer l'API
+
+Depuis la racine du dépôt :
+
+```bash
+cd backend
+./build.sh
+```
+
+Le script construit `build/dist/commune.war` et le copie dans le dossier
+`webapps` du Tomcat détecté. Le nom du WAR crée le contexte `/commune`.
+Pour construire le WAR sans le déployer, utiliser `./build.sh --no-deploy`.
+Pour déployer vers un autre Tomcat, passer son dossier `webapps` en argument.
+
+L'API REST de la première tranche est disponible sous
+`http://localhost:8080/commune/api/v1/communes`.
+
+## Vérifier l'API REST
+
+Lister les communes et rechercher Ivandry :
+
+```bash
+curl -i 'http://localhost:8080/commune/api/v1/communes?page=1&pageSize=25'
+curl -i 'http://localhost:8080/commune/api/v1/communes?nom=ivandry&page=1&pageSize=25'
+```
+
+Pour tester le CRUD, créer une commune temporaire :
+
+```bash
+curl -i -X POST 'http://localhost:8080/commune/api/v1/communes' \
+  -H 'Content-Type: application/json' \
+  --data '{"nom":"Commune test temporaire"}'
+```
+
+La réponse attendue est `201` avec un identifiant et un en-tête `Location`.
+Remplacer `<ID>` par l'identifiant reçu :
+
+```bash
+curl -i 'http://localhost:8080/commune/api/v1/communes/<ID>'
+curl -i -X PUT 'http://localhost:8080/commune/api/v1/communes/<ID>' \
+  -H 'Content-Type: application/json' \
+  --data '{"nom":"Commune test modifiée"}'
+curl -i -X DELETE 'http://localhost:8080/commune/api/v1/communes/<ID>'
+curl -i 'http://localhost:8080/commune/api/v1/communes/<ID>'
+```
+
+Résultats attendus : GET `200`, PUT `200`, DELETE `204`, puis GET `404`.
+Les valeurs de `pageSize` acceptées sont `25`, `50`, `100` et `200`. Une
+suppression d'une commune référencée doit répondre `409` ; ne pas supprimer les
+communes de démonstration pour tester ce cas.
+
+## Démarrer et tester le frontend
+
+Dans un autre terminal :
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Ouvrir `http://localhost:4200`. Le proxy Angular transmet `/api` à
+`http://localhost:8080/commune/api`. Le frontend utilise actuellement le vrai
+backend (`USE_MOCK_API = false` dans
+`frontend/src/app/core/api/api.config.ts`). Pour travailler sans backend,
+basculer temporairement cette valeur à `true`.
+
+## Initialiser une nouvelle base uniquement
+
+Ne suivre cette section que pour une nouvelle base vide. L'exécution de
+`4-schema.sql` et `5-seed.sql` n'est pas une procédure de mise à jour et ne doit
+pas être répétée sur un schéma déjà initialisé.
+
+Créer le conteneur si nécessaire :
+
+```bash
+docker run -d --name oracle11g --restart unless-stopped --shm-size=1g \
+  -p 1521:1521 obsmartsoft/orcl.db.11g:latest
+```
+
+Depuis la racine du dépôt, copier les scripts dans le conteneur :
+
+```bash
+docker cp sql/1-init.sql oracle11g:/tmp/1-init.sql
+docker cp sql/2-apj.sql oracle11g:/tmp/2-apj.sql
+docker cp sql/4-schema.sql oracle11g:/tmp/4-schema.sql
+docker cp sql/5-seed.sql oracle11g:/tmp/5-seed.sql
+docker exec -it oracle11g bash
+```
+
+Dans le conteneur, configurer l'environnement Oracle et créer le compte de
+l'application :
+
+```bash
 su - oracle
 export ORACLE_HOME=/u01/app/oracle-product/11.2.0/EE
 export ORACLE_SID=EE
-export PATH=$ORACLE_HOME/bin:$PATH
+export PATH="$ORACLE_HOME/bin:$PATH"
 sqlplus / as sysdba
+```
+
+Dans SQL*Plus, exécuter :
 
 ```sql
-
-STARTUP
-CREATE USER akoho IDENTIFIED BY Akoho123;
-ALTER USER akoho QUOTA UNLIMITED ON USERS;
-GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE, CREATE PROCEDURE, IMP_FULL_DATABASE TO akoho;
-CREATE OR REPLACE DIRECTORY dump_dir AS '/u01/app/oracle/dumps';
-GRANT READ, WRITE ON DIRECTORY dump_dir TO akoho;
-EXIT;
-
+@/tmp/1-init.sql
+EXIT
 ```
 
-
-
-
-mkdir -p /u01/app/oracle/dumps
-exit
-exit
-
-Sur un terminal normal:
-docker cp /path/to/your/file.dmp oracle:/u01/app/oracle/dumps/
-
-docker cp /home/bryan/ITU/S5/Prog/Reprise_code/Akoho/arbiochemstandard_20261002_160451.dmp oracle:/u01/app/oracle/dumps/
-
-Revenir dans docker:
-docker exec -it oracle bash
-su - oracle
-export ORACLE_HOME=/u01/app/oracle-product/11.2.0/EE
-export ORACLE_SID=EE
-export PATH=$ORACLE_HOME/bin:$PATH
-imp akoho/Akoho123 FILE=/u01/app/oracle/dumps/arbiochemstandard_20261002_160451.dmp FROMUSER=arbiochemstandard TOUSER=akoho LOG=import.log
-
-
-Changer la connexion dans `backend/src/main/resources/apj.properties` :
-
-```properties
-apj.connection.url=jdbc:oracle:thin:@localhost:1521:EE
-apj.connection.user=commune
-apj.connection.password=Commune123
-apj.debug=true
-```
-
-Déposer les jars dans `backend/lib/` et `backend/lib/provided/` (voir
-`backend/lib/README.md`), puis construire/déployer :
+Puis, toujours dans le conteneur, exécuter les scripts APJ, schéma et données
+initiales dans cet ordre :
 
 ```bash
-sudo apt install ant
-cd backend
-./build.sh /chemin/vers/tomcat/webapps
+sqlplus commune
 ```
 
+SQL*Plus demande le mot de passe.
 
-## Faire les env de oracle permanet:
-```bash
-cat >> ~/.bash_profile << 'EOF'
-export ORACLE_HOME=/u01/app/oracle-product/11.2.0/EE
-export ORACLE_SID=EE
-export PATH=$ORACLE_HOME/bin:$PATH
-EOF
-```
-Immediatement:
-```bash
-source ~/.bash_profile
+```sql
+@/tmp/2-apj.sql
+@/tmp/4-schema.sql
+@/tmp/5-seed.sql
+EXIT
 ```
 
-
-## Si tomcat Activer tomcat
-Run tomcat sur port 8088:
-cd /home/bryan/Softwares/Tomcat/tomcat-9
-cp conf/server.xml conf/server.xml.bak
-sed -i 's/<Connector port="8080"/<Connector port="8088"/' conf/server.xml
-grep -n 'Connector port' conf/server.xml
-
-export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
-export PATH=$JAVA_HOME/bin:$PATH
-/home/bryan/Softwares/Tomcat/tomcat-9/bin/catalina.sh run
-
-
-## Si wildfly
-export WILDFLY_HOME=/home/bryan/Softwares/Wildfly/wildfly-10
-export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
-export PATH=$JAVA_HOME/bin:$PATH
-$WILDFLY_HOME/bin/standalone.sh -Djboss.http.port=8088
-
-Aller sur:
-http://localhost:8088/commune/
-
-Ensuite on se log avec: 
-Identifiant: admin
-Mot de passe: test
-
-Entrer dans un user oracle:
-docker exec -it <container_name> bash
-docker exec -it oracle bash
-
-su - oracle
-sqlplus commune/Commune123
-
-si startup fait erreur, EXIT sur un terminal normal:
-ps -ef | grep ora_ | grep EE | awk '{print $2}' | xargs -r kill -9
-rm -f $ORACLE_HOME/dbs/lkEE
-rm -f $ORACLE_HOME/dbs/sgadefEE.dbf
-
-revenir en tant que sysdba et fare SHUTDOWN ABORT puis STARTUP et continuer sur les commandes en haut
-sqlplus / as sysdba
-
-(si pas encore fait, il faut export les env, si pas encore fait la commande de bashrc)
-
-## Migration Cinema .NET
-
-Pour lancer la version Cinema hébergée par Kestrel, appliquez `dotnet/sql/data/ddl.sql`, `alea-data.sql`, `alea-remise.sql`, puis `dotnet-invoice-extension.sql` dans Oracle; configurez `CINEMA_ORACLE_CONNECTION_STRING`, exécutez `./dotnet/dotnet.sh deploy`, puis ouvrez `http://localhost:5180` dans votre navigateur. Les scripts SQL de la migration sont copiés sous `dotnet/sql/` et ne sont jamais exécutés par le script .NET.
-
-En tant que sydba faire:
-ALTER SYSTEM SET java_jit_enabled=false;
-
-pour faire des commandes de SIG
+Le mot de passe doit correspondre à celui configuré dans
+`backend/src/main/resources/apj.properties`.

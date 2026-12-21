@@ -93,11 +93,6 @@ function erreurNom(req: HttpRequest<unknown>, body: Record<string, unknown> | nu
   return null;
 }
 
-function nomDejaUtilise(nom: string, idExclu?: string): boolean {
-  const cible = echapper(nom);
-  return communes.some(commune => commune.id !== idExclu && echapper(commune.nom) === cible);
-}
-
 function creerCommune(req: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
   const body = corpsObjet(req);
   const erreurValidation = erreurNom(req, body);
@@ -105,9 +100,6 @@ function creerCommune(req: HttpRequest<unknown>): Observable<HttpEvent<unknown>>
     return erreurValidation;
   }
   const nom = (body?.['nom'] as string).trim();
-  if (nomDejaUtilise(nom)) {
-    return probleme(req, 409, 'Conflit', 'Une commune avec ce nom existe déjà.');
-  }
   const commune: CommuneMock = { id: prochainId(), nom };
   communes.push(commune);
   return repondre(new HttpResponse({
@@ -191,9 +183,6 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
       return erreurValidation;
     }
     const nom = (body?.['nom'] as string).trim();
-    if (nomDejaUtilise(nom, id)) {
-      return probleme(req, 409, 'Conflit', 'Une commune avec ce nom existe déjà.');
-    }
     const commune: CommuneMock = { id, nom };
     communes[index] = commune;
     return repondre(new HttpResponse({ status: 200, body: commune, url: req.url }));

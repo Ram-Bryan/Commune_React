@@ -31,22 +31,23 @@
 
 ## 3. Relier le frontend à l’API
 
-> Aucun endpoint REST n’existe encore côté backend Java : la tranche Commune est
-> branchée sur un **mock local** (`USE_MOCK_API = true` dans
-> `src/app/core/api/api.config.ts`). Il suffira de passer ce drapeau à `false`
-> pour envoyer les requêtes au vrai backend.
+> Première tranche REST implémentée côté backend pour `communes`
+> (`GET/POST/PUT/DELETE /api/v1/communes`). Les autres ressources n’ont pas
+> encore d’endpoint : la tranche Commune est branchée sur le vrai backend
+> (`USE_MOCK_API = false` dans `src/app/core/api/api.config.ts`), le mock local
+> reste disponible en passant ce drapeau à `true`.
 
 - [x] Configurer `HttpClient` (`provideHttpClient`) et le format d’erreur `ApiProblem`
   (`core/api/api-error.ts`).
 - [x] Créer le service HTTP `CommuneService` (`rechercher`, `obtenir`, `creer`,
   `modifier`, `supprimer`).
 - [x] Ajouter l’intercepteur mock temporaire (`core/api/mock-api.interceptor.ts`) :
-  données de seed, recherche, pagination, validation, 404, 409, `Location` au 201.
+  données de seed, recherche, pagination, validation, 404, `Location` au 201.
 - [x] Brancher recherche, tableau paginé et fiche Commune sur le service HTTP.
 - [x] Brancher les formulaires de création et de modification Commune.
 - [x] Gérer les états de chargement, les erreurs et les réponses de validation.
 - [x] Configurer le proxy de développement Angular (`proxy.conf.json` :
-  `/api` → `http://localhost:8088`).
+  `/api` → `http://localhost:8080/commune/api`).
 - [ ] Créer les services HTTP des autres ressources (fokontany, logements,
   types d’actes, actes…).
 - [ ] Raccorder l’authentification et la gestion de session (`JSESSIONID` ou autre).

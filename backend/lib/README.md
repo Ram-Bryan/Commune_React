@@ -8,6 +8,7 @@ nécessaires à la compilation et à l'exécution :
 | Jar | Rôle |
 |---|---|
 | `apj-core.jar` | Framework APJ (`bean.*`, `utilitaire.*`, `affichage.*`, `user.*`) |
+| `apj-core2.jar` | Complément APJ (`utilisateur.ActionRole`, etc.) |
 | `gson-*.jar` | Sérialisation JSON (APJ et API REST) |
 | `ojdbc8.jar` ou `ojdbc17.jar` | Driver Oracle, à choisir selon le JDK utilisé |
 
@@ -16,6 +17,7 @@ nécessaires à la compilation et à l'exécution :
 | Jar | Rôle |
 |---|---|
 | `javax.servlet-api-*.jar` | API Servlet (`javax.servlet`, fournie par Tomcat/WildFly) |
+| `javax.ejb.jar` | API EJB (`javax.ejb.Remote` utilisé par `UserEJBRemote`) |
 | `jsp-api-*.jar` | API JSP si nécessaire à la compilation |
 
 > Le squelette utilise `javax.servlet` (Java EE / Tomcat 9). Ne pas utiliser

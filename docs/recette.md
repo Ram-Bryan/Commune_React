@@ -1,12 +1,13 @@
 # Recette — scénarios du §8
 
-Ce document liste les scénarios de recette de [`projet.md`](projet.md#8-données-de-démonstration-et-recette)
-et l'état de leur vérification.
+Ce document liste les scénarios métier de [`projet.md`](projet.md). Les mentions
+« conforme » et les vérifications en base ci-dessous proviennent d'une ancienne
+implémentation ; elles ne valident pas le backend Java/Angular actuel. Utiliser
+ces scénarios comme critères d'acceptation et les rejouer sur l'API Java avant de
+les déclarer conformes dans ce projet.
 
-Les scripts `data/drop.sql`, `data/4-schema.sql` et `data/5-seed.sql` ont été
-appliqués sans erreur sur la base Oracle 11g locale. La totalité des scénarios
-du §8 (1 à 18) a été rejouée via l'application et vérifiée en base Oracle ; les
-résultats ci-dessous sont conformes aux attentes.
+Les chemins d'anciens scripts et de classes C# mentionnés dans cette recette ne
+sont plus ceux du dépôt actuel ; le schéma courant se trouve dans `sql/`.
 
 | # | Scénario | Résultat attendu | Vérification statique | Exécution Oracle |
 |---|----------|------------------|-----------------------|------------------|

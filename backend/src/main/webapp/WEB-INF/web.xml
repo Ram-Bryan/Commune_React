@@ -6,6 +6,15 @@
 
     <!-- Your main web.xml configuration goes here -->
 
+    <servlet>
+        <servlet-name>communeApiServlet</servlet-name>
+        <servlet-class>commune.api.CommuneServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>communeApiServlet</servlet-name>
+        <url-pattern>/api/v1/communes/*</url-pattern>
+    </servlet-mapping>
+
     <!-- Include the fragments -->
     <absolute-ordering>
         <name>apjconfig</name>

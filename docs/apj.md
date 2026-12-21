@@ -3,6 +3,8 @@
 > **Objet de ce document**
 > Décrire de façon détaillée le fonctionnement du framework **APJ** (originellement Java/JSP/EJB) tel qu'il est utilisé par l'application cinéma **Akoho**, puis son portage **C#/Razor**. On y explique : les classes, les héritages, la couche base de données, la couche affichage, la couche « métier » (EJB), le rôle exact du contrôleur `apresTarif.jsp`, et **chaque point de passage des données** (requête HTTP → objet Java/C# → SQL → base → retour HTML).
 >
+> **Référence historique :** ce document explique APJ à partir d'une ancienne application et de son portage C#. Il ne décrit pas l'architecture actuelle de Commune, qui utilise Angular et une API REST Java. Seules les parties sur les classes APJ Java présentes dans `docs/framework/` sont à utiliser comme référence technique.
+>
 > Le document couvre les deux implémentations :
 > - **Java** de référence : `docs/framework/apj-core/`, `arbiochem-ejb/src/java/`, `arbiochem-war/web/pages/`
 > - **C#** portée : `docs/framework/csharp/NET/src/ApjCore/`, `dotnet/ejb/`, `dotnet/war/`

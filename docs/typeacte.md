@@ -1,6 +1,10 @@
 # Ajouter un type d’acte et son métier
 
-Ce guide explique comment ajouter une ligne de catalogue dans `TYPE_ACTE`, puis comment étendre le code lorsque cette ligne nécessite des règles ou des effets métier nouveaux.
+Ce guide conserve des règles métier et des exemples de l'ancienne implémentation
+C#. Les règles peuvent servir de référence pour le backend Java, mais les
+instructions d'interface et les chemins `.cs` / `.cshtml` ne décrivent pas le
+projet actuel. Vérifier les décisions contre `sql/4-schema.sql`,
+`api/commune-v1.openapi.yaml` et le code Java avant de les appliquer.
 
 ## 1. Distinguer « type d’acte » et « opération métier »
 
@@ -15,9 +19,10 @@ Exemples : deux types distincts peuvent avoir des prix ou des libellés différe
 
 ## 2. Ajouter un type sans nouvelle règle métier
 
-### Depuis l’application
+### Depuis l’application (ancienne version C#)
 
-Le CRUD est déjà disponible dans **Références → Types d’acte → Créer un type** :
+Dans l'ancienne version C#, le CRUD était disponible dans
+**Références → Types d’acte → Créer un type** :
 
 1. Choisir un code stable unique, en majuscules, chiffres et `_` (par exemple `EXTRAIT_SPECIAL`). Il est limité à 30 caractères et ne devrait pas être renommé ensuite.
 2. Saisir le nom, l’opération existante et le tarif.
@@ -25,11 +30,16 @@ Le CRUD est déjà disponible dans **Références → Types d’acte → Créer 
 4. Cocher uniquement les champs spécifiques voulus et déclarer s’ils sont obligatoires.
 5. Enregistrer et vérifier la fiche du type.
 
-Le traitement utilise une transaction. Il enregistre le type puis synchronise `TYPE_ACTE_CHAMP` : les champs décochés sont supprimés et les champs cochés sont créés ou mis à jour. Voir [Saisie.cshtml](../src/Commune.War/Pages/TypeActes/Saisie.cshtml) et [apresSaisie.cshtml](../src/Commune.War/Pages/TypeActes/apresSaisie.cshtml).
+Le traitement utilisait une transaction pour enregistrer le type et synchroniser
+`TYPE_ACTE_CHAMP`. Les pages de cette ancienne version (`Saisie.cshtml` et
+`apresSaisie.cshtml`) ne sont pas présentes dans ce dépôt.
 
 ### En SQL, pour les références/jeux de données
 
-Le schéma est défini dans [4-schema.sql](../data/4-schema.sql), tandis que les références de démonstration sont dans [5-seed.sql](../data/5-seed.sql). Exemple de type sans effet métier particulier, avec logement obligatoire :
+Le schéma courant est défini dans [`4-schema.sql`](../sql/4-schema.sql), tandis
+que les références de démonstration sont dans
+[`5-seed.sql`](../sql/5-seed.sql). Exemple de type sans effet métier particulier,
+avec logement obligatoire :
 
 ```sql
 INSERT INTO TYPE_ACTE
@@ -53,7 +63,10 @@ Les champs configurables autorisés actuellement sont :
 
 `TYPE_ACTE_CHAMP.id` est une clé texte. Pour un ajout aux seeds, attribuer un identifiant unique dans le jeu (ou utiliser la séquence/fonction prévue par le schéma lors d’une insertion applicative) ; ne pas réutiliser un code `TAC…` existant. Les scripts Oracle utilisent les noms de colonnes sans underscore.
 
-Insérer les lignes nécessaires dans `5-seed.sql` à l’endroit de la section des types/champs, avant `COMMIT`. Cette modification est à faire en SQL source : une ligne créée manuellement dans une base locale ne sera pas reproduite après réinitialisation.
+Insérer les lignes nécessaires dans `sql/5-seed.sql` à l’endroit de la section
+des types/champs, avant `COMMIT`. Cette modification est à faire en SQL source :
+une ligne créée manuellement dans une base locale ne sera pas reproduite après
+réinitialisation.
 
 ### Règles des champs spécifiques
 
@@ -81,16 +94,17 @@ Préciser si l’opération peut être réutilisée par plusieurs codes de type.
 
 ### Étape B — déclarer l’opération dans le code
 
-1. Ajouter la valeur dans [OperationActe.cs](../src/Commune.Ejb/Models/OperationActe.cs).
-2. Si le libellé de l’opération est visible dans l’écran CRUD des types, ajouter son libellé dans [OperationActeChamp.cs](../src/Commune.War/OperationActeChamp.cs).
-3. Ajouter une constante stable éventuelle dans [ConstanteCommune.cs](../src/Commune.Ejb/Models/ConstanteCommune.cs) si le code l’exige ou si plusieurs endroits doivent référencer ce type.
+1. Dans l'ancienne version C#, la valeur était ajoutée dans `OperationActe.cs`.
+2. Son libellé d'interface était défini dans `OperationActeChamp.cs`.
+3. Les constantes éventuelles étaient définies dans `ConstanteCommune.cs`.
 4. Vérifier les conversions enum/texte : `ConstanteCommune.ParseOperation()` et `ConstanteCommune.Operation()`.
 
-`TypeActe.VerifierRegistre()` exige qu’au moins une ligne de `TYPE_ACTE` existe pour **chaque valeur de l’enum**. Comme il est appelé au démarrage dans [Program.cs](../src/Commune.War/Program.cs), ajouter l’enum sans référence en base empêche l’application de démarrer.
+Dans l'ancienne version C#, `TypeActe.VerifierRegistre()` vérifiait que chaque
+valeur de l'enum avait une ligne correspondante en base.
 
 ### Étape C — ajouter les règles dans `Acte`
 
-Le point principal est [Acte.cs](../src/Commune.Ejb/Models/Acte.cs) :
+Le point principal de l'ancienne implémentation était `Acte.cs` :
 
 - `CheckStructure()` : cardinalité métier stricte (par exemple exactement deux personnes) ;
 - `Prepare()` : préparation/déduction des valeurs, commune, date, validation/effacement des champs selon `TYPE_ACTE_CHAMP` ;
@@ -105,20 +119,21 @@ Vérifier également les méthodes spécialisées déjà dépendantes d’opéra
 
 ### Étape D — étendre l’interface seulement si nécessaire
 
-La saisie générale est dans [Saisie.cshtml](../src/Commune.War/Pages/Actes/Saisie.cshtml). Elle utilise déjà les champs configurés pour les cinq champs connus et choisit quelques comportements UI selon `OperationActe` (naissance, décès, mariage, déménagement, divorce, etc.).
+La saisie générale de l'ancienne version était dans `Saisie.cshtml`. Le
+frontend Angular actuel ne possède pas encore ces écrans métier.
 
 Si la nouvelle opération nécessite :
 
 - un formulaire dédié ou des listes référentielles : modifier cette page ;
 - une validation instantanée, un préremplissage ou une sélection de famille : modifier son script JavaScript ;
-- une nouvelle API pour charger des données : ajouter une route dans [Program.cs](../src/Commune.War/Program.cs) ;
-- un affichage spécifique de fiche : modifier [Fiche.cshtml](../src/Commune.War/Pages/Actes/Fiche.cshtml) et/ou ses partials ;
+- une nouvelle API pour charger des données : définir une route REST dans le backend Java ;
+- un affichage spécifique de fiche : créer l'écran Angular correspondant ;
 - des modèles de lecture : compléter les classes `…Lib` et vues SQL.
 
 Les contrôleurs APJ ne sont généralement pas à modifier pour une opération métier ordinaire :
 
-- [apresMultiple.cshtml](../src/Commune.War/Pages/apresMultiple.cshtml) construit l’acte mère/filles et appelle `IRequestModelCreator.CreateFromRequest()` pour `Acte` ;
-- [apresTarif.cshtml](../src/Commune.War/Pages/apresTarif.cshtml) traite CRUD APJ mono-objet, visa, suppression et quelques actions dédiées comme certification/légalisation.
+- `apresMultiple.cshtml` construisait les actes mère/filles dans l'ancienne version ;
+- `apresTarif.cshtml` traitait le CRUD et le visa dans l'ancienne version.
 
 Ne pas dupliquer une règle métier dans ces contrôleurs : mettre les contrôles et les effets dans `Acte`, pour qu’ils soient également appliqués quand l’opération est déclenchée hors de l’écran normal.
 
@@ -128,7 +143,8 @@ Si les champs existants dans `ACTE` et `TYPE_ACTE_CHAMP` suffisent, aucune colon
 
 Si le métier requiert une nouvelle donnée persistée :
 
-1. Modifier [4-schema.sql](../data/4-schema.sql) : colonne/table, contraintes, index et clés étrangères nécessaires.
+1. Modifier `sql/4-schema.sql` : colonne/table, contraintes, index et clés
+   étrangères nécessaires.
 2. Respecter Oracle 11g ; ne pas introduire de syntaxe JSON 12c+ ou de valeurs métier calculées par trigger.
 3. Mettre à jour les `SELECT`/`INSERT`/`UPDATE` du code concerné. Le mapping APJ fait correspondre les propriétés aux colonnes ; les noms doivent être compatibles.
 4. Mettre à jour les vues `_LIB` et classes de lecture lorsqu’elles exposent ces données.

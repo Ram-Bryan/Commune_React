@@ -11,4 +11,4 @@ export const API_BASE_URL = '/api/v1';
  * - `false` : les requêtes partent vers le vrai backend, via le proxy de
  *   développement (`proxy.conf.json`) ou la même origine en production.
  */
-export const USE_MOCK_API = true;
+export const USE_MOCK_API = false;

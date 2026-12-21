@@ -1,8 +1,13 @@
 # Projet COMMUNE : gestion de l'état civil et des résidents d'une commune
 
-Ce document est la spécification complète du projet. Il est destiné à être implémenté en une seule passe. Les
-conventions du framework maison (APJ, porté en C#) sont décrites dans une documentation distincte, qui **prévaut**
-sur le résumé du §2 en cas de divergence de noms ou de signatures.
+Ce document conserve la spécification métier d'origine. Ses règles fonctionnelles
+restent une référence, mais ses choix technologiques et certaines conventions de
+schéma ont été remplacés depuis. Le projet actuel utilise Angular et Java/APJ avec
+une API REST ; les sources de vérité techniques sont `sql/4-schema.sql`,
+`api/commune-v1.openapi.yaml` et le code Java.
+
+Les prescriptions .NET/C# et les noms de colonnes de ce document sont historiques :
+ne pas les appliquer sans les vérifier contre le schéma et le contrat actuels.
 
 ---
 
@@ -32,7 +37,7 @@ de résidence).
 
 ---
 
-## 2. Technologies et framework
+## 2. Technologies et framework (spécification d'origine, obsolète)
 
 | Élément | Choix |
 |---|---|
