@@ -1,15 +1,8 @@
 package user;
 
-import javax.ejb.*;
-import bean.*;
-import historique.*;
-import java.sql.Connection;
+import javax.ejb.Remote;
 
-/**
- * Interface representant un userEJB à distance. 
- * Les définitions de fonctions/propriétés accessibles devraient se faire ici.
- */
+/** Interface distante minimale (non utilisée par l'application Commune). */
 @Remote
 public interface UserEJBRemote {
-    
 }

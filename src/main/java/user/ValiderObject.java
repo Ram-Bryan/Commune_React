@@ -1,77 +1,52 @@
-/*
- * To change this license header, choose License Headers in Project Properties.
- * To change this template file, choose Tools | Templates
- * and open the template in the editor.
- */
 package user;
 
 import bean.CGenUtil;
 import bean.ClassEtat;
 import bean.ClassMAPTable;
-
 import bean.ClassMere;
 import historique.MapUtilisateur;
 import java.sql.Connection;
 import constante.ConstanteEtat;
-import mg.cnaps.configuration.Configuration;
-import utilisateur.ActionRole;
 
-/**
- * Utilitaire pour uniformiser la validation des objets (Visa)
- * 
- * @author BICI
- */
+/** Outils communspour la validation (visa) des objets APJ. */
 public class ValiderObject {
-    /**
-     * Valider un objet : changé l'etat d'un objet en visé avec les controles divers
-     * @param c connexion ouverte à la base de données
-     * @param o objet à valider
-     * @param user session de l'utilisateur 
-     * @param u utilisateur courant
-     * @param listeConfig liste de configuration
-     * @return objet après validation
-     * @throws Exception
-     */
-    public static Object validerObject(Connection c, ClassMAPTable o, UserEJBBean user, MapUtilisateur u, Configuration[] listeConfig) throws Exception {
-        try {
-            o.setMode("modif");
-            ClassEtat []lo=null;
-            if (ActionRole.estAutorise("valider", o)) {
+    public static Object validerObject(Connection c, ClassMAPTable o, UserEJBBean user, MapUtilisateur u) throws Exception {
+        String ref = (u == null ? "0" : u.getTuppleID());
+        o.setUserEJBBean(user);
+        o.setMode("modif");
 
-                if (o instanceof ClassEtat)
-                {
-                    ClassEtat filtre=(ClassEtat)o.getClass().newInstance();
-                    filtre.setNomTable(o.getNomTable());
-                    if(o instanceof ClassMere)
-                    {
-                        filtre.setTuppleId(o.getTuppleID());
-                        bean.ClassMere mer =CGenUtil.getMereAvecFille((ClassMere) filtre,c,null);
-                        if(mer!=null){
-                            lo=new ClassEtat[]{mer};
-                        }
-                    }
-                    else lo=(ClassEtat [])CGenUtil.rechercher(filtre,null,null,c," and "+o.getAttributIDName()+"='"+o.getTuppleID()+"'");
-                    if(lo.length==0)throw new Exception("objet non existante dans "+filtre.getNomTable());
-                    if (lo[0].getEtat()>=ConstanteEtat.getEtatValider())throw new Exception("objet deja vise");
-                    o=lo[0];
-                    ((ClassEtat) o).viser(user, c);
+        if (o instanceof ClassEtat) {
+            ClassEtat filtre = (ClassEtat) o.getClass().newInstance();
+            filtre.setNomTable(o.getNomTable());
+            filtre.setTuppleId(o.getTuppleID());
+            filtre.setValChamp(filtre.getAttributIDName(), o.getTuppleID());
 
+            ClassEtat[] liste;
+            if (o instanceof ClassMere) {
+                try {
+                    ClassMere mere = CGenUtil.getMereAvecFille((ClassMere) filtre, c, null);
+                    liste = (mere == null ? new ClassEtat[0] : new ClassEtat[]{mere});
+                } catch (Exception ex) {
+                    liste = (ClassEtat[]) CGenUtil.rechercher(filtre, null, null, c, "");
                 }
-                else
-                {
-                    o.setMode("modif");
-                    o.controler(c);
-                    user.updateEtat(o, ConstanteEtat.getEtatValider(), o.getValInsert(o.getAttributIDName()), c);
-                }
-                return o;
+            } else {
+                liste = (ClassEtat[]) CGenUtil.rechercher(filtre, null, null, c, "");
             }
-            else {
-                throw new Exception("Vous n\\u2019\\u00eates pas autoris\\u00e9 \\u00e0 valider ");
+            if (liste == null || liste.length == 0) {
+                throw new Exception("objet non existant dans " + o.getNomTable());
             }
-
-
-        } catch (Exception e) {
-            throw e;
+            ClassEtat cible = liste[0];
+            if (cible.getEtat() >= ConstanteEtat.getEtatValider()) {
+                throw new Exception("objet deja vise");
+            }
+            cible.setUserEJBBean(user);
+            cible.setMode("modif");
+            cible.validerObject(ref, c);
+            return cible;
         }
+
+        o.controler(c);
+        user.updateEtat(o, ConstanteEtat.getEtatValider(), o.getTuppleID(), c);
+        return o;
     }
 }
