@@ -9,7 +9,7 @@ import {
  * Configuration d'affichage des écrans du module Commune.
  *
  * Les noms de champs suivent les colonnes du backend (minuscules, sans
- * underscore), comme le contrat frontend/api/commune-v1.openapi.yaml.
+ * underscore), comme le contrat api/commune-v1.openapi.yaml.
  */
 export interface CommuneRow { id: string; nom: string; }
 export interface FokotanyRow { id: string; idcommune: string; nom: string; communelib?: string; nombrelogements?: number; }

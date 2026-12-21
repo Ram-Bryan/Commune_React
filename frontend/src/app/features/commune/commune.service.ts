@@ -13,7 +13,7 @@ export interface CommuneQuery {
   pageSize?: number;
 }
 
-/** Accès REST aux communes (voir frontend/api/commune-v1.openapi.yaml). */
+/** Accès REST aux communes (voir api/commune-v1.openapi.yaml). */
 @Injectable({ providedIn: 'root' })
 export class CommuneService {
   private readonly http = inject(HttpClient);

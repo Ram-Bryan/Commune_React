@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: API du module Commune
   version: 1.0.0-draft
-  description: 'Contrat REST proposé pour le frontend Angular du module Commune. Source de vérité des noms et formats : colonnes des tables du backend (sql/4-schema.sql et classes src/main/java/commune/), en minuscules et sans underscore. Les colonnes calculées des vues _LIB sont exposées en lecture seule (readOnly). Le geojson (CLOB) est exclu des ressources CRUD et relève du service geo dédié. Les endpoints restent à implémenter côté backend Java ; l''authentification par session (cookie JSESSIONID) est proposée et reste à confirmer.'
+  description: 'Contrat REST proposé pour le frontend Angular du module Commune. Source de vérité des noms et formats : colonnes des tables du backend (sql/4-schema.sql et classes backend/src/main/java/commune/), en minuscules et sans underscore. Les colonnes calculées des vues _LIB sont exposées en lecture seule (readOnly). Le geojson (CLOB) est exclu des ressources CRUD et relève du service geo dédié. Les endpoints restent à implémenter côté backend Java ; l''authentification par session (cookie JSESSIONID) est proposée et reste à confirmer.'
 x-backend-statut: a-implementer
 servers:
 - url: /

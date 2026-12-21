@@ -1,14 +1,14 @@
 # Squelette APJ Java (jar-based) — quoi remplir
 
-Ce guide accompagne `new-java.sh`. Le script crée l'arborescence avec des **fichiers vides** : tu les remplis manuellement.
+Ce guide accompagne `tools/new-java.sh`. Le script crée l'arborescence avec des **fichiers vides** : tu les remplis manuellement.
 
 ## Utilisation
 
 ```bash
-./new-java.sh mon-projet
+./tools/new-java.sh mon-projet
 ```
 
-Crée `./mon-projet/` avec la structure APJ minimale.
+Crée `./mon-projet/` (à la racine du dépôt) avec la structure APJ minimale.
 
 ---
 

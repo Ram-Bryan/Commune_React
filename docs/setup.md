@@ -48,19 +48,23 @@ export PATH=$ORACLE_HOME/bin:$PATH
 imp akoho/Akoho123 FILE=/u01/app/oracle/dumps/arbiochemstandard_20261002_160451.dmp FROMUSER=arbiochemstandard TOUSER=akoho LOG=import.log
 
 
-Changer la connection dans src/java/
-./arbiochem-ejb/src/java/apj.properties
+Changer la connexion dans `backend/src/main/resources/apj.properties` :
 
-En:
+```properties
 apj.connection.url=jdbc:oracle:thin:@localhost:1521:EE
-apj.connection.user=akoho
-apj.connection.password=Akoho123
+apj.connection.user=commune
+apj.connection.password=Commune123
 apj.debug=true
+```
 
+Déposer les jars dans `backend/lib/` et `backend/lib/provided/` (voir
+`backend/lib/README.md`), puis construire/déployer :
 
+```bash
 sudo apt install ant
-Aller dans le root du projet et faire:
-ant -f build-tomcat.xml -Dtomcat.dir=/absolute/path/to/tomcat-9
+cd backend
+./build.sh /chemin/vers/tomcat/webapps
+```
 
 
 ## Faire les env de oracle permanet:
@@ -96,7 +100,7 @@ export PATH=$JAVA_HOME/bin:$PATH
 $WILDFLY_HOME/bin/standalone.sh -Djboss.http.port=8088
 
 Aller sur:
-http://localhost:8088/async-standard/
+http://localhost:8088/commune/
 
 Ensuite on se log avec: 
 Identifiant: admin

@@ -2,11 +2,11 @@
 set -euo pipefail
 
 # Crée un squelette de projet APJ Java (structure jar-based).
-# Usage: ./new-java.sh [nom-projet]
+# Usage: ./tools/new-java.sh [nom-projet]
 # Les fichiers sont créés vides: à remplir manuellement.
 
 PROJECT_NAME="${1:-monprojet-java}"
-BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="$BASE_DIR/$PROJECT_NAME"
 
 if [ -e "$TARGET" ]; then
@@ -92,7 +92,7 @@ touch "$TARGET/src/main/webapp/WEB-INF/lib/.put-apj-core-and-ojdbc-jars-here"
 echo
 echo "Squelette cree."
 echo "Prochaines etapes:"
-echo "  1. Lire new-java.md (guide de remplissage)"
+echo "  1. Lire tools/new-java.md (guide de remplissage)"
 echo "  2. Copier apj-core.jar dans $PROJECT_NAME/lib/ (et/ou WEB-INF/lib selon ton build)"
 echo "  3. Copier le driver DB (ojdbc) dans WEB-INF/lib/ si besoin"
 echo "  4. Remplir les fichiers vides"

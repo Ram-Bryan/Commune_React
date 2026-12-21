@@ -3,7 +3,7 @@
 Liste courte des questions issues du contrat [`commune-v1.openapi.yaml`](commune-v1.openapi.yaml),
 à trancher avec la personne qui maintient le backend. Le contrat est une
 proposition côté frontend ; les noms de colonnes sont ceux de `sql/4-schema.sql`
-et des classes `src/main/java/commune/`.
+et des classes `backend/src/main/java/commune/`.
 
 ## Routes et conventions
 

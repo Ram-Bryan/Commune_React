@@ -1,0 +1,56 @@
+<project name="commune" default="war" basedir=".">
+    <property environment="env"/>
+    <property name="src.dir" location="src/main/java"/>
+    <property name="resources.dir" location="src/main/resources"/>
+    <property name="webapp.dir" location="src/main/webapp"/>
+    <property name="lib.dir" location="lib"/>
+    <property name="build.dir" location="build"/>
+    <property name="classes.dir" location="${build.dir}/classes"/>
+    <property name="war.dir" location="${build.dir}/war"/>
+    <property name="dist.dir" location="${build.dir}/dist"/>
+    <property name="war.file" location="${dist.dir}/commune.war"/>
+
+    <path id="compile.classpath">
+        <!-- Inclut aussi lib/provided (servlet-api, jsp-api) sans les empaqueter dans le WAR. -->
+        <fileset dir="${lib.dir}" includes="**/*.jar"/>
+    </path>
+
+    <target name="clean">
+        <delete dir="${build.dir}"/>
+    </target>
+
+    <target name="init">
+        <mkdir dir="${classes.dir}"/>
+        <mkdir dir="${war.dir}"/>
+        <mkdir dir="${dist.dir}"/>
+    </target>
+
+    <target name="compile" depends="init">
+        <javac srcdir="${src.dir}" destdir="${classes.dir}" includeantruntime="false"
+               debug="true" encoding="UTF-8" classpathref="compile.classpath"/>
+        <copy todir="${classes.dir}" overwrite="true">
+            <fileset dir="${resources.dir}" includes="**/*"/>
+        </copy>
+    </target>
+
+    <target name="war" depends="compile">
+        <copy todir="${war.dir}" overwrite="true">
+            <fileset dir="${webapp.dir}"/>
+        </copy>
+        <copy todir="${war.dir}/WEB-INF/classes" overwrite="true">
+            <fileset dir="${classes.dir}"/>
+        </copy>
+        <mkdir dir="${war.dir}/WEB-INF/lib"/>
+        <copy todir="${war.dir}/WEB-INF/lib" overwrite="true">
+            <fileset dir="${lib.dir}" includes="*.jar"/>
+        </copy>
+        <jar destfile="${war.file}" basedir="${war.dir}"/>
+        <echo message="WAR généré : ${war.file}"/>
+    </target>
+
+    <target name="deploy" depends="war">
+        <fail unless="deploy.dir" message="Définir deploy.dir : ./build.sh /chemin/vers/webapps ou ant deploy -Ddeploy.dir=/chemin/vers/webapps"/>
+        <copy file="${war.file}" todir="${deploy.dir}" overwrite="true"/>
+        <echo message="WAR déployé : ${deploy.dir}/commune.war"/>
+    </target>
+</project>

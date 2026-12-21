@@ -52,6 +52,6 @@ Le backend cible est Java. Les routes Commune sont encore des écrans frontend :
 les services HTTP et les formats JSON seront ajoutés quand le contrat REST Java
 sera établi.
 
-Le premier brouillon du contrat est dans `api/commune-v1.openapi.yaml`; ses types
+Le premier brouillon du contrat est dans `../api/commune-v1.openapi.yaml`; ses types
 TypeScript sont dans `src/app/features/commune/commune-api.models.ts`. Les routes
 et conventions restent à valider avec l’implémentation Java.

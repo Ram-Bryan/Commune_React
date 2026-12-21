@@ -1,6 +1,7 @@
 # ============================================================
-# Build output (Ant) — the "built files" making the repo huge
+# Sorties de build backend (Ant)
 # ============================================================
+backend/build/
 build/
 dist/
 out/
@@ -10,35 +11,37 @@ bin/
 *.ear
 *.class
 *.jar
-build-file/
-arbiochem-war/web/build/
-arbiochem-war/web/dist/
-arbiochem-war/web/WEB-INF/classes/
-arbiochem-war/web/dateBuild.txt
-
 
 # ============================================================
-# IDE / editor files
+# Frontend (voir aussi frontend/.gitignore)
+# ============================================================
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/cache/
+
+# ============================================================
+# IDE / éditeurs
 # ============================================================
 .idea/
-*.iml
+.vscode/
 .settings/
 .project
 .classpath
 .metadata/
+*.iml
 *.launch
 *.swp
 *~
 
 # ============================================================
-# OS junk
+# Système
 # ============================================================
 .DS_Store
 Thumbs.db
 desktop.ini
 
 # ============================================================
-# Logs / temp
+# Logs / fichiers temporaires
 # ============================================================
 *.log
 logs/
@@ -48,71 +51,19 @@ logs/
 *.rej
 
 # ============================================================
-# Python leftovers (you have .pyc files)
+# Python
 # ============================================================
 __pycache__/
 *.pyc
 *.pyo
 
 # ============================================================
-# Secrets / local config — DO NOT COMMIT
+# Secrets / configuration locale
 # ============================================================
 .env
 *.env
 
 # ============================================================
-# Flashed / generated report files (Jasper)
+# Rapports générés (Jasper)
 # ============================================================
 *.jasper
-arbiochem-war/web/dateBuild.txt
-
-# ============================================================
-# C# / .NET build artifacts
-# ============================================================
-# Sorties de compilation
-[Dd]ebug/
-[Rr]elease/
-**/bin/
-**/obj/
-**/out/
-dotnet/publish/
-**/publish/
-**/TestResults/
-**/BenchmarkDotNet.Artifacts/
-
-# Fichiers générés par MSBuild / NuGet
-**/project.assets.json
-**/project.nuget.cache
-**/*.nuget.g.props
-**/*.nuget.g.targets
-**/*.dll
-**/*.pdb
-**/*.mdb
-**/*.cache
-**/*.sourcelink.json
-**/*.deps.json
-**/*.runtimeconfig.json
-**/*.staticwebassets.endpoints.json
-**/*.staticwebassets.runtime.json
-
-# Couverture et résultats de tests
-*.coverage
-*.coveragexml
-*.trx
-TestResults/
-
-# Visual Studio / Rider / VS Code
-.vs/
-.vscode/
-.idea/
-*.suo
-*.user
-*.rsuser
-*.userosscache
-*.sln.docstates
-*.userprefs
-*.DotSettings.user
-*.nupkg
-*.snupkg
-
-docs/cinema
