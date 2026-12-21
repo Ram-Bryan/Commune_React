@@ -2,51 +2,52 @@ openapi: 3.0.3
 info:
   title: API du module Commune
   version: 1.0.0-draft
-  description: >-
-    Contrat REST pour le frontend Angular du module Commune. Les noms et
-    formats des champs suivent les colonnes des tables du backend
-    (sql/4-schema.sql et classes Java) : minuscules, sans underscore.
-    Le geojson (CLOB) est exclu des ressources et relève du service geo
-    dédié. L’authentification API reste à préciser.
+  description: 'Contrat REST proposé pour le frontend Angular du module Commune. Source de vérité des noms et formats : colonnes des tables du backend (sql/4-schema.sql et classes src/main/java/commune/), en minuscules et sans underscore. Les colonnes calculées des vues _LIB sont exposées en lecture seule (readOnly). Le geojson (CLOB) est exclu des ressources CRUD et relève du service geo dédié. Les endpoints restent à implémenter côté backend Java ; l''authentification par session (cookie JSESSIONID) est proposée et reste à confirmer.'
+x-backend-statut: a-implementer
 servers:
-  - url: /
-    description: Même origine que l’application déployée
+- url: /
+  description: Même origine que l'application déployée
+- url: http://localhost:8088
+  description: Serveur Java de développement (WildFly/Tomcat)
 tags:
-  - name: Communes
-    description: Consultation et gestion des communes
+- name: Communes
+  description: Gestion des communes
+- name: Fokontany
+  description: Gestion des fokontany
+- name: Logements
+  description: Gestion des logements
+- name: Sexes
+  description: Référentiel des sexes
+- name: Personnes
+  description: Gestion des personnes
+- name: Residences
+  description: Historique des résidences
+- name: Mariages
+  description: Gestion des mariages
+- name: Actes
+  description: Gestion des actes
+- name: Actes-personnes
+  description: Personnes concernées par un acte
+- name: Types d'actes
+  description: Catalogue des types d'actes
+- name: Champs des types d'actes
+  description: Champs spécifiques configurés par type d'acte
+- name: Actes nécessaires
+  description: Documents requis pour un type d'acte
+security:
+- cookieAuth: []
 paths:
   /api/v1/communes:
     get:
-      tags: [Communes]
+      tags:
+      - Communes
       operationId: rechercherCommunes
       summary: Rechercher les communes avec pagination
-      description: >-
-        Le filtre nom est une recherche partielle sans distinction de casse.
-        Les résultats sont triés par nom puis identifiant.
+      description: Recherche partielle sur le nom (sans distinction de casse), triée par nom puis identifiant.
       parameters:
-        - name: nom
-          in: query
-          description: Filtre partiel sur le nom; omettre pour ne pas filtrer.
-          required: false
-          schema:
-            type: string
-            maxLength: 255
-        - name: page
-          in: query
-          description: Numéro de page, à partir de 1.
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: pageSize
-          in: query
-          description: Nombre d’éléments par page.
-          required: false
-          schema:
-            type: integer
-            enum: [25, 50, 100, 200]
-            default: 25
+      - $ref: '#/components/parameters/FiltreNom'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
           description: Page de communes retournée.
@@ -61,7 +62,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
     post:
-      tags: [Communes]
+      tags:
+      - Communes
       operationId: creerCommune
       summary: Créer une commune
       requestBody:
@@ -72,13 +74,10 @@ paths:
               $ref: '#/components/schemas/CommuneWrite'
       responses:
         '201':
-          description: Commune créée.
+          description: Ressource créée.
           headers:
             Location:
-              description: URI de la commune créée.
-              schema:
-                type: string
-                format: uri-reference
+              $ref: '#/components/headers/Location'
           content:
             application/json:
               schema:
@@ -89,23 +88,17 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-
   /api/v1/communes/{id}:
     parameters:
-      - name: id
-        in: path
-        required: true
-        description: Identifiant opaque de la commune.
-        schema:
-          type: string
-          minLength: 1
+    - $ref: '#/components/parameters/Id'
     get:
-      tags: [Communes]
+      tags:
+      - Communes
       operationId: obtenirCommune
       summary: Consulter une commune
       responses:
         '200':
-          description: Commune trouvée.
+          description: Ressource trouvée.
           content:
             application/json:
               schema:
@@ -117,10 +110,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
     put:
-      tags: [Communes]
+      tags:
+      - Communes
       operationId: modifierCommune
       summary: Modifier une commune
-      description: Remplacement complet des champs modifiables de la commune.
+      description: Remplacement complet des champs modifiables.
       requestBody:
         required: true
         content:
@@ -129,7 +123,7 @@ paths:
               $ref: '#/components/schemas/CommuneWrite'
       responses:
         '200':
-          description: Commune modifiée.
+          description: Ressource modifiée.
           content:
             application/json:
               schema:
@@ -142,38 +136,1647 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
+    delete:
+      tags:
+      - Communes
+      operationId: supprimerCommune
+      summary: Supprimer une commune
+      description: Suppression refusée (409) si la commune est référencée (fokontany, acte).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/fokontany:
+    get:
+      tags:
+      - Fokontany
+      operationId: rechercherFokontany
+      summary: Rechercher les fokontany avec pagination
+      description: Recherche partielle sur le nom, filtre exact sur la commune, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreNom'
+      - $ref: '#/components/parameters/FiltreIdCommune'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de fokontany retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FokontanyPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Fokontany
+      operationId: creerFokontany
+      summary: Créer un fokontany
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FokontanyWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fokontany'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/fokontany/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Fokontany
+      operationId: obtenirFokontany
+      summary: Consulter un fokontany
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fokontany'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Fokontany
+      operationId: modifierFokontany
+      summary: Modifier un fokontany
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FokontanyWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fokontany'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Fokontany
+      operationId: supprimerFokontany
+      summary: Supprimer un fokontany
+      description: Suppression refusée (409) si le fokontany est référencé (logement).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/logements:
+    get:
+      tags:
+      - Logements
+      operationId: rechercherLogements
+      summary: Rechercher les logements avec pagination
+      description: Recherche partielle sur le nom, filtre exact sur le fokontany, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreNom'
+      - $ref: '#/components/parameters/FiltreIdFokontany'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de logements retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogementPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Logements
+      operationId: creerLogement
+      summary: Créer un logement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogementWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logement'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/logements/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Logements
+      operationId: obtenirLogement
+      summary: Consulter un logement
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Logements
+      operationId: modifierLogement
+      summary: Modifier un logement
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogementWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logement'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Logements
+      operationId: supprimerLogement
+      summary: Supprimer un logement
+      description: Suppression refusée (409) si le logement est référencé (résidence, acte).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/sexes:
+    get:
+      tags:
+      - Sexes
+      operationId: rechercherSexes
+      summary: Rechercher les sexes avec pagination
+      description: Recherche partielle sur le libellé, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreLibelle'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de sexes retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SexePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Sexes
+      operationId: creerSexe
+      summary: Créer un sexe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SexeWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sexe'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/sexes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Sexes
+      operationId: obtenirSexe
+      summary: Consulter un sexe
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sexe'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Sexes
+      operationId: modifierSexe
+      summary: Modifier un sexe
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SexeWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sexe'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Sexes
+      operationId: supprimerSexe
+      summary: Supprimer un sexe
+      description: Suppression refusée (409) si le sexe est référencé par une personne.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/personnes:
+    get:
+      tags:
+      - Personnes
+      operationId: rechercherPersonnes
+      summary: Rechercher les personnes avec pagination
+      description: Recherche partielle sur le nom et filtres exacts sur sexe, père et mère, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreNom'
+      - $ref: '#/components/parameters/FiltreIdSexe'
+      - $ref: '#/components/parameters/FiltreIdPere'
+      - $ref: '#/components/parameters/FiltreIdMere'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de personnes retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonnePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Personnes
+      operationId: creerPersonne
+      summary: Créer une personne
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonneWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Personne'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/personnes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Personnes
+      operationId: obtenirPersonne
+      summary: Consulter une personne
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Personne'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Personnes
+      operationId: modifierPersonne
+      summary: Modifier une personne
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonneWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Personne'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Personnes
+      operationId: supprimerPersonne
+      summary: Supprimer une personne
+      description: Suppression refusée (409) si la personne est référencée (acte, résidence, mariage, parent).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/residences:
+    get:
+      tags:
+      - Residences
+      operationId: rechercherResidences
+      summary: Rechercher les résidences avec pagination
+      description: Filtres exacts sur la personne et le logement, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreIdPersonne'
+      - $ref: '#/components/parameters/FiltreIdLogement'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de résidences retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResidencePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Residences
+      operationId: creerResidence
+      summary: Créer une résidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResidenceWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Residence'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/residences/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Residences
+      operationId: obtenirResidence
+      summary: Consulter une résidence
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Residence'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Residences
+      operationId: modifierResidence
+      summary: Modifier une résidence
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResidenceWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Residence'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Residences
+      operationId: supprimerResidence
+      summary: Supprimer une résidence
+      description: Suppression refusée (409) si la résidence est référencée.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/mariages:
+    get:
+      tags:
+      - Mariages
+      operationId: rechercherMariages
+      summary: Rechercher les mariages avec pagination
+      description: Liste paginée, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de mariages retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MariagePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Mariages
+      operationId: creerMariage
+      summary: Créer un mariage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MariageWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mariage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/mariages/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Mariages
+      operationId: obtenirMariage
+      summary: Consulter un mariage
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mariage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Mariages
+      operationId: modifierMariage
+      summary: Modifier un mariage
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MariageWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mariage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Mariages
+      operationId: supprimerMariage
+      summary: Supprimer un mariage
+      description: Suppression refusée (409) si le mariage est référencé par un acte.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/actes:
+    get:
+      tags:
+      - Actes
+      operationId: rechercherActes
+      summary: Rechercher les actes avec pagination
+      description: Filtres exacts sur type, commune, demandeur, état, logement, cible et précédent, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreIdTypeActe'
+      - $ref: '#/components/parameters/FiltreIdCommune'
+      - $ref: '#/components/parameters/FiltreIdDemandeur'
+      - $ref: '#/components/parameters/FiltreEtat'
+      - $ref: '#/components/parameters/FiltreIdLogement'
+      - $ref: '#/components/parameters/FiltreIdActeCible'
+      - $ref: '#/components/parameters/FiltreIdActePrecedent'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de actes retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Actes
+      operationId: creerActe
+      summary: Créer un acte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActeWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acte'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/actes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Actes
+      operationId: obtenirActe
+      summary: Consulter un acte
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acte'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Actes
+      operationId: modifierActe
+      summary: Modifier un acte
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActeWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acte'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Actes
+      operationId: supprimerActe
+      summary: Supprimer un acte
+      description: Suppression refusée (409) si l'acte est visé ou référencé (acte-personne, résidence, mariage, acte cible ou précédent).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/actes-personnes:
+    get:
+      tags:
+      - Actes-personnes
+      operationId: rechercherActesPersonnes
+      summary: Rechercher les lignes acte-personne avec pagination
+      description: Filtres exacts sur l'acte et la personne, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreIdActe'
+      - $ref: '#/components/parameters/FiltreIdPersonne'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de lignes acte-personne retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActePersonnePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Actes-personnes
+      operationId: creerActePersonne
+      summary: Créer une ligne acte-personne
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActePersonneWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActePersonne'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/actes-personnes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Actes-personnes
+      operationId: obtenirActePersonne
+      summary: Consulter une ligne acte-personne
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActePersonne'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Actes-personnes
+      operationId: modifierActePersonne
+      summary: Modifier une ligne acte-personne
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActePersonneWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActePersonne'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Actes-personnes
+      operationId: supprimerActePersonne
+      summary: Supprimer une ligne acte-personne
+      description: Suppression refusée (409) si l'acte parent est visé ou si la ligne est référencée.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes:
+    get:
+      tags:
+      - Types d'actes
+      operationId: rechercherTypesActes
+      summary: Rechercher les types d'acte avec pagination
+      description: Recherche partielle sur le nom, filtres exacts sur l'opération et ciblepossible, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreNom'
+      - $ref: '#/components/parameters/FiltreOperation'
+      - $ref: '#/components/parameters/FiltreCiblePossible'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de types d'acte retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Types d'actes
+      operationId: creerTypeActe
+      summary: Créer un type d'acte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActe'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Types d'actes
+      operationId: obtenirTypeActe
+      summary: Consulter un type d'acte
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActe'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Types d'actes
+      operationId: modifierTypeActe
+      summary: Modifier un type d'acte
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeUpdate'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActe'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Types d'actes
+      operationId: supprimerTypeActe
+      summary: Supprimer un type d'acte
+      description: Suppression refusée (409) si le type est référencé (acte, champ, acte nécessaire).
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes-champs:
+    get:
+      tags:
+      - Champs des types d'actes
+      operationId: rechercherTypesActesChamps
+      summary: Rechercher les champs de type d'acte avec pagination
+      description: Filtres exacts sur le type, le nom du champ et le caractère obligatoire, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreIdTypeActe'
+      - $ref: '#/components/parameters/FiltreNomChamp'
+      - $ref: '#/components/parameters/FiltreObligatoire'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de champs de type d'acte retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeChampPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Champs des types d'actes
+      operationId: creerTypeActeChamp
+      summary: Créer un champ de type d'acte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeChampWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeChamp'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes-champs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Champs des types d'actes
+      operationId: obtenirTypeActeChamp
+      summary: Consulter un champ de type d'acte
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeChamp'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Champs des types d'actes
+      operationId: modifierTypeActeChamp
+      summary: Modifier un champ de type d'acte
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeChampWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeChamp'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Champs des types d'actes
+      operationId: supprimerTypeActeChamp
+      summary: Supprimer un champ de type d'acte
+      description: Suppression refusée (409) si le champ est référencé.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes-necessaires:
+    get:
+      tags:
+      - Actes nécessaires
+      operationId: rechercherTypesActesNecessaires
+      summary: Rechercher les actes nécessaires avec pagination
+      description: Filtres exacts sur le type mère et le type requis, triée par identifiant.
+      parameters:
+      - $ref: '#/components/parameters/FiltreIdTypemere'
+      - $ref: '#/components/parameters/FiltreIdTyperequis'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Page de actes nécessaires retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeNecessairePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Actes nécessaires
+      operationId: creerTypeActeNecessaire
+      summary: Créer un acte nécessaire
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeNecessaireWrite'
+      responses:
+        '201':
+          description: Ressource créée.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeNecessaire'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/types-actes-necessaires/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Actes nécessaires
+      operationId: obtenirTypeActeNecessaire
+      summary: Consulter un acte nécessaire
+      responses:
+        '200':
+          description: Ressource trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeNecessaire'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Actes nécessaires
+      operationId: modifierTypeActeNecessaire
+      summary: Modifier un acte nécessaire
+      description: Remplacement complet des champs modifiables.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeActeNecessaireWrite'
+      responses:
+        '200':
+          description: Ressource modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeActeNecessaire'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Actes nécessaires
+      operationId: supprimerTypeActeNecessaire
+      summary: Supprimer un acte nécessaire
+      description: Suppression refusée (409) si la relation est référencée.
+      responses:
+        '204':
+          description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: Session ouverte par le login APJ (testLogin.jsp). À confirmer avec le backend pour l'API.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identifiant backend de la ressource (clé primaire texte préfixée).
+      schema:
+        type: string
+        minLength: 1
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Numéro de page, à partir de 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Nombre d'éléments par page.
+      schema:
+        type: integer
+        enum:
+        - 25
+        - 50
+        - 100
+        - 200
+        default: 25
+    FiltreNom:
+      name: nom
+      in: query
+      required: false
+      description: Recherche partielle sans distinction de casse sur la colonne nom; omettre pour ne pas filtrer.
+      schema:
+        type: string
+        maxLength: 255
+    FiltreLibelle:
+      name: libelle
+      in: query
+      required: false
+      description: Recherche partielle sans distinction de casse sur la colonne libelle; omettre pour ne pas filtrer.
+      schema:
+        type: string
+        maxLength: 50
+    FiltreIdCommune:
+      name: idcommune
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idcommune.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdFokontany:
+      name: idfokontany
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idfokontany.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdPersonne:
+      name: idpersonne
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idpersonne.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdSexe:
+      name: idsexe
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idsexe.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdPere:
+      name: idpere
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idpere.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdMere:
+      name: idmere
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idmere.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdLogement:
+      name: idlogement
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idlogement.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdActe:
+      name: idacte
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idacte.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdTypeActe:
+      name: idtypeacte
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idtypeacte.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 30
+    FiltreIdTypemere:
+      name: idtypemere
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idtypemere.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 30
+    FiltreIdTyperequis:
+      name: idtyperequis
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idtyperequis.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 30
+    FiltreIdDemandeur:
+      name: iddemandeur
+      in: query
+      required: false
+      description: Filtre exact sur la colonne iddemandeur.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdActeCible:
+      name: idactecible
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idactecible.
+      schema:
+        type: string
+        minLength: 1
+    FiltreIdActePrecedent:
+      name: idacteprecedent
+      in: query
+      required: false
+      description: Filtre exact sur la colonne idacteprecedent.
+      schema:
+        type: string
+        minLength: 1
+    FiltreEtat:
+      name: etat
+      in: query
+      required: false
+      description: Filtre exact sur l'état géré par le framework (1 créé, 11 visé, 0 annulé).
+      schema:
+        type: integer
+    FiltreOperation:
+      name: operation
+      in: query
+      required: false
+      description: Filtre exact sur l'opération métier.
+      schema:
+        type: string
+        enum: &id002
+        - NAISSANCE
+        - DECES
+        - MARIAGE
+        - DIVORCE
+        - RESIDENCE
+        - CERTIFICATION
+        - LEGALISATION
+        - DEMENAGEMENT
+        - CIN
+        - AUTRE
+    FiltreCiblePossible:
+      name: ciblepossible
+      in: query
+      required: false
+      description: Filtre exact sur l'aptitude à viser un acte cible.
+      schema:
+        type: integer
+        enum:
+        - 0
+        - 1
+    FiltreNomChamp:
+      name: nomchamp
+      in: query
+      required: false
+      description: Filtre exact sur le nom du champ spécifique.
+      schema:
+        type: string
+        enum: &id004
+        - dateevenement
+        - idlogement
+        - idacteprecedent
+        - idactecible
+        - designation
+    FiltreObligatoire:
+      name: obligatoire
+      in: query
+      required: false
+      description: Filtre exact sur le caractère obligatoire du champ.
+      schema:
+        type: integer
+        enum:
+        - 0
+        - 1
+  headers:
+    Location:
+      description: URI de la ressource créée.
+      schema:
+        type: string
+        format: uri-reference
+  responses:
+    BadRequest:
+      description: Paramètre de recherche ou de pagination invalide.
+      content: &id001
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    ValidationError:
+      description: Les valeurs envoyées ne respectent pas le schéma ou les contraintes de colonne.
+      content: *id001
+    Unauthorized:
+      description: Authentification requise.
+      content: *id001
+    Forbidden:
+      description: L'utilisateur authentifié n'a pas le droit d'effectuer cette opération.
+      content: *id001
+    NotFound:
+      description: Ressource inconnue.
+      content: *id001
+    Conflict:
+      description: 'Conflit d''intégrité : doublon, référence inexistante ou enregistrement référencé non supprimable.'
+      content: *id001
   schemas:
     CommuneWrite:
       type: object
       additionalProperties: false
-      required: [nom]
+      required:
+      - nom
       properties:
         nom:
           type: string
+          description: Nom de la commune (colonne COMMUNE.NOM, NOT NULL), nettoyé des espaces en début et fin.
           minLength: 1
           maxLength: 255
-          description: >-
-            Nom de la commune (colonne COMMUNE.NOM, NOT NULL), nettoyé des
-            espaces en début et fin.
     Commune:
       type: object
       additionalProperties: false
-      required: [id, nom]
+      required:
+      - id
+      - nom
       properties:
         id:
           type: string
-          minLength: 1
+          readOnly: true
           description: Identifiant généré par le backend (préfixe COM, séquence getseq_commune).
+          minLength: 1
         nom:
           type: string
-          maxLength: 255
           description: Nom de la commune (colonne COMMUNE.NOM).
+          maxLength: 255
     CommunePage:
       type: object
       additionalProperties: false
-      required: [rows, page, pageSize, total]
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
       properties:
         rows:
           type: array
@@ -188,10 +1791,1216 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Nombre total de communes correspondant aux filtres.
+          description: Nombre total d'éléments correspondant aux filtres.
+    FokontanyWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idcommune
+      - nom
+      properties:
+        idcommune:
+          type: string
+          description: Référence COMMUNE.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        nom:
+          type: string
+          description: Nom du fokontany (colonne FOKONTANY.NOM, NOT NULL).
+          minLength: 1
+          maxLength: 255
+    Fokontany:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idcommune
+      - nom
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe FOK, séquence getseq_fokontany).
+          minLength: 1
+        idcommune:
+          type: string
+          description: Référence COMMUNE.ID (colonne FOKONTANY.IDCOMMUNE).
+        nom:
+          type: string
+          description: Nom du fokontany (colonne FOKONTANY.NOM).
+          maxLength: 255
+        communelib:
+          type: string
+          readOnly: true
+          description: Libellé de la commune (vue FOKONTANY_LIB, lecture seule).
+        nombrelogements:
+          type: integer
+          readOnly: true
+          description: Nombre de logements du fokontany (vue FOKONTANY_LIB, lecture seule).
+          minimum: 0
+    FokontanyPage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Fokontany'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    LogementWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idfokontany
+      properties:
+        idfokontany:
+          type: string
+          description: Référence FOKONTANY.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        nom:
+          type: string
+          nullable: true
+          description: Nom ou adresse du logement (colonne LOGEMENT.NOM, nullable).
+          maxLength: 255
+        longitude:
+          type: number
+          nullable: true
+          description: Longitude WGS84 (colonne LOGEMENT.LONGITUDE, nullable).
+          minimum: -180
+          maximum: 180
+        latitude:
+          type: number
+          nullable: true
+          description: Latitude WGS84 (colonne LOGEMENT.LATITUDE, nullable).
+          minimum: -90
+          maximum: 90
+    Logement:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idfokontany
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe LOG, séquence getseq_logement).
+          minLength: 1
+        idfokontany:
+          type: string
+          description: Référence FOKONTANY.ID (colonne LOGEMENT.IDFOKONTANY).
+        nom:
+          type: string
+          nullable: true
+          description: Nom ou adresse du logement (colonne LOGEMENT.NOM).
+          maxLength: 255
+        longitude:
+          type: number
+          nullable: true
+          description: Longitude WGS84 (colonne LOGEMENT.LONGITUDE).
+          minimum: -180
+          maximum: 180
+        latitude:
+          type: number
+          nullable: true
+          description: Latitude WGS84 (colonne LOGEMENT.LATITUDE).
+          minimum: -90
+          maximum: 90
+        fokontanylib:
+          type: string
+          readOnly: true
+          description: Libellé du fokontany (vue LOGEMENT_LIB, lecture seule).
+        idcommune:
+          type: string
+          readOnly: true
+          description: Référence de la commune du fokontany (vue LOGEMENT_LIB, lecture seule).
+        communelib:
+          type: string
+          readOnly: true
+          description: Libellé de la commune (vue LOGEMENT_LIB, lecture seule).
+        nombrepersonnes:
+          type: integer
+          readOnly: true
+          description: Nombre d'occupants actuels (vue LOGEMENT_LIB, lecture seule).
+          minimum: 0
+    LogementPage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Logement'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    SexeWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - libelle
+      properties:
+        libelle:
+          type: string
+          description: Libellé du sexe (colonne SEXE.LIBELLE, NOT NULL).
+          minLength: 1
+          maxLength: 50
+    Sexe:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - libelle
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe SEX, séquence getseq_sexe).
+          minLength: 1
+        libelle:
+          type: string
+          description: Libellé du sexe (colonne SEXE.LIBELLE).
+          maxLength: 50
+    SexePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sexe'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    PersonneWrite:
+      type: object
+      additionalProperties: false
+      description: 'Champs modifiables de la personne. DATE_DECES n''est pas acceptée en écriture : elle est renseignée par l''effet d''un acte de décès (règle métier à venir).'
+      required:
+      - nom
+      - idsexe
+      - datenaissance
+      properties:
+        nom:
+          type: string
+          description: Nom (colonne PERSONNE.NOM, NOT NULL).
+          minLength: 1
+          maxLength: 255
+        prenom:
+          type: string
+          nullable: true
+          description: Prénom (colonne PERSONNE.PRENOM).
+          maxLength: 255
+        idsexe:
+          type: string
+          description: Référence SEXE.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        datenaissance:
+          type: string
+          description: Date de naissance (colonne PERSONNE.DATENAISSANCE, NOT NULL).
+          format: date
+        lieunaissance:
+          type: string
+          nullable: true
+          description: Lieu de naissance (colonne PERSONNE.LIEUNAISSANCE).
+          maxLength: 255
+        idpere:
+          type: string
+          nullable: true
+          description: Référence PERSONNE.ID du père.
+          minLength: 1
+          maxLength: 50
+        idmere:
+          type: string
+          nullable: true
+          description: Référence PERSONNE.ID de la mère.
+          minLength: 1
+          maxLength: 50
+    Personne:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - nom
+      - idsexe
+      - datenaissance
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe PER, séquence getseq_personne).
+          minLength: 1
+        nom:
+          type: string
+          description: Nom (colonne PERSONNE.NOM).
+          maxLength: 255
+        prenom:
+          type: string
+          nullable: true
+          description: Prénom (colonne PERSONNE.PRENOM).
+          maxLength: 255
+        idsexe:
+          type: string
+          description: Référence SEXE.ID (colonne PERSONNE.IDSEXE).
+        datenaissance:
+          type: string
+          description: Date de naissance (colonne PERSONNE.DATENAISSANCE).
+          format: date
+        lieunaissance:
+          type: string
+          nullable: true
+          description: Lieu de naissance (colonne PERSONNE.LIEUNAISSANCE).
+          maxLength: 255
+        idpere:
+          type: string
+          nullable: true
+          description: Référence PERSONNE.ID du père (colonne PERSONNE.IDPERE).
+        idmere:
+          type: string
+          nullable: true
+          description: Référence PERSONNE.ID de la mère (colonne PERSONNE.IDMERE).
+        datedeces:
+          type: string
+          nullable: true
+          description: Date de décès (colonne PERSONNE.DATEDECES, renseignée par un acte de décès).
+          format: date
+        nomcomplet:
+          type: string
+          readOnly: true
+          description: Nom et prénom concaténés (vue PERSONNE_LIB, lecture seule).
+        sexelib:
+          type: string
+          readOnly: true
+          description: Libellé du sexe (vue PERSONNE_LIB, lecture seule).
+        statutlib:
+          type: string
+          readOnly: true
+          description: Statut Vivant/Decede (vue PERSONNE_LIB, lecture seule).
+        idlogement:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Logement de la résidence actuelle (vue PERSONNE_LIB, lecture seule).
+        logementlib:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Libellé du logement actuel (vue PERSONNE_LIB, lecture seule).
+        longitude:
+          type: number
+          nullable: true
+          readOnly: true
+          description: Longitude du logement actuel (vue PERSONNE_LIB, lecture seule).
+        latitude:
+          type: number
+          nullable: true
+          readOnly: true
+          description: Latitude du logement actuel (vue PERSONNE_LIB, lecture seule).
+        idfokontany:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Fokontany du logement actuel (vue PERSONNE_LIB, lecture seule).
+        fokontanylib:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Libellé du fokontany actuel (vue PERSONNE_LIB, lecture seule).
+        idcommune:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Commune du logement actuel (vue PERSONNE_LIB, lecture seule).
+        communelib:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Libellé de la commune actuelle (vue PERSONNE_LIB, lecture seule).
+    PersonnePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Personne'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    ResidenceWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idpersonne
+      - idlogement
+      - datedebut
+      properties:
+        idpersonne:
+          type: string
+          description: Référence PERSONNE.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        idlogement:
+          type: string
+          description: Référence LOGEMENT.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        datedebut:
+          type: string
+          description: Date de début de résidence (colonne RESIDENCE.DATEDEBUT, NOT NULL).
+          format: date
+        datefin:
+          type: string
+          nullable: true
+          description: Date de fin de résidence (colonne RESIDENCE.DATEFIN, NULL = résidence en cours).
+          format: date
+        idactedebut:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte qui a ouvert cette résidence.
+          minLength: 1
+          maxLength: 50
+    Residence:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idpersonne
+      - idlogement
+      - datedebut
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe RES, séquence getseq_residence).
+          minLength: 1
+        idpersonne:
+          type: string
+          description: Référence PERSONNE.ID (colonne RESIDENCE.IDPERSONNE).
+        idlogement:
+          type: string
+          description: Référence LOGEMENT.ID (colonne RESIDENCE.IDLOGEMENT).
+        datedebut:
+          type: string
+          description: Date de début (colonne RESIDENCE.DATEDEBUT).
+          format: date
+        datefin:
+          type: string
+          nullable: true
+          description: Date de fin (colonne RESIDENCE.DATEFIN).
+          format: date
+        idactedebut:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID (colonne RESIDENCE.IDACTEDEBUT).
+        nom:
+          type: string
+          readOnly: true
+          description: Nom de la personne (vue RESIDENCE_LIB, lecture seule).
+        prenom:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Prénom de la personne (vue RESIDENCE_LIB, lecture seule).
+        personne:
+          type: string
+          readOnly: true
+          description: Nom et prénom de la personne (vue RESIDENCE_LIB, lecture seule).
+        logementlib:
+          type: string
+          readOnly: true
+          description: Libellé du logement (vue RESIDENCE_LIB, lecture seule).
+        idfokontany:
+          type: string
+          readOnly: true
+          description: Fokontany du logement (vue RESIDENCE_LIB, lecture seule).
+        fokontanylib:
+          type: string
+          readOnly: true
+          description: Libellé du fokontany (vue RESIDENCE_LIB, lecture seule).
+        idcommune:
+          type: string
+          readOnly: true
+          description: Commune du logement (vue RESIDENCE_LIB, lecture seule).
+        communelib:
+          type: string
+          readOnly: true
+          description: Libellé de la commune (vue RESIDENCE_LIB, lecture seule).
+        longitude:
+          type: number
+          nullable: true
+          readOnly: true
+          description: Longitude du logement (vue RESIDENCE_LIB, lecture seule).
+        latitude:
+          type: number
+          nullable: true
+          readOnly: true
+          description: Latitude du logement (vue RESIDENCE_LIB, lecture seule).
+        typeactelib:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Type de l'acte d'ouverture (vue RESIDENCE_LIB, lecture seule).
+    ResidencePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Residence'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    MariageWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idconjoint1
+      - idconjoint2
+      - datedebut
+      properties:
+        idconjoint1:
+          type: string
+          description: Référence PERSONNE.ID du premier conjoint (obligatoire).
+          minLength: 1
+          maxLength: 50
+        idconjoint2:
+          type: string
+          description: Référence PERSONNE.ID du second conjoint (obligatoire).
+          minLength: 1
+          maxLength: 50
+        datedebut:
+          type: string
+          description: Date de début du mariage (colonne MARIAGE.DATEDEBUT, NOT NULL).
+          format: date
+        idactedebut:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte de mariage.
+          minLength: 1
+          maxLength: 50
+        idactefin:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte qui termine le mariage (divorce ou décès).
+          minLength: 1
+          maxLength: 50
+    Mariage:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idconjoint1
+      - idconjoint2
+      - datedebut
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe MAR, séquence getseq_mariage).
+          minLength: 1
+        idconjoint1:
+          type: string
+          description: Référence PERSONNE.ID du premier conjoint (colonne MARIAGE.IDCONJOINT1).
+        idconjoint2:
+          type: string
+          description: Référence PERSONNE.ID du second conjoint (colonne MARIAGE.IDCONJOINT2).
+        datedebut:
+          type: string
+          description: Date de début (colonne MARIAGE.DATEDEBUT).
+          format: date
+        idactedebut:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte de mariage (colonne MARIAGE.IDACTEDEBUT).
+        idactefin:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte de fin (colonne MARIAGE.IDACTEFIN).
+    MariagePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mariage'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    ActeWrite:
+      type: object
+      additionalProperties: false
+      description: Champs modifiables de l'acte. ETAT et IDUSER sont gérés par le framework et ne sont pas acceptés en écriture.
+      required:
+      - idtypeacte
+      - idcommune
+      - iddemandeur
+      - dateacte
+      properties:
+        idtypeacte:
+          type: string
+          description: Référence TYPE_ACTE.ID (obligatoire).
+          minLength: 1
+          maxLength: 30
+        idcommune:
+          type: string
+          description: Référence COMMUNE.ID de la commune qui délivre l'acte (obligatoire).
+          minLength: 1
+          maxLength: 50
+        iddemandeur:
+          type: string
+          description: Référence PERSONNE.ID du demandeur (obligatoire, distinct des personnes concernées).
+          minLength: 1
+          maxLength: 50
+        dateacte:
+          type: string
+          description: Date de l'acte (colonne ACTE.DATEACTE, NOT NULL).
+          format: date
+        dateevenement:
+          type: string
+          nullable: true
+          description: Date du fait (colonne ACTE.DATEACTE ; vide, vaut DATEACTE).
+          format: date
+        idlogement:
+          type: string
+          nullable: true
+          description: Référence LOGEMENT.ID (destination pour un déménagement, facultatif pour une naissance).
+          minLength: 1
+          maxLength: 50
+        montant:
+          type: number
+          description: Montant figé de l'acte (colonne ACTE.MONTANT, >= 0). Copié de TYPE_ACTE.PRIX à la création s'il est omis.
+          minimum: 0
+          default: 0
+        dateexpiration:
+          type: string
+          nullable: true
+          description: Fin de validité (colonne ACTE.DATEEXPIRATION, >= DATEACTE).
+          format: date
+        idacteprecedent:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte précédent (chaîne de renouvellement CIN).
+          minLength: 1
+          maxLength: 50
+        idactecible:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte visé par une certification ou légalisation.
+          minLength: 1
+          maxLength: 50
+        designation:
+          type: string
+          nullable: true
+          description: Désignation libre du document concerné (colonne ACTE.DESIGNATION).
+          maxLength: 255
+    Acte:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idtypeacte
+      - idcommune
+      - iddemandeur
+      - dateacte
+      - montant
+      - etat
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe ACT, séquence getseq_acte).
+          minLength: 1
+        idtypeacte:
+          type: string
+          description: Référence TYPE_ACTE.ID (colonne ACTE.IDTYPEACTE).
+          maxLength: 30
+        idcommune:
+          type: string
+          description: Référence COMMUNE.ID (colonne ACTE.IDCOMMUNE).
+        iddemandeur:
+          type: string
+          description: Référence PERSONNE.ID du demandeur (colonne ACTE.IDDEMANDEUR).
+        dateacte:
+          type: string
+          description: Date de l'acte (colonne ACTE.DATEACTE).
+          format: date
+        dateevenement:
+          type: string
+          nullable: true
+          description: Date du fait (colonne ACTE.DATEEVENEMENT).
+          format: date
+        idlogement:
+          type: string
+          nullable: true
+          description: Référence LOGEMENT.ID (colonne ACTE.IDLOGEMENT).
+        montant:
+          type: number
+          description: Montant figé (colonne ACTE.MONTANT).
+          minimum: 0
+        etat:
+          type: integer
+          readOnly: true
+          description: 'État géré par le framework (colonne ACTE.ETAT) : 1 créé, 11 visé, 0 annulé.'
+        dateexpiration:
+          type: string
+          nullable: true
+          description: Fin de validité (colonne ACTE.DATEEXPIRATION).
+          format: date
+        idacteprecedent:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID précédent (colonne ACTE.IDACTEPRECEDENT).
+        idactecible:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID cible (colonne ACTE.IDACTECIBLE).
+        designation:
+          type: string
+          nullable: true
+          description: Désignation libre (colonne ACTE.DESIGNATION).
+          maxLength: 255
+        iduser:
+          type: string
+          readOnly: true
+          description: Utilisateur créateur (colonne ACTE.IDUSER, gérée par le framework).
+        typeactelib:
+          type: string
+          readOnly: true
+          description: Nom du type d'acte (vue ACTE_LIB, lecture seule).
+        communelib:
+          type: string
+          readOnly: true
+          description: Libellé de la commune (vue ACTE_LIB, lecture seule).
+        demandeurlib:
+          type: string
+          readOnly: true
+          description: Nom et prénom du demandeur (vue ACTE_LIB, lecture seule).
+        etatlib:
+          type: string
+          readOnly: true
+          description: Libellé de l'état (vue ACTE_LIB, lecture seule).
+    ActePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Acte'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    ActePersonneWrite:
+      type: object
+      additionalProperties: false
+      description: L'état et l'utilisateur sont gérés par le framework et ne sont pas acceptés en écriture.
+      required:
+      - idacte
+      - idpersonne
+      properties:
+        idacte:
+          type: string
+          description: Référence ACTE.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+        idpersonne:
+          type: string
+          description: Référence PERSONNE.ID (obligatoire).
+          minLength: 1
+          maxLength: 50
+    ActePersonne:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idacte
+      - idpersonne
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe APE, séquence getseq_acte_personne).
+          minLength: 1
+        idacte:
+          type: string
+          description: Référence ACTE.ID (colonne ACTE_PERSONNE.IDACTE).
+        idpersonne:
+          type: string
+          description: Référence PERSONNE.ID (colonne ACTE_PERSONNE.IDPERSONNE).
+        etat:
+          type: integer
+          readOnly: true
+          description: État géré par le framework (colonne ACTE_PERSONNE.ETAT).
+        iduser:
+          type: string
+          readOnly: true
+          description: Utilisateur créateur (colonne ACTE_PERSONNE.IDUSER).
+        idtypeacte:
+          type: string
+          readOnly: true
+          description: Type de l'acte (vue ACTE_PERSONNE_LIB, lecture seule).
+        typeactelib:
+          type: string
+          readOnly: true
+          description: Nom du type d'acte (vue ACTE_PERSONNE_LIB, lecture seule).
+        dateacte:
+          type: string
+          readOnly: true
+          description: Date de l'acte (vue ACTE_PERSONNE_LIB, lecture seule).
+          format: date
+        montant:
+          type: number
+          readOnly: true
+          description: Montant de l'acte (vue ACTE_PERSONNE_LIB, lecture seule).
+        iddemandeur:
+          type: string
+          readOnly: true
+          description: Demandeur de l'acte (vue ACTE_PERSONNE_LIB, lecture seule).
+        demandeurlib:
+          type: string
+          readOnly: true
+          description: Nom et prénom du demandeur (vue ACTE_PERSONNE_LIB, lecture seule).
+        communelib:
+          type: string
+          readOnly: true
+          description: Libellé de la commune (vue ACTE_PERSONNE_LIB, lecture seule).
+        etatlib:
+          type: string
+          readOnly: true
+          description: Libellé de l'état (vue ACTE_PERSONNE_LIB, lecture seule).
+    ActePersonnePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActePersonne'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    TypeActeWrite:
+      type: object
+      additionalProperties: false
+      description: Création d'un type d'acte. L'identifiant est le code stable fourni par le client.
+      required:
+      - id
+      - nom
+      - operation
+      properties:
+        id:
+          type: string
+          description: Code stable du type d'acte (clé primaire TYPE_ACTE.ID, fourni à la création et non modifiable ensuite, par exemple EXTRAIT_SPECIAL).
+          minLength: 1
+          maxLength: 30
+          pattern: ^[A-Z0-9_]+$
+        nom:
+          type: string
+          description: Nom du type d'acte (colonne TYPE_ACTE.NOM, NOT NULL).
+          minLength: 1
+          maxLength: 255
+        operation:
+          type: string
+          description: Opération métier interprétée par Acte (colonne TYPE_ACTE.OPERATION, NOT NULL).
+          enum: *id002
+        prix:
+          type: number
+          description: Tarif courant (colonne TYPE_ACTE.PRIX, >= 0).
+          minimum: 0
+          default: 0
+        dureevaliditemois:
+          type: integer
+          nullable: true
+          description: Durée de validité en mois (colonne TYPE_ACTE.DUREEVALIDITEMOIS, facultative).
+          minimum: 1
+          maximum: 9999
+        personnesmin:
+          type: integer
+          description: Nombre minimum de personnes concernées (colonne TYPE_ACTE.PERSONNESMIN, >= 1).
+          minimum: 1
+          default: 1
+        personnesmax:
+          type: integer
+          nullable: true
+          description: Nombre maximum de personnes concernées (colonne TYPE_ACTE.PERSONNESMAX, facultatif).
+          minimum: 1
+        ageminimum:
+          type: integer
+          nullable: true
+          description: Âge minimum requis (colonne TYPE_ACTE.AGEMINIMUM, facultatif).
+          minimum: 1
+          maximum: 150
+        ciblepossible:
+          type: integer
+          description: 1 si le type peut viser un acte cible (colonne TYPE_ACTE.CIBLEPOSSIBLE).
+          enum: &id003
+          - 0
+          - 1
+          default: 0
+    TypeActeUpdate:
+      type: object
+      additionalProperties: false
+      description: Champs modifiables d'un type d'acte. L'identifiant (code stable) n'est pas modifiable.
+      required:
+      - nom
+      - operation
+      properties:
+        nom:
+          type: string
+          description: Nom du type d'acte (colonne TYPE_ACTE.NOM, NOT NULL).
+          minLength: 1
+          maxLength: 255
+        operation:
+          type: string
+          description: Opération métier interprétée par Acte (colonne TYPE_ACTE.OPERATION, NOT NULL).
+          enum: *id002
+        prix:
+          type: number
+          description: Tarif courant (colonne TYPE_ACTE.PRIX, >= 0).
+          minimum: 0
+          default: 0
+        dureevaliditemois:
+          type: integer
+          nullable: true
+          description: Durée de validité en mois (colonne TYPE_ACTE.DUREEVALIDITEMOIS, facultative).
+          minimum: 1
+          maximum: 9999
+        personnesmin:
+          type: integer
+          description: Nombre minimum de personnes concernées (colonne TYPE_ACTE.PERSONNESMIN, >= 1).
+          minimum: 1
+          default: 1
+        personnesmax:
+          type: integer
+          nullable: true
+          description: Nombre maximum de personnes concernées (colonne TYPE_ACTE.PERSONNESMAX, facultatif).
+          minimum: 1
+        ageminimum:
+          type: integer
+          nullable: true
+          description: Âge minimum requis (colonne TYPE_ACTE.AGEMINIMUM, facultatif).
+          minimum: 1
+          maximum: 150
+        ciblepossible:
+          type: integer
+          description: 1 si le type peut viser un acte cible (colonne TYPE_ACTE.CIBLEPOSSIBLE).
+          enum: *id003
+          default: 0
+    TypeActe:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - nom
+      - operation
+      - prix
+      - personnesmin
+      - ciblepossible
+      properties:
+        id:
+          type: string
+          description: Code stable du type d'acte (colonne TYPE_ACTE.ID).
+          maxLength: 30
+        nom:
+          type: string
+          description: Nom du type d'acte (colonne TYPE_ACTE.NOM).
+          maxLength: 255
+        operation:
+          type: string
+          description: Opération métier (colonne TYPE_ACTE.OPERATION).
+          enum: *id002
+        prix:
+          type: number
+          description: Tarif courant (colonne TYPE_ACTE.PRIX).
+          minimum: 0
+        dureevaliditemois:
+          type: integer
+          nullable: true
+          description: Durée de validité en mois (colonne TYPE_ACTE.DUREEVALIDITEMOIS).
+        personnesmin:
+          type: integer
+          description: Nombre minimum de personnes (colonne TYPE_ACTE.PERSONNESMIN).
+          minimum: 1
+        personnesmax:
+          type: integer
+          nullable: true
+          description: Nombre maximum de personnes (colonne TYPE_ACTE.PERSONNESMAX).
+        ageminimum:
+          type: integer
+          nullable: true
+          description: Âge minimum requis (colonne TYPE_ACTE.AGEMINIMUM).
+        ciblepossible:
+          type: integer
+          description: 1 si le type peut viser un acte cible (colonne TYPE_ACTE.CIBLEPOSSIBLE).
+          enum:
+          - 0
+          - 1
+    TypeActePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeActe'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    TypeActeChampWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idtypeacte
+      - nomchamp
+      properties:
+        idtypeacte:
+          type: string
+          description: Référence TYPE_ACTE.ID (obligatoire).
+          minLength: 1
+          maxLength: 30
+        nomchamp:
+          type: string
+          description: Nom du champ spécifique (colonne TYPE_ACTE_CHAMP.NOMCHAMP).
+          enum: *id004
+        obligatoire:
+          type: integer
+          description: 1 si le champ est obligatoire (colonne TYPE_ACTE_CHAMP.OBLIGATOIRE).
+          enum:
+          - 0
+          - 1
+          default: 0
+    TypeActeChamp:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idtypeacte
+      - nomchamp
+      - obligatoire
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe TCH, séquence getseq_type_acte_champ).
+          minLength: 1
+        idtypeacte:
+          type: string
+          description: Référence TYPE_ACTE.ID (colonne TYPE_ACTE_CHAMP.IDTYPEACTE).
+          maxLength: 30
+        nomchamp:
+          type: string
+          description: Nom du champ spécifique (colonne TYPE_ACTE_CHAMP.NOMCHAMP).
+          enum: *id004
+        obligatoire:
+          type: integer
+          description: 1 si le champ est obligatoire (colonne TYPE_ACTE_CHAMP.OBLIGATOIRE).
+          enum:
+          - 0
+          - 1
+    TypeActeChampPage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeActeChamp'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
+    TypeActeNecessaireWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idtypemere
+      - idtyperequis
+      properties:
+        idtypemere:
+          type: string
+          description: Référence TYPE_ACTE.ID du type mère (obligatoire).
+          minLength: 1
+          maxLength: 30
+        idtyperequis:
+          type: string
+          description: Référence TYPE_ACTE.ID du type requis (obligatoire, distinct du type mère).
+          minLength: 1
+          maxLength: 30
+    TypeActeNecessaire:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - idtypemere
+      - idtyperequis
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: Identifiant généré par le backend (préfixe TNE, séquence getseq_type_acte_necessaire).
+          minLength: 1
+        idtypemere:
+          type: string
+          description: Référence TYPE_ACTE.ID du type mère (colonne TYPE_ACTE_NECESSAIRE.IDTYPEMERE).
+          maxLength: 30
+        idtyperequis:
+          type: string
+          description: Référence TYPE_ACTE.ID du type requis (colonne TYPE_ACTE_NECESSAIRE.IDTYPEREQUIS).
+          maxLength: 30
+    TypeActeNecessairePage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - page
+      - pageSize
+      - total
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeActeNecessaire'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total d'éléments correspondant aux filtres.
     ApiProblem:
       type: object
-      required: [status, title]
+      required:
+      - status
+      - title
       properties:
         status:
           type: integer
@@ -201,39 +3010,8 @@ components:
           type: string
         errors:
           type: object
-          description: Messages indexés par nom de champ pour les erreurs de validation.
+          description: Messages indexés par nom de colonne pour les erreurs de validation.
           additionalProperties:
             type: array
             items:
               type: string
-  responses:
-    BadRequest:
-      description: Paramètre de recherche ou de pagination invalide.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ApiProblem'
-    ValidationError:
-      description: Les valeurs envoyées ne respectent pas les règles métier.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ApiProblem'
-    Unauthorized:
-      description: Authentification requise.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ApiProblem'
-    Forbidden:
-      description: L’utilisateur authentifié n’a pas le droit d’effectuer cette opération.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ApiProblem'
-    NotFound:
-      description: Commune inconnue.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ApiProblem'

@@ -1,11 +1,41 @@
-import { ChampAffichage, ColonneAffichage, FicheAffichage, LienAffichage } from '../../core/affichage/affichage.models';
+import {
+  ChampAffichage,
+  ColonneAffichage,
+  FicheAffichage,
+  LienAffichage,
+} from '../../core/affichage/affichage.models';
 
+/**
+ * Configuration d'affichage des écrans du module Commune.
+ *
+ * Les noms de champs suivent les colonnes du backend (minuscules, sans
+ * underscore), comme le contrat frontend/api/commune-v1.openapi.yaml.
+ */
 export interface CommuneRow { id: string; nom: string; }
-export interface FokotanyRow { id: string; idCommune: string; nom: string; code: string; }
-export interface LogementRow { id: string; fokotany: string; adresse: string; occupants: number; latitude?: string; longitude?: string; }
-export interface TypeActeRow { id: string; libelle: string; description?: string; }
-export interface DemandeActeRow { id: string; typeActe: string; demandeur: string; dateDemande: string; etat: string; }
+export interface FokotanyRow { id: string; idcommune: string; nom: string; communelib?: string; nombrelogements?: number; }
+export interface LogementRow {
+  id: string;
+  idfokontany: string;
+  nom: string | null;
+  longitude: number | null;
+  latitude: number | null;
+  fokontanylib?: string;
+  communelib?: string;
+  nombrepersonnes?: number;
+}
+export interface TypeActeRow { id: string; nom: string; operation: string; prix: number; }
+export interface DemandeActeRow {
+  id: string;
+  idtypeacte: string;
+  typeactelib?: string;
+  iddemandeur: string;
+  demandeurlib?: string;
+  dateacte: string;
+  etat: number;
+  etatlib?: string;
+}
 
+// --- Communes ---------------------------------------------------------------
 export const communeRecherche: readonly ChampAffichage[] = [
   { name: 'nom', label: 'Nom' },
 ];
@@ -24,45 +54,88 @@ export const communeFiche = (commune: Partial<CommuneRow> = {}): readonly FicheA
   { label: 'Nom', value: commune.nom },
 ];
 
+// --- Fokontany --------------------------------------------------------------
 export const fokotanyRecherche: readonly ChampAffichage[] = [
-  { name: 'Nom', label: 'Nom' }, { name: 'Code', label: 'Code' }, { name: 'IdCommune', label: 'Commune' },
+  { name: 'nom', label: 'Nom' }, { name: 'idcommune', label: 'Commune' },
 ];
 export const fokotanyChamps = (communes: ChampAffichage['options']): readonly ChampAffichage[] => [
-  { name: 'IdCommune', label: 'Commune', type: 'select', required: true, options: communes },
-  { name: 'Nom', label: 'Nom', required: true }, { name: 'Code', label: 'Code', required: true },
+  { name: 'idcommune', label: 'Commune', type: 'select', required: true, options: communes },
+  { name: 'nom', label: 'Nom', required: true },
 ];
 export const fokotanyColonnes: readonly ColonneAffichage<FokotanyRow>[] = [
-  { key: 'id', label: 'Identifiant' }, { key: 'idCommune', label: 'Commune' }, { key: 'nom', label: 'Nom' }, { key: 'code', label: 'Code' },
+  { key: 'id', label: 'Identifiant' },
+  { key: 'nom', label: 'Nom' },
+  { key: 'communelib', label: 'Commune', format: row => row.communelib ?? row.idcommune },
 ];
 
-export const logementRecherche: readonly ChampAffichage[] = [{ name: 'Adresse', label: 'Adresse' }];
+// --- Logements --------------------------------------------------------------
+export const logementRecherche: readonly ChampAffichage[] = [{ name: 'nom', label: 'Nom' }];
 export const logementChamps = (fokotanys: ChampAffichage['options']): readonly ChampAffichage[] => [
-  { name: 'IdFokotany', label: 'Fokontany', type: 'select', required: true, options: fokotanys },
-  { name: 'Adresse', label: 'Adresse', required: true }, { name: 'Latitude', label: 'Latitude', type: 'number' },
-  { name: 'Longitude', label: 'Longitude', type: 'number' },
+  { name: 'idfokontany', label: 'Fokontany', type: 'select', required: true, options: fokotanys },
+  { name: 'nom', label: 'Nom / adresse' },
+  { name: 'latitude', label: 'Latitude', type: 'number' },
+  { name: 'longitude', label: 'Longitude', type: 'number' },
 ];
 export const logementColonnes: readonly ColonneAffichage<LogementRow>[] = [
-  { key: 'id', label: 'Identifiant' }, { key: 'fokotany', label: 'Fokontany' }, { key: 'adresse', label: 'Adresse' },
-  { key: 'occupants', label: 'Occupants actuels', format: row => String(row.occupants) },
-  { key: 'latitude', label: 'Coordonnées', format: row => row.latitude && row.longitude ? `${row.latitude}, ${row.longitude}` : '—' },
+  { key: 'id', label: 'Identifiant' },
+  { key: 'fokontanylib', label: 'Fokontany', format: row => row.fokontanylib ?? row.idfokontany },
+  { key: 'nom', label: 'Nom / adresse', format: row => row.nom ?? '—' },
+  { key: 'nombrepersonnes', label: 'Occupants actuels', format: row => String(row.nombrepersonnes ?? 0) },
+  {
+    key: 'latitude',
+    label: 'Coordonnées',
+    format: row => row.latitude !== null && row.longitude !== null ? `${row.latitude}, ${row.longitude}` : '—',
+  },
 ];
 
+// --- Types d'actes ----------------------------------------------------------
+export const typeActeOperations: readonly { value: string; label: string }[] = [
+  { value: 'NAISSANCE', label: 'Naissance' },
+  { value: 'DECES', label: 'Décès' },
+  { value: 'MARIAGE', label: 'Mariage' },
+  { value: 'DIVORCE', label: 'Divorce' },
+  { value: 'RESIDENCE', label: 'Certificat de résidence' },
+  { value: 'CERTIFICATION', label: 'Certification' },
+  { value: 'LEGALISATION', label: 'Légalisation' },
+  { value: 'DEMENAGEMENT', label: 'Déménagement' },
+  { value: 'CIN', label: 'CIN' },
+  { value: 'AUTRE', label: 'Autre' },
+];
 export const typeActeColonnes: readonly ColonneAffichage<TypeActeRow>[] = [
-  { key: 'id', label: 'Identifiant' }, { key: 'libelle', label: 'Type d’acte' }, { key: 'description', label: 'Description' },
+  { key: 'id', label: 'Identifiant' },
+  { key: 'nom', label: 'Type d’acte' },
+  { key: 'operation', label: 'Opération' },
+  { key: 'prix', label: 'Prix', format: row => String(row.prix) },
 ];
 export const typeActeChamps: readonly ChampAffichage[] = [
-  { name: 'Libelle', label: 'Type d’acte', required: true }, { name: 'Description', label: 'Description' },
+  { name: 'nom', label: 'Type d’acte', required: true },
+  { name: 'operation', label: 'Opération', type: 'select', required: true, options: typeActeOperations },
+  { name: 'prix', label: 'Prix', type: 'number' },
 ];
 export const typeActeRecherche: readonly ChampAffichage[] = [
-  { name: 'Libelle', label: 'Type d’acte' },
+  { name: 'nom', label: 'Type d’acte' },
+  { name: 'operation', label: 'Opération', type: 'select', options: typeActeOperations },
 ];
+
+// --- Actes (demandes) -------------------------------------------------------
 export const demandeActeRecherche: readonly ChampAffichage[] = [
-  { name: 'IdTypeActe', label: 'Type d’acte' }, { name: 'IdDemandeur', label: 'Demandeur' },
-  { name: 'Etat', label: 'État', type: 'select', options: [
-    { value: 'EN_ATTENTE', label: 'En attente' }, { value: 'VALIDEE', label: 'Validée' }, { value: 'REFUSEE', label: 'Refusée' },
-  ] },
+  { name: 'idtypeacte', label: 'Type d’acte' },
+  { name: 'iddemandeur', label: 'Demandeur' },
+  {
+    name: 'etat',
+    label: 'État',
+    type: 'select',
+    options: [
+      { value: '1', label: 'Créé' },
+      { value: '11', label: 'Visé' },
+      { value: '0', label: 'Annulé' },
+    ],
+  },
 ];
 export const demandeActeColonnes: readonly ColonneAffichage<DemandeActeRow>[] = [
-  { key: 'id', label: 'Identifiant' }, { key: 'typeActe', label: 'Type d’acte' }, { key: 'demandeur', label: 'Demandeur' },
-  { key: 'dateDemande', label: 'Date de demande' }, { key: 'etat', label: 'État' },
+  { key: 'id', label: 'Identifiant' },
+  { key: 'typeactelib', label: 'Type d’acte', format: row => row.typeactelib ?? row.idtypeacte },
+  { key: 'demandeurlib', label: 'Demandeur', format: row => row.demandeurlib ?? row.iddemandeur },
+  { key: 'dateacte', label: 'Date de l’acte' },
+  { key: 'etatlib', label: 'État', format: row => row.etatlib ?? String(row.etat) },
 ];
