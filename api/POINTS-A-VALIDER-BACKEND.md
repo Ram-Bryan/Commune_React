@@ -1,64 +1,103 @@
-# Points à valider avec le backend Java
+# Décisions backend validées
 
-Liste courte des questions issues du contrat [`commune-v1.openapi.yaml`](commune-v1.openapi.yaml),
-à trancher avec la personne qui maintient le backend. Le contrat est une
-proposition côté frontend ; les noms de colonnes sont ceux de `sql/4-schema.sql`
-et des classes `backend/src/main/java/commune/`.
+Les 16 points ci-dessous sont les décisions retenues pour le contrat de l'API
+Commune. Elles s'appuient sur le schéma et les seeds SQL, le contrat OpenAPI et
+les exemples APJ consultés. Elles valident les règles à suivre, pas encore leur
+implémentation dans le backend Java.
 
 ## Routes et conventions
 
-1. **Préfixe et ressources** : valider les 24 chemins `/api/v1/...` (12 ressources
-   en `GET` liste, `POST`, `GET {id}`, `PUT {id}`, `DELETE {id}`), notamment les
-   noms pluriels `types-actes`, `types-actes-champs`, `types-actes-necessaires`
-   et `actes-personnes`.
-2. **Pagination** : enveloppe `{ rows, page, pageSize, total }` avec les
-   paramètres `page` (défaut 1) et `pageSize` (25/50/100/200). OK ?
-3. **Filtres** : noms des paramètres de requête = noms de colonnes (`nom`,
-   `idcommune`, `idfokontany`, `idpersonne`, `idtypeacte`, `etat`, `operation`…),
-   recherche partielle sur les textes, égalité sur les ids. OK ?
-4. **Tri** : par défaut par `id` (communes : `nom` puis `id`). Faut-il un
-   paramètre `sort` dès maintenant ?
-5. **Identifiants** : clés texte préfixées (`COM…`, `FOK…`, `LOG…`, `PER…`,
-   `RES…`, `MAR…`, `ACT…`, `APE…`, `TCH…`, `TNE…`, `SEX…`) transmises telles
-   quelles dans les URL. OK ?
+1. **Préfixe et ressources — validé.** Conserver `/api/v1` et les ressources
+   REST au pluriel correspondant aux 12 tables métier. Implémenter les routes
+   par tranche fonctionnelle, sans exposer automatiquement chaque table.
+2. **Pagination — validé.** Utiliser `{ rows, page, pageSize, total }`, avec
+   `page` à partir de 1 et les tailles autorisées `25`, `50`, `100` et `200`.
+3. **Filtres — validé.** Reprendre les noms de colonnes en minuscules sans
+   underscore. Recherche partielle et insensible à la casse pour les noms et
+   libellés; égalité pour les identifiants, états et clés étrangères.
+4. **Tri — validé.** Utiliser un ordre stable, défini par ressource. Ne pas
+   accepter de nom de colonne fourni librement par le client; ajouter un tri
+   paramétrable seulement si le besoin est établi et avec une liste blanche.
+5. **Identifiants — validé.** Générer côté serveur les IDs séquencés avec les
+   préfixes des entités (`COM`, `FOK`, `LOG`, `PER`, `ACT`, `APE`, etc.).
+   Employer `TAC` pour `TYPE_ACTE_CHAMP`, en accord avec les seeds; employer
+   `TNE` pour `TYPE_ACTE_NECESSAIRE` si cette ressource est utilisée. Les
+   modèles Java actuels utilisent toutefois `TCH` pour `TYPE_ACTE_CHAMP` et
+   `TYA` pour `TYPE_ACTE`; ils devront être alignés sur ces décisions. Les
+   séquences doivent éviter toute collision avec les IDs déjà seedés, notamment
+   `COM001` à `COM005`.
 
-## Champs et règles
+## Champs et règles métier
 
-6. **`TYPE_ACTE.ID`** : le schéma dit « code stable fourni à la création »
-   (`NAISSANCE`, `CIN`…), mais `TypeActe.construirePK()` génère un préfixe
-   `TYA`. Le contrat suit le schéma : `id` fourni par le client au `POST`,
-   non modifiable au `PUT`. Lequel retient-on ?
-7. **`ACTE.ETAT` et `IDUSER`** : gérés par le framework, non acceptés en
-   écriture, exposés en lecture (`etat` numérique + `etatlib`). Confirmer que
-   la création met `etat = 1` et `iduser` = utilisateur de session.
-8. **`PERSONNE.DATEDECES`** : exclue de `PersonneWrite` (règle §5.1 : non
-   modifiable à la main, écrite par l'effet d'un acte de décès). Confirmer que
-   le backend refuse aussi cette colonne en écriture.
-9. **`ACTE.MONTANT`** : accepté en écriture (défaut 0) ; le backend doit-il
-   copier `TYPE_ACTE.PRIX` à la création s'il est omis, et figer le tarif ?
-10. **`TYPE_ACTE_OPERATION` / `TYPE_ACTE_CHAMP.NOMCHAMP`** : les enums du
-    contrat reprennent les `CHECK` du schéma. Toute nouvelle valeur doit être
-    ajoutée aux deux endroits.
-11. **`COMMUNE.GEOJSON` et `FOKONTANY.GEOJSON`** : exclus des ressources CRUD.
-    Les endpoints `/geo/communes`, `/geo/fokontany`, `/geo/logements` seront
-    définis dans une seconde passe.
+6. **`TYPE_ACTE.id` — validé.** C'est un code métier stable (`NAISSANCE`,
+   `CIN`, `AUTRE`, etc.), fourni à la création et immuable ensuite. C'est
+   l'exception aux IDs séquencés.
+7. **`ACTE.etat` et `iduser` — validé.** Ne pas les accepter en écriture
+   générique. Le serveur fixe l'état initial à `1` et renseigne l'utilisateur
+   de la session. Le visa est une action dédiée, autorisée selon les rôles; il
+   ne se fait pas par un `PUT`.
+8. **`PERSONNE.datedeces` — validé.** Champ en lecture seule dans le CRUD
+   générique; seul l'effet métier d'un acte de décès visé peut le renseigner.
+9. **`ACTE.montant` — validé.** À la création, copier le tarif du type. Le
+   montant peut être modifié tant que l'acte est un brouillon; il est figé au
+   visa. Une modification ultérieure du tarif du type ne change pas les actes
+   déjà créés.
+10. **Enums — validé.** Utiliser strictement les valeurs SQL pour
+    `TYPE_ACTE.operation` et `TYPE_ACTE_CHAMP.nomchamp`; garder SQL, OpenAPI,
+    backend et frontend cohérents.
+11. **GeoJSON — validé.** Exclure `geojson` du CRUD standard. Une éventuelle
+    lecture ou écriture géographique sera traitée par un service dédié avec
+    validation serveur.
 
-## Erreurs, suppression, sécurité
+## Erreurs, suppression et sécurité
 
-12. **Format d'erreur** : `application/problem+json` avec
-    `{ status, title, detail, errors }` (`errors` indexé par nom de colonne).
-    Le backend peut-il produire ce format ?
-13. **Codes HTTP** : `400` pour erreur de schéma/paramètre, `409` pour conflit
-    d'intégrité (doublon, référence inexistante, suppression d'un enregistrement
-    référencé). Le `409` sur `DELETE` est-il réalisable plutôt qu'une erreur
-    Oracle brute ?
-14. **Suppression** : le contrat expose un `DELETE` physique, refusé en `409`
-    si l'enregistrement est référencé. Faut-il au contraire une suppression
-    logique via `ETAT` pour `ACTE`/`ACTE_PERSONNE` ?
-15. **Authentification** : session `JSESSIONID` du login APJ (`admin`/`test`)
-    documentée en `cookieAuth`. Confirmer que l'API REST réutilise cette
-    session, ou prévoir un autre mécanisme (token…). Préciser aussi le
-    mécanisme CORS ou le proxy Angular côté développement.
-16. **`ACTE_PERSONNE`** : le contrat expose la ressource séparément. Faut-il
-    aussi un endpoint qui crée l'acte et ses lignes `acte_personne` dans la
-    même transaction (mécanisme mère/fille APJ), comme le fera `apresMultiple` ?
+12. **Format d'erreur — validé.** Retourner `application/problem+json`, avec
+    des erreurs de validation structurées par champ.
+13. **Codes HTTP — validé.** Utiliser `400` pour une entrée invalide, `404`
+    pour une ressource absente et `409` pour une contrainte référentielle, un
+    doublon soumis à une contrainte ou un état métier incompatible. Ne pas
+    considérer `COMMUNE.nom` comme unique : le schéma ne l'impose pas.
+14. **Suppression — validé.** Supprimer physiquement un acte uniquement au
+    brouillon, avec ses participants dans la même transaction. Un acte visé
+    est immuable et non supprimable. Pour les autres ressources, refuser la
+    suppression si elles sont encore référencées; ne pas interpréter `etat`
+    comme une suppression logique générique.
+15. **Authentification — validé.** Utiliser une session HTTP et le cookie
+    `JSESSIONID`, comme le flux web APJ. Exiger une session pour les routes
+    métier et vérifier les rôles côté serveur pour les écritures et actions.
+    L'API REST doit relier explicitement sa session à l'identité APJ; le code
+    EJB/JSP historique n'est pas à réutiliser aveuglément comme servlet REST.
+16. **`ACTE_PERSONNE` — validé.** La création d'un acte reçoit ses personnes
+    concernées et crée l'acte et ses liens dans une seule transaction. Une
+    modification de l'ensemble des participants sur un brouillon est également
+    atomique. Toute erreur annule toutes les écritures de l'opération.
+
+## Frontière entre REST et APJ
+
+Le contrat REST définit le transport; il ne remplace pas l'architecture APJ.
+Les servlets REST doivent se limiter au routage HTTP, à la lecture JSON et à
+la traduction des réponses/erreurs. Les invariants et effets métier restent
+dans les modèles APJ; la façade APJ conserve les contrôles d'accès, l'utilisateur
+courant et la gestion des transactions. Une opération mère/filles ou un visa
+doit réutiliser les méthodes APJ et la même connexion, pas réimplémenter ces
+règles en SQL dans le servlet.
+
+Le CRUD actuel des communes est une exception connue : `CommuneService` réalise
+directement les écritures JDBC. Cette tranche reste fonctionnelle, mais cette
+approche ne doit pas être copiée pour les prochaines ressources. Le point
+`backend-apj-rest-integration` de `backend/TODO.md` suit le raccordement à la
+session, à la façade et aux modèles APJ, ainsi que la décision de remplacer ou
+de conserver ces écritures comme exception temporaire.
+
+## Appui des exemples APJ et statut
+
+Les exemples `ClassMere` (notamment les réservations avec leurs lignes filles)
+appuient la validation conjointe d'un objet et de ses enfants. Les modules qui
+appliquent des effets au visa montrent que ceux-ci doivent partager la connexion
+et la transaction de l'action. Le flux web APJ place le bean utilisateur dans
+la session HTTP; `CreateObject` initialise `etat` et `iduser` et
+`UserEJBBean` vérifie les droits et encadre les écritures par une transaction.
+
+Ces pratiques éclairent le contrat, sans prouver que le backend Commune les
+implémente déjà. L'OpenAPI reste à implémenter côté Java; les 16 décisions sont
+maintenant retenues pour guider ce travail.

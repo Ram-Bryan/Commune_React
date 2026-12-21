@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: API du module Commune
   version: 1.0.0-draft
-  description: 'Contrat REST proposé pour le frontend Angular du module Commune. Source de vérité des noms et formats : colonnes des tables du backend (sql/4-schema.sql et classes backend/src/main/java/commune/), en minuscules et sans underscore. Les colonnes calculées des vues _LIB sont exposées en lecture seule (readOnly). Le geojson (CLOB) est exclu des ressources CRUD et relève du service geo dédié. Les endpoints restent à implémenter côté backend Java ; l''authentification par session (cookie JSESSIONID) est proposée et reste à confirmer.'
+  description: 'Contrat REST validé pour le frontend Angular du module Commune. Source de vérité des noms et formats : colonnes des tables du backend (sql/4-schema.sql et classes backend/src/main/java/commune/), en minuscules et sans underscore. Les colonnes calculées des vues _LIB sont exposées en lecture seule (readOnly). Le geojson (CLOB) est exclu des ressources CRUD et relève du service geo dédié. Les endpoints et l''authentification par session (cookie JSESSIONID) restent à implémenter côté backend Java.'
 x-backend-statut: a-implementer
 servers:
 - url: /
@@ -909,15 +909,16 @@ paths:
       - Actes
       operationId: creerActe
       summary: Créer un acte
+      description: Crée l'acte et tous ses liens aux personnes dans une seule transaction. Le montant initial est copié depuis le tarif du type.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ActeWrite'
+              $ref: '#/components/schemas/ActeCreate'
       responses:
         '201':
-          description: Ressource créée.
+          description: Acte et liens vers toutes les personnes créés atomiquement.
           headers:
             Location:
               $ref: '#/components/headers/Location'
@@ -959,13 +960,13 @@ paths:
       - Actes
       operationId: modifierActe
       summary: Modifier un acte
-      description: Remplacement complet des champs modifiables.
+      description: Remplacement complet des champs modifiables et de la liste des personnes concernées, dans la même transaction et uniquement tant que l'acte est un brouillon.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ActeWrite'
+              $ref: '#/components/schemas/ActeUpdate'
       responses:
         '200':
           description: Ressource modifiée.
@@ -988,10 +989,36 @@ paths:
       - Actes
       operationId: supprimerActe
       summary: Supprimer un acte
-      description: Suppression refusée (409) si l'acte est visé ou référencé (acte-personne, résidence, mariage, acte cible ou précédent).
+      description: Suppression physique autorisée uniquement au brouillon. Refusée (409) si l'acte est visé ou référencé (acte-personne, résidence, mariage, acte cible ou précédent).
       responses:
         '204':
           description: Ressource supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/actes/{id}/viser:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Actes
+      operationId: viserActe
+      summary: Viser un acte
+      description: Relit et verrouille l'acte, revérifie ses préconditions, applique les effets métier et passe l'état à 11 dans une seule transaction. Réservé à un acte au brouillon et à un utilisateur autorisé.
+      responses:
+        '200':
+          description: Acte visé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acte'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1029,7 +1056,8 @@ paths:
       tags:
       - Actes-personnes
       operationId: creerActePersonne
-      summary: Créer une ligne acte-personne
+      summary: Ajouter une personne à un acte brouillon
+      description: Ajout autorisé uniquement tant que l'acte parent est un brouillon. Pour la création initiale, transmettre les personnes dans POST /api/v1/actes afin que l'ensemble soit atomique.
       requestBody:
         required: true
         content:
@@ -1080,7 +1108,7 @@ paths:
       - Actes-personnes
       operationId: modifierActePersonne
       summary: Modifier une ligne acte-personne
-      description: Remplacement complet des champs modifiables.
+      description: Remplacement complet autorisé uniquement tant que l'acte parent est un brouillon.
       requestBody:
         required: true
         content:
@@ -1109,7 +1137,7 @@ paths:
       - Actes-personnes
       operationId: supprimerActePersonne
       summary: Supprimer une ligne acte-personne
-      description: Suppression refusée (409) si l'acte parent est visé ou si la ligne est référencée.
+      description: Suppression autorisée uniquement tant que l'acte parent est un brouillon; refusée (409) si la ligne est référencée.
       responses:
         '204':
           description: Ressource supprimée.
@@ -1492,7 +1520,7 @@ components:
       type: apiKey
       in: cookie
       name: JSESSIONID
-      description: Session ouverte par le login APJ (testLogin.jsp). À confirmer avec le backend pour l'API.
+      description: Session HTTP ouverte par le login APJ; le backend REST doit relier cette session à l'identité et aux rôles de l'utilisateur.
   parameters:
     Id:
       name: id
@@ -2014,7 +2042,7 @@ components:
     PersonneWrite:
       type: object
       additionalProperties: false
-      description: 'Champs modifiables de la personne. DATE_DECES n''est pas acceptée en écriture : elle est renseignée par l''effet d''un acte de décès (règle métier à venir).'
+      description: 'Champs modifiables de la personne. DATEDECES est en lecture seule dans le CRUD générique et renseignée par l''effet d''un acte de décès visé.'
       required:
       - nom
       - idsexe
@@ -2101,8 +2129,9 @@ components:
           description: Référence PERSONNE.ID de la mère (colonne PERSONNE.IDMERE).
         datedeces:
           type: string
+          readOnly: true
           nullable: true
-          description: Date de décès (colonne PERSONNE.DATEDECES, renseignée par un acte de décès).
+          description: Date de décès (colonne PERSONNE.DATEDECES), renseignée uniquement par l'effet d'un acte de décès visé.
           format: date
         nomcomplet:
           type: string
@@ -2405,15 +2434,16 @@ components:
           type: integer
           minimum: 0
           description: Nombre total d'éléments correspondant aux filtres.
-    ActeWrite:
+    ActeCreate:
       type: object
       additionalProperties: false
-      description: Champs modifiables de l'acte. ETAT et IDUSER sont gérés par le framework et ne sont pas acceptés en écriture.
+      description: Données de création d'un acte. Le serveur fixe l'état à 1, renseigne l'utilisateur courant et copie le tarif depuis TYPE_ACTE.PRIX. La création et les liens aux personnes sont atomiques.
       required:
       - idtypeacte
       - idcommune
       - iddemandeur
       - dateacte
+      - personnes
       properties:
         idtypeacte:
           type: string
@@ -2437,7 +2467,7 @@ components:
         dateevenement:
           type: string
           nullable: true
-          description: Date du fait (colonne ACTE.DATEACTE ; vide, vaut DATEACTE).
+          description: Date du fait (colonne ACTE.DATEEVENEMENT).
           format: date
         idlogement:
           type: string
@@ -2445,11 +2475,6 @@ components:
           description: Référence LOGEMENT.ID (destination pour un déménagement, facultatif pour une naissance).
           minLength: 1
           maxLength: 50
-        montant:
-          type: number
-          description: Montant figé de l'acte (colonne ACTE.MONTANT, >= 0). Copié de TYPE_ACTE.PRIX à la création s'il est omis.
-          minimum: 0
-          default: 0
         dateexpiration:
           type: string
           nullable: true
@@ -2472,6 +2497,97 @@ components:
           nullable: true
           description: Désignation libre du document concerné (colonne ACTE.DESIGNATION).
           maxLength: 255
+        personnes:
+          type: array
+          description: Personnes concernées par l'acte, créées avec l'acte dans la même transaction.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ActeParticipantWrite'
+    ActeParticipantWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - idpersonne
+      properties:
+        idpersonne:
+          type: string
+          description: Référence PERSONNE.ID de la personne concernée.
+          minLength: 1
+          maxLength: 50
+    ActeUpdate:
+      type: object
+      additionalProperties: false
+      description: Champs remplaçables d'un acte brouillon. ETAT et IDUSER sont gérés par le serveur; montant et personnes peuvent être modifiés jusqu'au visa.
+      required:
+      - idtypeacte
+      - idcommune
+      - iddemandeur
+      - dateacte
+      - montant
+      - personnes
+      properties:
+        idtypeacte:
+          type: string
+          description: Référence TYPE_ACTE.ID (obligatoire).
+          minLength: 1
+          maxLength: 30
+        idcommune:
+          type: string
+          description: Référence COMMUNE.ID de la commune qui délivre l'acte (obligatoire).
+          minLength: 1
+          maxLength: 50
+        iddemandeur:
+          type: string
+          description: Référence PERSONNE.ID du demandeur (obligatoire, distinct des personnes concernées).
+          minLength: 1
+          maxLength: 50
+        dateacte:
+          type: string
+          description: Date de l'acte (colonne ACTE.DATEACTE, NOT NULL).
+          format: date
+        dateevenement:
+          type: string
+          nullable: true
+          description: Date du fait (colonne ACTE.DATEEVENEMENT).
+          format: date
+        idlogement:
+          type: string
+          nullable: true
+          description: Référence LOGEMENT.ID (destination pour un déménagement, facultatif pour une naissance).
+          minLength: 1
+          maxLength: 50
+        montant:
+          type: number
+          description: Montant de l'acte (colonne ACTE.MONTANT, >= 0), modifiable uniquement tant que l'acte est un brouillon.
+          minimum: 0
+        dateexpiration:
+          type: string
+          nullable: true
+          description: Fin de validité (colonne ACTE.DATEEXPIRATION, >= DATEACTE).
+          format: date
+        idacteprecedent:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte précédent (chaîne de renouvellement CIN).
+          minLength: 1
+          maxLength: 50
+        idactecible:
+          type: string
+          nullable: true
+          description: Référence ACTE.ID de l'acte visé par une certification ou légalisation.
+          minLength: 1
+          maxLength: 50
+        designation:
+          type: string
+          nullable: true
+          description: Désignation libre du document concerné (colonne ACTE.DESIGNATION).
+          maxLength: 255
+        personnes:
+          type: array
+          description: Liste complète des personnes concernées; son remplacement est atomique avec celui de l'acte.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ActeParticipantWrite'
     Acte:
       type: object
       additionalProperties: false
@@ -2514,7 +2630,7 @@ components:
           description: Référence LOGEMENT.ID (colonne ACTE.IDLOGEMENT).
         montant:
           type: number
-          description: Montant figé (colonne ACTE.MONTANT).
+          description: Montant de l'acte (colonne ACTE.MONTANT), figé au visa.
           minimum: 0
         etat:
           type: integer
@@ -2802,6 +2918,7 @@ components:
       properties:
         id:
           type: string
+          readOnly: true
           description: Code stable du type d'acte (colonne TYPE_ACTE.ID).
           maxLength: 30
         nom:
@@ -2896,7 +3013,7 @@ components:
         id:
           type: string
           readOnly: true
-          description: Identifiant généré par le backend (préfixe TCH, séquence getseq_type_acte_champ).
+          description: Identifiant généré par le backend (préfixe TAC, séquence getseq_type_acte_champ).
           minLength: 1
         idtypeacte:
           type: string

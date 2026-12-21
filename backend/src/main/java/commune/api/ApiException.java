@@ -35,6 +35,16 @@ public class ApiException extends Exception {
         return new ApiException(400, "Erreur de validation", null, errors);
     }
 
+    public static ApiException nonAuthentifie() {
+        return new ApiException(401, "Authentification requise",
+                "Une session APJ authentifiée est nécessaire pour accéder à cette ressource.", null);
+    }
+
+    public static ApiException interdit() {
+        return new ApiException(403, "Accès interdit",
+                "L'utilisateur authentifié n'est pas autorisé à effectuer cette opération.", null);
+    }
+
     public static ApiException champInvalide(String champ, String message) {
         Map<String, List<String>> errors = new LinkedHashMap<String, List<String>>();
         errors.put(champ, Collections.singletonList(message));
