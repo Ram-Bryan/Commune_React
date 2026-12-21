@@ -7,7 +7,7 @@ Note: Ce projet a ete concu pour C#. Mais pour nous maintenant il est en java.
 
 La base se trouve dans sql/
 
-Le projet de reference se trouve dans docs/reference
+Le projet de reference se trouve dans docs/reference. Note que il y a inc/ pour l switch dns oreny
 
 Voila ce que je veux que tu fasse:
 En amont:
@@ -15,8 +15,10 @@ En amont:
 - analyse le frameowrk pour comprendre le core et l'utilisation du framework
 
 En aval:
-- ecris le projet Commune au compmlet: ebj, war,...Ne met pas encore de regle de gesion/metier decrites dans projet.md, tu ne feras que les CRUD raw d abord.
+- ecris le projet Commune: ebj, war,...Ne met pas encore de regle de gesion/metier decrites dans projet.md, tu ne feras que les CRUD raw d abord.
 
 Regle: 
 - respecte et utilsei le frameowkr
-- base toi sur le projet de reference qui utilise deja le frameowkr
+- base toi sur le projet de reference qui utilise deja le frameowkr.
+- tant qu on est encore en CRUD simple: normalement tu dois rien creer de toi meme mais tout viens du frameowkr.
+- pas encore de dashboard   
