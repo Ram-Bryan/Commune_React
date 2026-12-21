@@ -1,13 +1,12 @@
 package commune;
 
-import bean.ClassMere;
+import bean.CGenUtil;
 import bean.ClassFille;
 import bean.ClassMAPTable;
-import bean.CGenUtil;
+import bean.ClassMere;
+import constante.ConstanteEtat;
 import java.sql.Connection;
 import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
@@ -27,7 +26,6 @@ public class Acte extends ClassMere {
     private String idacteprecedent;
     private String idactecible;
     private String designation;
-    private transient Set<String> typesRequisEnCours;
 
     public Acte() throws Exception {
         this.setNomTable("acte");
@@ -178,45 +176,44 @@ public class Acte extends ClassMere {
                 || "LEGALISATION".equals(type.getOperation())) {
             preparerDepuisCible(type, c);
         }
+
+        List<String> concernes = personnes();
         if ("DIVORCE".equals(type.getOperation()) && vide(idcommune)) {
-            List<String> concernes = personnes();
             if (concernes.size() == 2) {
                 idcommune = communeActuelle(concernes.get(0), c);
                 if (vide(idcommune)) idcommune = communeActuelle(concernes.get(1), c);
             }
         }
 
-        if (personnes().size() < type.getPersonnesmin()) {
-            throw new Exception("Le nombre minimum de personnes concernées n'est pas atteint.");
-        }
-        if (type.getPersonnesmax() > 0 && personnes().size() > type.getPersonnesmax()) {
-            throw new Exception("Le nombre maximum de personnes concernées est dépassé.");
-        }
+        verifierNombrePersonnes(type, concernes.size());
         if (iddemandeur == null || rechercherPersonne(iddemandeur, c) == null) {
             throw new Exception("Le demandeur doit être une personne enregistrée.");
         }
-        if (idcommune == null || idcommune.trim().isEmpty()) {
+        if (vide(idcommune)) {
             throw new Exception("La commune de délivrance est obligatoire.");
         }
-
-        verifierPersonnesVivantes(type.getOperation(), c);
+        verifierPersonnesVivantes(type.getOperation(), concernes, c);
     }
 
     /** APJ appelle ce hook avant le passage du brouillon à l'état validé. */
     @Override
     public void controlerUpdate(Connection c) throws Exception {
+        if (getEtat() != ConstanteEtat.getEtatCreer()) {
+            throw new Exception("Seul un acte créé peut être visé.");
+        }
+
         TypeActe type = rechercherType(c);
         if (type == null) {
             throw new Exception("Le type d'acte sélectionné n'existe plus.");
         }
 
         List<Personne> concernees = personnesCompletes(c);
-        verifierPersonnesVivantes(type.getOperation(), c);
+        verifierPersonnesVivantes(type.getOperation(), personnes(), c);
 
         String operation = type.getOperation();
         Date dateEffet = dateevenement == null ? dateacte : dateevenement;
         if ("NAISSANCE".equals(operation)) {
-            validerNaissance(concernees, concernees.isEmpty() ? dateEffet : concernees.get(0).getDatenaissance(), c);
+            validerNaissance(concernees, dateEffet, c);
             appliquerNaissance(concernees.get(0), c);
         } else if ("DECES".equals(operation)) {
             validerDeces(concernees, dateEffet);
@@ -241,7 +238,7 @@ public class Acte extends ClassMere {
 
     @Override
     public void controlerDelete(Connection c) throws Exception {
-        if (getEtat() >= 11) {
+        if (getEtat() >= ConstanteEtat.getEtatValider()) {
             throw new Exception("Un acte visé est définitif et ne peut pas être supprimé.");
         }
         Acte filtre = new Acte();
@@ -257,35 +254,22 @@ public class Acte extends ClassMere {
         throw new Exception("Un acte visé est définitif et ne peut pas être annulé.");
     }
 
-    /** Verrouille le brouillon avant les hooks APJ de validation et leurs effets métier. */
-    @Override
-    public Object validerObject(String refUser, Connection c) throws Exception {
-        try (PreparedStatement ps = c.prepareStatement("SELECT etat FROM acte WHERE id=? FOR UPDATE")) {
-            ps.setString(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) throw new Exception("Acte introuvable.");
-                if (rs.getInt(1) != 1) throw new Exception("Seul un acte créé peut être visé.");
-            }
-        }
-        return super.validerObject(refUser, c);
-    }
-
     @Override
     public ClassMAPTable createObject(String refUser, Connection c) throws Exception {
-        boolean racine = typesRequisEnCours == null;
-        if (racine) typesRequisEnCours = new HashSet<String>();
-        if (!typesRequisEnCours.add(idtypeacte)) {
-            if (racine) typesRequisEnCours = null;
+        return createObject(refUser, c, new HashSet<String>());
+    }
+
+    private ClassMAPTable createObject(String refUser, Connection c, Set<String> typesEnCours) throws Exception {
+        if (!typesEnCours.add(idtypeacte)) {
             throw new Exception("Cycle de types d'acte nécessaires détecté.");
         }
         try {
             ClassMAPTable resultat = super.createObject(refUser, c);
-            creerDemenagementConjoint(refUser, c);
-            creerActesRequis(refUser, c);
+            creerDemenagementConjoint(refUser, c, typesEnCours);
+            creerActesRequis(refUser, c, typesEnCours);
             return resultat;
         } finally {
-            typesRequisEnCours.remove(idtypeacte);
-            if (racine) typesRequisEnCours = null;
+            typesEnCours.remove(idtypeacte);
         }
     }
 
@@ -303,7 +287,7 @@ public class Acte extends ClassMere {
         for (ClassFille fille : filles) {
             if (!(fille instanceof ActePersonne)) continue;
             String idPersonne = ((ActePersonne) fille).getIdpersonne();
-            if (idPersonne != null && !idPersonne.trim().isEmpty() && !resultat.contains(idPersonne)) {
+            if (!vide(idPersonne) && !resultat.contains(idPersonne)) {
                 resultat.add(idPersonne);
             }
         }
@@ -327,8 +311,19 @@ public class Acte extends ClassMere {
         return resultats == null || resultats.length == 0 ? null : resultats[0];
     }
 
-    private void verifierPersonnesVivantes(String operation, Connection c) throws Exception {
-        for (Personne personne : personnesCompletes(c)) {
+    private void verifierNombrePersonnes(TypeActe type, int nombre) throws Exception {
+        if (nombre < type.getPersonnesmin()) {
+            throw new Exception("Le nombre minimum de personnes concernées n'est pas atteint.");
+        }
+        if (type.getPersonnesmax() > 0 && nombre > type.getPersonnesmax()) {
+            throw new Exception("Le nombre maximum de personnes concernées est dépassé.");
+        }
+    }
+
+    private void verifierPersonnesVivantes(String operation, List<String> ids, Connection c) throws Exception {
+        for (String idPersonne : ids) {
+            Personne personne = rechercherPersonne(idPersonne, c);
+            if (personne == null) throw new Exception("Une personne concernée n'existe plus.");
             if (personne.getDatedeces() != null && !"DECES".equals(operation) && !"DIVORCE".equals(operation)) {
                 throw new Exception("Une personne décédée ne peut pas être concernée par un nouvel acte.");
             }
@@ -338,7 +333,8 @@ public class Acte extends ClassMere {
     private void verifierChampsType(TypeActe type, Connection c) throws Exception {
         TypeActeChamp filtre = new TypeActeChamp();
         filtre.setIdtypeacte(type.getId());
-        TypeActeChamp[] champs = (TypeActeChamp[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        TypeActeChamp[] champs = (TypeActeChamp[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idtypeacte='" + type.getId() + "'");
         if (champs == null) return;
         for (TypeActeChamp champ : champs) {
             if (champ.getObligatoire() != 1) continue;
@@ -353,10 +349,10 @@ public class Acte extends ClassMere {
         }
     }
 
-    private void validerNaissance(List<Personne> personnes, Date date, Connection c) throws Exception {
+    private void validerNaissance(List<Personne> personnes, Date dateEvenement, Connection c) throws Exception {
         if (personnes.size() != 1) throw new Exception("Un acte de naissance doit concerner exactement le nouveau-né.");
         Personne enfant = personnes.get(0);
-        if (enfant.getDatenaissance() == null || (dateevenement != null && !enfant.getDatenaissance().equals(date))) {
+        if (enfant.getDatenaissance() == null) {
             throw new Exception("La date de l'événement doit correspondre à la date de naissance.");
         }
         if (!vide(enfant.getIdpere()) && enfant.getIdpere().equals(enfant.getIdmere())) {
@@ -368,18 +364,16 @@ public class Acte extends ClassMere {
         filtre.setIdpersonne(enfant.getId());
         ActePersonne[] actes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c,
                 " AND idpersonne='" + enfant.getId() + "'");
-        if (actes != null) {
-            for (ActePersonne ligne : actes) {
-                Acte autre = new Acte();
-                autre.setId(ligne.getIdacte());
-                Acte[] trouves = (Acte[]) CGenUtil.rechercher(autre, null, null, c, " AND etat=11");
-                if (trouves != null && trouves.length > 0) {
-                    for (Acte trouve : trouves) {
-                        TypeActe typeAutre = trouve.rechercherType(c);
-                        if (typeAutre != null && "NAISSANCE".equals(typeAutre.getOperation())) {
-                            throw new Exception("Un acte de naissance visé existe déjà.");
-                        }
-                    }
+        if (actes == null) return;
+        for (ActePersonne ligne : actes) {
+            Acte filtreActe = new Acte();
+            filtreActe.setId(ligne.getIdacte());
+            Acte[] trouves = (Acte[]) CGenUtil.rechercher(filtreActe, null, null, c, " AND etat=11");
+            if (trouves == null) continue;
+            for (Acte trouve : trouves) {
+                TypeActe typeAutre = trouve.rechercherType(c);
+                if (typeAutre != null && "NAISSANCE".equals(typeAutre.getOperation())) {
+                    throw new Exception("Un acte de naissance visé existe déjà.");
                 }
             }
         }
@@ -423,11 +417,13 @@ public class Acte extends ClassMere {
         residence.setIdlogement(logement);
         residence.setDatedebut(enfant.getDatenaissance());
         residence.setIdactedebut(id);
-        residence.createObject(getUserEJBBean().getUser(), c);
+        residence.createObject(refUser(), c);
     }
 
     private void validerDeces(List<Personne> personnes, Date date) throws Exception {
-        if (personnes.size() != 1 || date == null) throw new Exception("Un acte de décès exige une personne et une date d'événement.");
+        if (personnes.size() != 1 || date == null) {
+            throw new Exception("Un acte de décès exige une personne et une date d'événement.");
+        }
         Personne defunt = personnes.get(0);
         if (defunt.getDatedeces() != null || date.before(defunt.getDatenaissance()) || date.after(dateacte)) {
             throw new Exception("La personne doit être vivante et la date de décès comprise entre sa naissance et l'acte.");
@@ -456,12 +452,11 @@ public class Acte extends ClassMere {
                 || personnes.get(1).getId().equals(personnes.get(0).getIdmere())) {
             throw new Exception("Un parent et son enfant ne peuvent pas se marier.");
         }
-        if (!resideDansCommune(personnes.get(0).getId(), idcommune, c)
-                && !resideDansCommune(personnes.get(1).getId(), idcommune, c)) {
-            throw new Exception("Au moins un conjoint doit résider dans la commune du mariage.");
-        }
         boolean local1 = resideDansCommune(personnes.get(0).getId(), idcommune, c);
         boolean local2 = resideDansCommune(personnes.get(1).getId(), idcommune, c);
+        if (!local1 && !local2) {
+            throw new Exception("Au moins un conjoint doit résider dans la commune du mariage.");
+        }
         if (local1 != local2) {
             if (vide(idlogement) || !idcommune.equals(communeDuLogement(idlogement, c))) {
                 throw new Exception("Le logement de destination du conjoint extérieur doit appartenir à la commune du mariage.");
@@ -475,7 +470,7 @@ public class Acte extends ClassMere {
         mariage.setIdconjoint2(personnes.get(1).getId());
         mariage.setDatedebut(date);
         mariage.setIdactedebut(id);
-        mariage.createObject(getUserEJBBean().getUser(), c);
+        mariage.createObject(refUser(), c);
     }
 
     private void terminerMariage(List<Personne> personnes, Connection c) throws Exception {
@@ -487,7 +482,9 @@ public class Acte extends ClassMere {
     }
 
     private void validerDemenagement(List<Personne> personnes, Date date, Connection c) throws Exception {
-        if (vide(idlogement) || personnes.isEmpty()) throw new Exception("Le logement de destination et les personnes sont obligatoires.");
+        if (vide(idlogement) || personnes.isEmpty()) {
+            throw new Exception("Le logement de destination et les personnes sont obligatoires.");
+        }
         verifierGroupeRelie(personnes, c);
         for (Personne personne : personnes) {
             if (personne.getDatedeces() != null) throw new Exception("Une personne décédée ne peut pas déménager.");
@@ -552,7 +549,7 @@ public class Acte extends ClassMere {
             nouvelle.setIdlogement(idlogement);
             nouvelle.setDatedebut(date);
             nouvelle.setIdactedebut(id);
-            nouvelle.createObject(getUserEJBBean().getUser(), c);
+            nouvelle.createObject(refUser(), c);
         }
     }
 
@@ -586,7 +583,8 @@ public class Acte extends ClassMere {
     private void verifierAucuneDemandeCin(String idPersonne, Connection c) throws Exception {
         ActePersonne filtre = new ActePersonne();
         filtre.setIdpersonne(idPersonne);
-        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idpersonne='" + idPersonne + "'");
         if (lignes == null) return;
         for (ActePersonne ligne : lignes) {
             Acte filtreActe = new Acte();
@@ -606,7 +604,8 @@ public class Acte extends ClassMere {
     private Acte dernierCin(String idPersonne, Connection c) throws Exception {
         ActePersonne filtre = new ActePersonne();
         filtre.setIdpersonne(idPersonne);
-        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idpersonne='" + idPersonne + "'");
         Acte dernier = null;
         if (lignes == null) return null;
         for (ActePersonne ligne : lignes) {
@@ -627,19 +626,8 @@ public class Acte extends ClassMere {
             throw new Exception("Choisissez un acte cible ou indiquez une désignation.");
         }
         if (!vide(idactecible)) {
-            Acte cible = new Acte();
-            cible.setId(idactecible);
-            Acte[] resultats = (Acte[]) CGenUtil.rechercher(cible, null, null, c, "");
-            if (resultats == null || resultats.length == 0 || resultats[0].getEtat() != 11) {
-                throw new Exception("L'acte cible doit être visé.");
-            }
-            TypeActe typeCible = resultats[0].rechercherType(c);
-            if (typeCible != null && (typeCible.getCiblepossible() == 1
-                    || "CERTIFICATION".equals(typeCible.getOperation())
-                    || "LEGALISATION".equals(typeCible.getOperation()))) {
-                throw new Exception("Une certification ou légalisation ne peut pas être une cible.");
-            }
-            appliquerCible(resultats[0], c);
+            Acte cible = chargerCible(c);
+            appliquerCible(cible, c);
         }
     }
 
@@ -651,19 +639,25 @@ public class Acte extends ClassMere {
             }
             return;
         }
-        Acte cible = new Acte();
-        cible.setId(idactecible);
-        Acte[] resultats = (Acte[]) CGenUtil.rechercher(cible, null, null, c, "");
-        if (resultats == null || resultats.length == 0 || resultats[0].getEtat() != 11) {
+        appliquerCible(chargerCible(c), c);
+    }
+
+    private Acte chargerCible(Connection c) throws Exception {
+        Acte filtre = new Acte();
+        filtre.setId(idactecible);
+        Acte[] resultats = (Acte[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        if (resultats == null || resultats.length == 0
+                || resultats[0].getEtat() != ConstanteEtat.getEtatValider()) {
             throw new Exception("L'acte cible doit être visé.");
         }
-        TypeActe typeCible = resultats[0].rechercherType(c);
+        Acte cible = resultats[0];
+        TypeActe typeCible = cible.rechercherType(c);
         if (typeCible == null || typeCible.getCiblepossible() == 1
                 || "CERTIFICATION".equals(typeCible.getOperation())
                 || "LEGALISATION".equals(typeCible.getOperation())) {
             throw new Exception("Une certification ou légalisation ne peut pas être une cible.");
         }
-        appliquerCible(resultats[0], c);
+        return cible;
     }
 
     private void appliquerCible(Acte cible, Connection c) throws Exception {
@@ -672,7 +666,8 @@ public class Acte extends ClassMere {
         dateacte = cible.getDateacte();
         ActePersonne filtre = new ActePersonne();
         filtre.setIdacte(cible.getId());
-        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        ActePersonne[] lignes = (ActePersonne[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idacte='" + cible.getId() + "'");
         List<ClassFille> enfants = new ArrayList<ClassFille>();
         if (lignes != null) {
             for (ActePersonne ligne : lignes) {
@@ -707,7 +702,9 @@ public class Acte extends ClassMere {
                 " AND idactefin IS NULL AND (idconjoint1='" + id1 + "' OR idconjoint2='" + id1 + "')");
         if (mariages == null) return null;
         for (Mariage mariage : mariages) {
-            if (id2 == null || id2.equals(mariage.getIdconjoint1()) || id2.equals(mariage.getIdconjoint2())) return mariage;
+            if (id2 == null || id2.equals(mariage.getIdconjoint1()) || id2.equals(mariage.getIdconjoint2())) {
+                return mariage;
+            }
         }
         return null;
     }
@@ -715,17 +712,15 @@ public class Acte extends ClassMere {
     private Residence residenceActuelle(String idPersonne, Connection c) throws Exception {
         if (vide(idPersonne)) return null;
         Residence filtre = new Residence();
-        filtre.setIdpersonne(idPersonne);
         Residence[] residences = (Residence[]) CGenUtil.rechercher(filtre, null, null, c,
-                " AND datefin IS NULL ORDER BY datedebut DESC");
+                " AND idpersonne='" + idPersonne + "' AND datefin IS NULL ORDER BY datedebut DESC");
         return residences == null || residences.length == 0 ? null : residences[0];
     }
 
     private Residence derniereResidence(String idPersonne, Connection c) throws Exception {
         Residence filtre = new Residence();
-        filtre.setIdpersonne(idPersonne);
         Residence[] residences = (Residence[]) CGenUtil.rechercher(filtre, null, null, c,
-                " ORDER BY datedebut DESC");
+                " AND idpersonne='" + idPersonne + "' ORDER BY datedebut DESC");
         return residences == null || residences.length == 0 ? null : residences[0];
     }
 
@@ -735,26 +730,18 @@ public class Acte extends ClassMere {
     }
 
     private boolean resideDansCommune(String idPersonne, String commune, Connection c) throws Exception {
-        Residence residence = residenceActuelle(idPersonne, c);
-        if (residence == null) return false;
-        Logement logement = new Logement();
-        logement.setId(residence.getIdlogement());
-        Logement[] logements = (Logement[]) CGenUtil.rechercher(logement, null, null, c, "");
-        if (logements == null || logements.length == 0) return false;
-        Fokontany fokontany = new Fokontany();
-        fokontany.setId(logements[0].getIdfokontany());
-        Fokontany[] fokontanys = (Fokontany[]) CGenUtil.rechercher(fokontany, null, null, c, "");
-        return fokontanys != null && fokontanys.length > 0 && commune.equals(fokontanys[0].getIdcommune());
+        return commune.equals(communeDuLogement(logementActuel(idPersonne, c), c));
     }
 
     private String communeDuLogement(String idLogement, Connection c) throws Exception {
-        Logement logement = new Logement();
-        logement.setId(idLogement);
-        Logement[] logements = (Logement[]) CGenUtil.rechercher(logement, null, null, c, "");
+        if (vide(idLogement)) return null;
+        Logement filtreLogement = new Logement();
+        filtreLogement.setId(idLogement);
+        Logement[] logements = (Logement[]) CGenUtil.rechercher(filtreLogement, null, null, c, "");
         if (logements == null || logements.length == 0) return null;
-        Fokontany fokontany = new Fokontany();
-        fokontany.setId(logements[0].getIdfokontany());
-        Fokontany[] fokontanys = (Fokontany[]) CGenUtil.rechercher(fokontany, null, null, c, "");
+        Fokontany filtreFokontany = new Fokontany();
+        filtreFokontany.setId(logements[0].getIdfokontany());
+        Fokontany[] fokontanys = (Fokontany[]) CGenUtil.rechercher(filtreFokontany, null, null, c, "");
         return fokontanys == null || fokontanys.length == 0 ? null : fokontanys[0].getIdcommune();
     }
 
@@ -762,7 +749,7 @@ public class Acte extends ClassMere {
         return communeDuLogement(logementActuel(idPersonne, c), c);
     }
 
-    private void creerDemenagementConjoint(String refUser, Connection c) throws Exception {
+    private void creerDemenagementConjoint(String refUser, Connection c, Set<String> typesEnCours) throws Exception {
         TypeActe type = rechercherType(c);
         if (type == null || !"MARIAGE".equals(type.getOperation())) return;
         List<String> ids = personnes();
@@ -788,17 +775,17 @@ public class Acte extends ClassMere {
         ActePersonne personne = new ActePersonne();
         personne.setIdpersonne(local1 ? ids.get(1) : ids.get(0));
         demenagement.setFille(new ClassFille[] { personne });
-        demenagement.createObject(refUser, c);
+        demenagement.createObject(refUser, c, typesEnCours);
     }
 
-    private void creerActesRequis(String refUser, Connection c) throws Exception {
+    private void creerActesRequis(String refUser, Connection c, Set<String> typesEnCours) throws Exception {
         TypeActeNecessaire filtre = new TypeActeNecessaire();
         filtre.setIdtypemere(idtypeacte);
-        TypeActeNecessaire[] requis = (TypeActeNecessaire[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        TypeActeNecessaire[] requis = (TypeActeNecessaire[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idtypemere='" + idtypeacte + "'");
         if (requis == null) return;
         for (TypeActeNecessaire ligne : requis) {
             Acte acteRequis = new Acte();
-            acteRequis.typesRequisEnCours = typesRequisEnCours;
             acteRequis.setIdtypeacte(ligne.getIdtyperequis());
             acteRequis.setIdcommune(idcommune);
             acteRequis.setIddemandeur(iddemandeur);
@@ -812,7 +799,7 @@ public class Acte extends ClassMere {
                 personnesRequises.add(personne);
             }
             acteRequis.setFille(personnesRequises);
-            acteRequis.createObject(refUser, c);
+            acteRequis.createObject(refUser, c, typesEnCours);
         }
     }
 

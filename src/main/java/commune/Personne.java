@@ -149,15 +149,15 @@ public class Personne extends ClassMAPTable {
     public void controlerDelete(Connection c) throws Exception {
         ActePersonne acte = new ActePersonne();
         acte.setIdpersonne(id);
-        if (existe(acte, c, "")) throw new Exception("Cette personne est référencée par un acte et ne peut pas être supprimée.");
+        if (existe(acte, c, " AND idpersonne='" + id + "'")) throw new Exception("Cette personne est référencée par un acte et ne peut pas être supprimée.");
 
         Acte demandeur = new Acte();
         demandeur.setIddemandeur(id);
-        if (existe(demandeur, c, "")) throw new Exception("Cette personne est demandeur d'un acte et ne peut pas être supprimée.");
+        if (existe(demandeur, c, " AND iddemandeur='" + id + "'")) throw new Exception("Cette personne est demandeur d'un acte et ne peut pas être supprimée.");
 
         Residence residence = new Residence();
         residence.setIdpersonne(id);
-        if (existe(residence, c, "")) throw new Exception("Cette personne a un historique de résidence et ne peut pas être supprimée.");
+        if (existe(residence, c, " AND idpersonne='" + id + "'")) throw new Exception("Cette personne a un historique de résidence et ne peut pas être supprimée.");
 
         Mariage mariage = new Mariage();
         if (existe(mariage, c, " AND (idconjoint1='" + id + "' OR idconjoint2='" + id + "')")) {

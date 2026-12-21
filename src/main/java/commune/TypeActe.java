@@ -147,12 +147,14 @@ public class TypeActe extends ClassMAPTable {
     public void controlerDelete(Connection c) throws Exception {
         Acte acte = new Acte();
         acte.setIdtypeacte(id);
-        Acte[] actes = (Acte[]) bean.CGenUtil.rechercher(acte, null, null, c, "");
+        Acte[] actes = (Acte[]) bean.CGenUtil.rechercher(acte, null, null, c,
+                " AND idtypeacte='" + id + "'");
         if (actes != null && actes.length > 0) throw new Exception("Ce type d'acte est déjà utilisé.");
 
         TypeActeChamp champ = new TypeActeChamp();
         champ.setIdtypeacte(id);
-        TypeActeChamp[] champs = (TypeActeChamp[]) bean.CGenUtil.rechercher(champ, null, null, c, "");
+        TypeActeChamp[] champs = (TypeActeChamp[]) bean.CGenUtil.rechercher(champ, null, null, c,
+                " AND idtypeacte='" + id + "'");
         if (champs != null && champs.length > 0) throw new Exception("Ce type d'acte possède des champs configurés.");
     }
 

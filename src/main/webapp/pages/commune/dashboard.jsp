@@ -1,5 +1,5 @@
 <%@ page pageEncoding="UTF-8" contentType="text/html; charset=UTF-8" %>
-<%@ page import="commune.DashboardService" %>
+<%@ page import="commune.DashboardLib" %>
 <%@ page import="java.time.LocalDate" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
 <%@ page import="java.sql.Date" %>
@@ -12,6 +12,9 @@
     private String montantDashboard(BigDecimal montant) {
         DecimalFormat format = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.FRANCE));
         return format.format(montant == null ? BigDecimal.ZERO : montant) + " Ar";
+    }
+    private String montantDashboard(double montant) {
+        return montantDashboard(BigDecimal.valueOf(montant));
     }
     private int largeurDashboard(BigDecimal montant, BigDecimal max) {
         if (montant == null || max == null || max.signum() <= 0) return 0;
@@ -33,16 +36,23 @@
         erreur = "Les dates saisies ne sont pas valides.";
     }
 
-    DashboardService.Donnees donnees = null;
+    DashboardLib donnees = null;
     if (erreur == null) {
-        donnees = DashboardService.charger(Date.valueOf(debutLocal), Date.valueOf(finLocal));
+        donnees = new DashboardLib().charger(null, Date.valueOf(debutLocal), Date.valueOf(finLocal), "DESC");
     }
     DateTimeFormatter dateAffichee = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRENCH);
     BigDecimal maxJour = BigDecimal.ZERO;
     BigDecimal maxCommune = BigDecimal.ZERO;
+    long communesContributrices = 0;
     if (donnees != null) {
-        for (DashboardService.Ligne ligne : donnees.getJours()) if (ligne.getMontant().compareTo(maxJour) > 0) maxJour = ligne.getMontant();
-        if (!donnees.getCommunes().isEmpty()) maxCommune = donnees.getCommunes().get(0).getMontant();
+        for (DashboardLib ligne : donnees.getParJour()) {
+            BigDecimal montant = BigDecimal.valueOf(ligne.getMontant());
+            if (montant.compareTo(maxJour) > 0) maxJour = montant;
+        }
+        if (!donnees.getParCommune().isEmpty()) maxCommune = BigDecimal.valueOf(donnees.getParCommune().get(0).getMontant());
+        for (DashboardLib commune : donnees.getParCommune()) {
+            if (commune.getMontant() > 0) communesContributrices++;
+        }
     }
 %>
 <div class="content-wrapper dashboard-page">
@@ -80,19 +90,19 @@
                 <div class="dashboard-kpi-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h17M8 15l3-4 3 2 5-7"/></svg>
                 </div>
-                <div><span class="dashboard-kpi-label">Recettes encaissées</span><strong><%= montantDashboard(donnees.getMontant()) %></strong><small>Sur la période sélectionnée</small></div>
+                <div><span class="dashboard-kpi-label">Recettes encaissées</span><strong><%= montantDashboard(donnees.getTotalMontant()) %></strong><small>Sur la période sélectionnée</small></div>
             </article>
             <article class="dashboard-kpi">
                 <div class="dashboard-kpi-icon dashboard-kpi-icon-teal" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v6h5M9 14h7M9 17h5"/></svg>
                 </div>
-                <div><span class="dashboard-kpi-label">Actes visés</span><strong><%= donnees.getNombreActes() %></strong><small>Nombre d’actes validés</small></div>
+                <div><span class="dashboard-kpi-label">Actes visés</span><strong><%= donnees.getTotalActes() %></strong><small>Nombre d’actes validés</small></div>
             </article>
             <article class="dashboard-kpi">
                 <div class="dashboard-kpi-icon dashboard-kpi-icon-gold" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.4 5.5 3.4 9s-1 6.5-3.4 9c-2.4-2.5-3.4-5.5-3.4-9s1-6.5 3.4-9Z"/></svg>
                 </div>
-                <div><span class="dashboard-kpi-label">Communes contributrices</span><strong><%= donnees.getCommunes().size() %></strong><small>Avec au moins une recette</small></div>
+                <div><span class="dashboard-kpi-label">Communes contributrices</span><strong><%= communesContributrices %></strong><small>Avec au moins une recette</small></div>
             </article>
         </section>
 
@@ -102,14 +112,14 @@
                     <div><h2>Recettes par jour</h2><p>Évolution quotidienne sur la période</p></div>
                     <span class="dashboard-panel-mark">Journalier</span>
                 </div>
-                <% if (donnees.getJours().isEmpty()) { %>
+                <% if (donnees.getParJour().isEmpty()) { %>
                     <div class="dashboard-empty">Aucune recette sur cette période.</div>
                 <% } else { %>
                     <div class="dashboard-bars">
-                        <% for (DashboardService.Ligne ligne : donnees.getJours()) { %>
+                        <% for (DashboardLib ligne : donnees.getParJour()) { %>
                             <div class="dashboard-bar-row">
                                 <span class="dashboard-bar-date"><%= ligne.getJour().toLocalDate().format(dateAffichee) %></span>
-                                <div class="dashboard-bar-track"><span style="width:<%= largeurDashboard(ligne.getMontant(), maxJour) %>%"></span></div>
+                                <div class="dashboard-bar-track"><span style="width:<%= largeurDashboard(BigDecimal.valueOf(ligne.getMontant()), maxJour) %>%"></span></div>
                                 <span class="dashboard-bar-value"><%= montantDashboard(ligne.getMontant()) %></span>
                             </div>
                         <% } %>
@@ -124,15 +134,15 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6"/></svg>
                     </span>
                 </div>
-                <% if (donnees.getCommunes().isEmpty()) { %>
+                <% if (donnees.getParCommune().isEmpty()) { %>
                     <div class="dashboard-empty">Aucune commune avec recette sur cette période.</div>
-                <% } else { int rang = 1; for (DashboardService.Ligne ligne : donnees.getCommunes()) { %>
+                <% } else { int rang = 1; for (DashboardLib ligne : donnees.getParCommune()) { %>
                     <div class="dashboard-ranking-row">
                         <span class="dashboard-rank"><%= rang++ %></span>
                         <div class="dashboard-ranking-main">
                             <div class="dashboard-ranking-top"><strong><%= StringEscapeUtils.escapeHtml4(ligne.getLibelle()) %></strong><span><%= montantDashboard(ligne.getMontant()) %></span></div>
-                            <div class="dashboard-rank-track"><span style="width:<%= largeurDashboard(ligne.getMontant(), maxCommune) %>%"></span></div>
-                            <small><%= ligne.getNombre() %> acte<%= ligne.getNombre() == 1 ? "" : "s" %></small>
+                            <div class="dashboard-rank-track"><span style="width:<%= largeurDashboard(BigDecimal.valueOf(ligne.getMontant()), maxCommune) %>%"></span></div>
+                            <small><%= ligne.getNb() %> acte<%= ligne.getNb() == 1 ? "" : "s" %></small>
                         </div>
                     </div>
                 <% } } %>
@@ -142,13 +152,13 @@
         <section class="dashboard-grid dashboard-grid-bottom">
             <article class="dashboard-panel">
                 <div class="dashboard-panel-heading"><div><h2>Détail par type d’acte</h2><p>Montants et volumes visés</p></div></div>
-                <% if (donnees.getTypes().isEmpty()) { %>
+                <% if (donnees.getParType().isEmpty()) { %>
                     <div class="dashboard-empty">Aucun acte visé sur cette période.</div>
                 <% } else { %>
                     <div class="dashboard-table-wrap"><table class="dashboard-table">
                         <thead><tr><th>Type d’acte</th><th>Nombre</th><th class="dashboard-amount">Recettes</th></tr></thead>
-                        <tbody><% for (DashboardService.Ligne ligne : donnees.getTypes()) { %>
-                            <tr><td><strong><%= StringEscapeUtils.escapeHtml4(ligne.getLibelle()) %></strong><small><%= StringEscapeUtils.escapeHtml4(ligne.getCode()) %></small></td><td><%= ligne.getNombre() %></td><td class="dashboard-amount"><%= montantDashboard(ligne.getMontant()) %></td></tr>
+                        <tbody><% for (DashboardLib ligne : donnees.getParType()) { %>
+                            <tr><td><strong><%= StringEscapeUtils.escapeHtml4(ligne.getLibelle()) %></strong><small><%= StringEscapeUtils.escapeHtml4(ligne.getIdtypeacte()) %></small></td><td><%= ligne.getNb() %></td><td class="dashboard-amount"><%= montantDashboard(ligne.getMontant()) %></td></tr>
                         <% } %></tbody>
                     </table></div>
                 <% } %>

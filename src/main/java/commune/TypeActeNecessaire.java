@@ -87,7 +87,7 @@ public class TypeActeNecessaire extends ClassMAPTable {
         TypeActeNecessaire filtre = new TypeActeNecessaire();
         filtre.setIdtypemere(type);
         TypeActeNecessaire[] suivants = (TypeActeNecessaire[]) CGenUtil.rechercher(filtre, null, null, c,
-                id == null ? "" : " AND id<>'" + id + "'");
+                " AND idtypemere='" + type + "'" + (id == null ? "" : " AND id<>'" + id + "'"));
         if (suivants == null) return false;
         for (TypeActeNecessaire suivant : suivants) {
             if (atteintParent(suivant.getIdtyperequis(), visites, c)) return true;

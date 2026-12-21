@@ -106,7 +106,7 @@ public class Residence extends ClassMAPTable {
         Residence filtre = new Residence();
         filtre.setIdpersonne(idpersonne);
         Residence[] ouvertes = (Residence[]) CGenUtil.rechercher(filtre, null, null, c,
-                " AND datefin IS NULL");
+                " AND idpersonne='" + idpersonne + "' AND datefin IS NULL");
         if (ouvertes != null && ouvertes.length > 0) {
             throw new Exception("La personne possède déjà une résidence actuelle.");
         }

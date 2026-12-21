@@ -7,30 +7,13 @@ import bean.ClassMAPTable;
 import bean.ClassMere;
 import bean.ResultatEtSomme;
 import bean.ValidationException;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import constante.ConstanteEtat;
-import commune.Acte;
-import commune.ActePersonne;
-import commune.Commune;
-import commune.Fokontany;
-import commune.Logement;
-import commune.Personne;
-import commune.Residence;
-import commune.TypeActe;
 import historique.MapUtilisateur;
 import historique.MapUtilisateurServiceDirection;
 import historique.UtilisateurUtil;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import utilitaire.UtilDB;
@@ -354,184 +337,6 @@ public class UserEJBBean implements UserEJB {
         return res;
     }
 
-    /** Crée la personne, sa résidence de reprise et éventuellement son brouillon de naissance atomiquement. */
-    @Override
-    public Personne createPersonneComplete(Personne personne, Residence reprise, boolean acteNaissance,
-            String idCommune, String idDemandeur, java.sql.Date dateActe) throws Exception {
-        Connection c = null;
-        try {
-            c = openConn(null);
-            createObject(personne, c);
-
-            if (reprise != null) {
-                reprise.setIdpersonne(personne.getId());
-                reprise.setIdactedebut(null);
-                createObject(reprise, c);
-            }
-
-            if (acteNaissance) {
-                TypeActe filtre = new TypeActe();
-                TypeActe[] types = (TypeActe[]) CGenUtil.rechercher(filtre, null, null, c,
-                        " AND operation='NAISSANCE'");
-                if (types == null || types.length == 0) {
-                    throw new Exception("Aucun type d'acte de naissance n'est configuré.");
-                }
-                if (dateActe == null) dateActe = new java.sql.Date(System.currentTimeMillis());
-                if (idCommune == null || idCommune.trim().isEmpty()) {
-                    idCommune = communeDeLogement(reprise == null ? null : reprise.getIdlogement(), c);
-                }
-                if (idCommune == null || idCommune.trim().isEmpty()) {
-                    throw new Exception("La commune de l'acte de naissance est obligatoire.");
-                }
-
-                Acte acte = new Acte();
-                acte.setIdtypeacte(types[0].getId());
-                acte.setIdcommune(idCommune);
-                acte.setIddemandeur(idDemandeur == null || idDemandeur.trim().isEmpty()
-                        ? personne.getId() : idDemandeur);
-                acte.setDateacte(dateActe);
-                acte.setDateevenement(personne.getDatenaissance());
-                ActePersonne ligne = new ActePersonne();
-                ligne.setIdpersonne(personne.getId());
-                acte.setFille(new ClassFille[] { ligne });
-                createObjectMultiple(acte, "idacte", new ClassMAPTable[] { ligne }, c);
-            }
-
-            c.commit();
-            return personne;
-        } catch (Exception ex) {
-            if (c != null) {
-                try { c.rollback(); } catch (Exception ignored) { }
-            }
-            throw ex;
-        } finally {
-            closeIfOwned(c, true);
-        }
-    }
-
-    private String communeDeLogement(String idLogement, Connection c) throws Exception {
-        if (idLogement == null || idLogement.trim().isEmpty()) return null;
-        Logement logement = new Logement();
-        logement.setId(idLogement);
-        Logement[] logements = (Logement[]) CGenUtil.rechercher(logement, null, null, c, "");
-        if (logements == null || logements.length == 0) return null;
-        Fokontany fokontany = new Fokontany();
-        fokontany.setId(logements[0].getIdfokontany());
-        Fokontany[] fokontanys = (Fokontany[]) CGenUtil.rechercher(fokontany, null, null, c, "");
-        return fokontanys == null || fokontanys.length == 0 ? null : fokontanys[0].getIdcommune();
-    }
-
-    /** Exporte les couches géographiques attendues par le backend cartographique. */
-    @Override
-    public String exporterGeoJson(String niveau, String idParent) throws Exception {
-        Connection c = null;
-        try {
-            c = openConn(null);
-            JsonArray features = new JsonArray();
-            if ("communes".equalsIgnoreCase(niveau)) {
-                Commune[] communes = (Commune[]) CGenUtil.rechercher(new Commune(), null, null, c, "");
-                if (communes != null) {
-                    for (Commune commune : communes) {
-                        ajouterFeature(features, commune.lireGeoJson(c), commune.getId(), commune.getNom());
-                    }
-                }
-            } else if ("fokontany".equalsIgnoreCase(niveau)) {
-                if (idParent == null || idParent.trim().isEmpty()) throw new Exception("La commune est obligatoire.");
-                Fokontany filtre = new Fokontany();
-                filtre.setIdcommune(idParent);
-                Fokontany[] fokontanys = (Fokontany[]) CGenUtil.rechercher(filtre, null, null, c, "");
-                if (fokontanys != null) {
-                    for (Fokontany fokontany : fokontanys) {
-                        ajouterFeature(features, fokontany.lireGeoJson(c), fokontany.getId(), fokontany.getNom());
-                    }
-                }
-            } else if ("logements".equalsIgnoreCase(niveau)) {
-                if (idParent == null || idParent.trim().isEmpty()) throw new Exception("Le fokontany est obligatoire.");
-                String sql = "SELECT id, nom, longitude, latitude FROM logement "
-                        + "WHERE idfokontany=? AND longitude IS NOT NULL AND latitude IS NOT NULL ORDER BY id";
-                try (PreparedStatement ps = c.prepareStatement(sql)) {
-                    ps.setString(1, idParent);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            JsonObject point = new JsonObject();
-                            point.addProperty("type", "Point");
-                            JsonArray coordinates = new JsonArray();
-                            coordinates.add(rs.getDouble("longitude"));
-                            coordinates.add(rs.getDouble("latitude"));
-                            point.add("coordinates", coordinates);
-                            ajouterFeature(features, point, rs.getString("id"), rs.getString("nom"));
-                        }
-                    }
-                }
-            } else {
-                throw new Exception("Couche GeoJSON inconnue.");
-            }
-
-            JsonObject collection = new JsonObject();
-            collection.addProperty("type", "FeatureCollection");
-            collection.add("features", features);
-            return collection.toString();
-        } finally {
-            closeIfOwned(c, true);
-        }
-    }
-
-    @Override
-    public void enregistrerGeoJson(String niveau, String id, String geoJson) throws Exception {
-        Connection c = null;
-        try {
-            c = openConn(null);
-            if ("commune".equalsIgnoreCase(niveau)) {
-                Commune commune = new Commune();
-                commune.setId(id);
-                checkAuth("update", commune);
-                commune.enregistrerGeoJson(geoJson, c);
-            } else if ("fokontany".equalsIgnoreCase(niveau)) {
-                Fokontany fokontany = new Fokontany();
-                fokontany.setId(id);
-                checkAuth("update", fokontany);
-                fokontany.enregistrerGeoJson(geoJson, c);
-            } else {
-                throw new Exception("Seules les communes et les fokontany possèdent un polygone GeoJSON.");
-            }
-            c.commit();
-        } catch (Exception ex) {
-            if (c != null) {
-                try { c.rollback(); } catch (Exception ignored) { }
-            }
-            throw ex;
-        } finally {
-            closeIfOwned(c, true);
-        }
-    }
-
-    private void ajouterFeature(JsonArray features, String geoJson, String id, String nom) throws Exception {
-        if (geoJson == null || geoJson.trim().isEmpty()) return;
-        Commune.validerGeoJson(geoJson);
-        JsonElement geometry = new JsonParser().parse(geoJson);
-        JsonObject properties = new JsonObject();
-        properties.addProperty("id", id);
-        if (nom == null) properties.add("nom", JsonNull.INSTANCE);
-        else properties.addProperty("nom", nom);
-        JsonObject feature = new JsonObject();
-        feature.addProperty("type", "Feature");
-        feature.add("geometry", geometry);
-        feature.add("properties", properties);
-        features.add(feature);
-    }
-
-    private void ajouterFeature(JsonArray features, JsonObject geometry, String id, String nom) {
-        JsonObject properties = new JsonObject();
-        properties.addProperty("id", id);
-        if (nom == null) properties.add("nom", JsonNull.INSTANCE);
-        else properties.addProperty("nom", nom);
-        JsonObject feature = new JsonObject();
-        feature.addProperty("type", "Feature");
-        feature.add("geometry", geometry);
-        feature.add("properties", properties);
-        features.add(feature);
-    }
-
     @Override
     public Object createObjectMultiple(ClassMAPTable mere, String colonneMere, ClassMAPTable[] fille) throws Exception {
         Connection c = null;
@@ -681,26 +486,29 @@ public class UserEJBBean implements UserEJB {
     @Override
     public Object updateObjectMultiple(ClassMAPTable mere, String colonneMere, ClassMAPTable[] fille, Connection c) throws Exception {
         checkAuth("update", mere);
-        ClassMere acteComplet = null;
-        if (mere instanceof Acte) {
+        ClassMere mereComplet = null;
+        if (mere instanceof ClassMere) {
             ClassMAPTable charge = loadFull(mere, c);
-            if (!(charge instanceof ClassEtat) || ((ClassEtat) charge).getEtat() >= ConstanteEtat.getEtatValider()) {
-                throw new Exception("Seul un acte créé peut être modifié.");
+            if (charge instanceof ClassEtat && ((ClassEtat) charge).getEtat() >= ConstanteEtat.getEtatValider()) {
+                throw new Exception("Seul un objet à l'état créé peut être modifié.");
             }
-            acteComplet = (ClassMere) charge;
-            acteComplet.getFille(null, c, "");
+            ClassMere mereChargee = (ClassMere) charge;
+            if (mereChargee.getNomClasseFille() != null && !mereChargee.getNomClasseFille().trim().isEmpty()) {
+                mereComplet = mereChargee;
+                mereComplet.getFille(null, c, "");
+            }
         }
 
         Object res = updateObject(mere, c);
         String idMere = ((ClassMAPTable) res).getTuppleID();
-        if (acteComplet != null) {
+        if (mereComplet != null) {
             Set<String> conserves = new HashSet<String>();
             if (fille != null) {
                 for (ClassMAPTable ligne : fille) {
                     if (ligne != null && ligne.getTuppleID() != null) conserves.add(ligne.getTuppleID());
                 }
             }
-            ClassFille[] existantes = acteComplet.getFille();
+            ClassFille[] existantes = mereComplet.getFille();
             if (existantes != null) {
                 for (ClassFille ligne : existantes) {
                     if (!conserves.contains(ligne.getTuppleID())) deleteObject(ligne, c);
@@ -939,10 +747,12 @@ public class UserEJBBean implements UserEJB {
         checkAuth("delete", o);
         ClassMAPTable full = loadFull(o, c);
         full.testDelete(c);
-        if (full instanceof Acte) {
-            Acte acte = (Acte) full;
-            acte.getFille(null, c, "");
-            if (acte.getFille() != null) acte.deleteFille(acte.getFille(), refUser(), c);
+        if (full instanceof ClassMere) {
+            ClassMere mere = (ClassMere) full;
+            if (mere.getNomClasseFille() != null && !mere.getNomClasseFille().trim().isEmpty()) {
+                mere.getFille(null, c, "");
+                if (mere.getFille() != null) mere.deleteFille(mere.getFille(), refUser(), c);
+            }
         }
         full.deleteToTableWithHisto(refUser(), c);
     }
