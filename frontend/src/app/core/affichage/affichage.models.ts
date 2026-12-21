@@ -1,0 +1,39 @@
+/** Configuration partagée des affichages APJ utilisés par le module Commune. */
+export type ChampType = 'text' | 'number' | 'date' | 'email' | 'select' | 'hidden';
+
+export interface OptionAffichage {
+  value: string;
+  label: string;
+}
+
+export interface ChampAffichage {
+  name: string;
+  label: string;
+  type?: ChampType;
+  required?: boolean;
+  readonly?: boolean;
+  options?: readonly OptionAffichage[];
+}
+
+export interface ColonneAffichage<T> {
+  key: keyof T | string;
+  label: string;
+  format?: (row: T) => string;
+}
+
+export interface PageRecherche<T> {
+  rows: readonly T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface LienAffichage<T> {
+  label: string;
+  href: (row: T) => string;
+}
+
+export interface FicheAffichage {
+  label: string;
+  value: string | number | null | undefined;
+}

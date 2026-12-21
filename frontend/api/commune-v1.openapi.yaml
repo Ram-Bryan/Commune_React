@@ -1,0 +1,239 @@
+openapi: 3.0.3
+info:
+  title: API du module Commune
+  version: 1.0.0-draft
+  description: >-
+    Contrat REST pour le frontend Angular du module Commune. Les noms et
+    formats des champs suivent les colonnes des tables du backend
+    (sql/4-schema.sql et classes Java) : minuscules, sans underscore.
+    Le geojson (CLOB) est exclu des ressources et relève du service geo
+    dédié. L’authentification API reste à préciser.
+servers:
+  - url: /
+    description: Même origine que l’application déployée
+tags:
+  - name: Communes
+    description: Consultation et gestion des communes
+paths:
+  /api/v1/communes:
+    get:
+      tags: [Communes]
+      operationId: rechercherCommunes
+      summary: Rechercher les communes avec pagination
+      description: >-
+        Le filtre nom est une recherche partielle sans distinction de casse.
+        Les résultats sont triés par nom puis identifiant.
+      parameters:
+        - name: nom
+          in: query
+          description: Filtre partiel sur le nom; omettre pour ne pas filtrer.
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+        - name: page
+          in: query
+          description: Numéro de page, à partir de 1.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          description: Nombre d’éléments par page.
+          required: false
+          schema:
+            type: integer
+            enum: [25, 50, 100, 200]
+            default: 25
+      responses:
+        '200':
+          description: Page de communes retournée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Communes]
+      operationId: creerCommune
+      summary: Créer une commune
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommuneWrite'
+      responses:
+        '201':
+          description: Commune créée.
+          headers:
+            Location:
+              description: URI de la commune créée.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Commune'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/communes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identifiant opaque de la commune.
+        schema:
+          type: string
+          minLength: 1
+    get:
+      tags: [Communes]
+      operationId: obtenirCommune
+      summary: Consulter une commune
+      responses:
+        '200':
+          description: Commune trouvée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Commune'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Communes]
+      operationId: modifierCommune
+      summary: Modifier une commune
+      description: Remplacement complet des champs modifiables de la commune.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommuneWrite'
+      responses:
+        '200':
+          description: Commune modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Commune'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  schemas:
+    CommuneWrite:
+      type: object
+      additionalProperties: false
+      required: [nom]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            Nom de la commune (colonne COMMUNE.NOM, NOT NULL), nettoyé des
+            espaces en début et fin.
+    Commune:
+      type: object
+      additionalProperties: false
+      required: [id, nom]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Identifiant généré par le backend (préfixe COM, séquence getseq_commune).
+        nom:
+          type: string
+          maxLength: 255
+          description: Nom de la commune (colonne COMMUNE.NOM).
+    CommunePage:
+      type: object
+      additionalProperties: false
+      required: [rows, page, pageSize, total]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Commune'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+          description: Nombre total de communes correspondant aux filtres.
+    ApiProblem:
+      type: object
+      required: [status, title]
+      properties:
+        status:
+          type: integer
+        title:
+          type: string
+        detail:
+          type: string
+        errors:
+          type: object
+          description: Messages indexés par nom de champ pour les erreurs de validation.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+  responses:
+    BadRequest:
+      description: Paramètre de recherche ou de pagination invalide.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    ValidationError:
+      description: Les valeurs envoyées ne respectent pas les règles métier.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    Unauthorized:
+      description: Authentification requise.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    Forbidden:
+      description: L’utilisateur authentifié n’a pas le droit d’effectuer cette opération.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    NotFound:
+      description: Commune inconnue.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
