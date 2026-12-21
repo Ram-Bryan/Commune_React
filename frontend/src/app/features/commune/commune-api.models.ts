@@ -6,12 +6,7 @@
  */
 import type { PageRecherche } from '../../core/affichage/affichage.models';
 
-export interface ApiProblem {
-  status: number;
-  title: string;
-  detail?: string;
-  errors?: Record<string, string[]>;
-}
+export type { ApiProblem } from '../../core/api/api.models';
 
 export type EtatFramework = number;
 
