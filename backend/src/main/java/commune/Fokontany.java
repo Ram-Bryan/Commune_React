@@ -1,6 +1,7 @@
 package commune;
 
 import bean.ClassMAPTable;
+import bean.CGenUtil;
 import java.sql.Connection;
 
 public class Fokontany extends ClassMAPTable {
@@ -60,6 +61,16 @@ public class Fokontany extends ClassMAPTable {
 
     public void setNom(String nom) {
         this.nom = nom;
+    }
+
+    @Override
+    public void controlerDelete(Connection c) throws Exception {
+        Logement filtre = new Logement();
+        Logement[] logements = (Logement[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idfokontany='" + id + "'");
+        if (logements != null && logements.length > 0) {
+            throw new Exception("Ce fokontany contient des logements et ne peut pas être supprimé.");
+        }
     }
 
 }

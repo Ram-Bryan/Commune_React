@@ -12,10 +12,10 @@ import historique.MapUtilisateur;
 import historique.MapUtilisateurServiceDirection;
 import historique.UtilisateurUtil;
 import java.sql.Connection;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import utilitaire.UtilDB;
 import utilisateur.ActionRole;
 
@@ -28,8 +28,8 @@ public class UserEJBBean implements UserEJB {
     private MapUtilisateurServiceDirection u;
     private MapUtilisateur uVue;
     private String type;
-    private String home_page = "commune/actes/liste.jsp";
-    private String homePageUrl = "commune/actes/liste.jsp";
+    private String home_page = "commune/dashboard.jsp";
+    private String homePageUrl = "commune/dashboard.jsp";
     private String langue = "fr";
     private Map<String, String> mapTraduction = new HashMap<String, String>();
     private ActionRole[] actionRole = new ActionRole[0];
@@ -92,7 +92,7 @@ public class UserEJBBean implements UserEJB {
             uVue = u;
             this.type = u.getIdrole();
             this.actionRole = uVue.getActionRoles(c);
-            this.home_page = "commune/actes/liste.jsp";
+            this.home_page = "commune/dashboard.jsp";
             this.homePageUrl = this.home_page;
             if (this.langue == null || this.langue.isEmpty()) this.langue = "fr";
             this.mapTraduction = new HashMap<String, String>();
@@ -486,8 +486,35 @@ public class UserEJBBean implements UserEJB {
     @Override
     public Object updateObjectMultiple(ClassMAPTable mere, String colonneMere, ClassMAPTable[] fille, Connection c) throws Exception {
         checkAuth("update", mere);
+        ClassMere mereComplet = null;
+        if (mere instanceof ClassMere) {
+            ClassMAPTable charge = loadFull(mere, c);
+            if (charge instanceof ClassEtat && ((ClassEtat) charge).getEtat() >= ConstanteEtat.getEtatValider()) {
+                throw new Exception("Seul un objet à l'état créé peut être modifié.");
+            }
+            ClassMere mereChargee = (ClassMere) charge;
+            if (mereChargee.getNomClasseFille() != null && !mereChargee.getNomClasseFille().trim().isEmpty()) {
+                mereComplet = mereChargee;
+                mereComplet.getFille(null, c, "");
+            }
+        }
+
         Object res = updateObject(mere, c);
         String idMere = ((ClassMAPTable) res).getTuppleID();
+        if (mereComplet != null) {
+            Set<String> conserves = new HashSet<String>();
+            if (fille != null) {
+                for (ClassMAPTable ligne : fille) {
+                    if (ligne != null && ligne.getTuppleID() != null) conserves.add(ligne.getTuppleID());
+                }
+            }
+            ClassFille[] existantes = mereComplet.getFille();
+            if (existantes != null) {
+                for (ClassFille ligne : existantes) {
+                    if (!conserves.contains(ligne.getTuppleID())) deleteObject(ligne, c);
+                }
+            }
+        }
         if (fille != null) {
             for (int i = 0; i < fille.length; i++) {
                 ClassMAPTable f = fille[i];
@@ -720,6 +747,13 @@ public class UserEJBBean implements UserEJB {
         checkAuth("delete", o);
         ClassMAPTable full = loadFull(o, c);
         full.testDelete(c);
+        if (full instanceof ClassMere) {
+            ClassMere mere = (ClassMere) full;
+            if (mere.getNomClasseFille() != null && !mere.getNomClasseFille().trim().isEmpty()) {
+                mere.getFille(null, c, "");
+                if (mere.getFille() != null) mere.deleteFille(mere.getFille(), refUser(), c);
+            }
+        }
         full.deleteToTableWithHisto(refUser(), c);
     }
 

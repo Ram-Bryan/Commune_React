@@ -1,6 +1,7 @@
 package commune;
 
 import bean.ClassMAPTable;
+import bean.CGenUtil;
 import java.sql.Connection;
 
 public class Logement extends ClassMAPTable {
@@ -78,6 +79,25 @@ public class Logement extends ClassMAPTable {
 
     public void setLatitude(double latitude) {
         this.latitude = latitude;
+    }
+
+    @Override
+    public void controlerDelete(Connection c) throws Exception {
+        Residence filtre = new Residence();
+        filtre.setIdlogement(id);
+        Residence[] residences = (Residence[]) CGenUtil.rechercher(filtre, null, null, c,
+                " AND idlogement='" + id + "'");
+        if (residences != null && residences.length > 0) {
+            throw new Exception("Ce logement est utilisé dans un historique de résidence et ne peut pas être supprimé.");
+        }
+
+        Acte filtreActe = new Acte();
+        filtreActe.setIdlogement(id);
+        Acte[] actes = (Acte[]) CGenUtil.rechercher(filtreActe, null, null, c,
+                " AND idlogement='" + id + "'");
+        if (actes != null && actes.length > 0) {
+            throw new Exception("Ce logement est référencé par des actes et ne peut pas être supprimé.");
+        }
     }
 
 }
