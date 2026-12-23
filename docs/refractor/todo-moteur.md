@@ -1,0 +1,532 @@
+# Todo du moteur Angular — Priorités 1 et 2
+
+## Objectif
+
+Régler les points de Priorité 1 puis de Priorité 2 du document `MANQUE-MOTEUR.md`.
+
+Pour ce MVP :
+
+- les descriptions restent côté TypeScript ;
+- le backend Java dans `java/commune` reste la base ;
+- le core Angular devient le moteur commun pour les écrans standards ;
+- les endpoints génériques et les actions côté serveur sont décrits dans `todo-serveur.md`.
+
+La Priorité 1 doit être terminée avant de commencer la Priorité 2.
+
+---
+
+## Ordre de travail
+
+| Ordre | Priorité | Étape | Sujet |
+|---|---|---|---|
+| 0 | 1 | Étape 0 | Poser les noms et les modèles de base |
+| 1 | 1 | Étape 1 | Créer la couche générique de données |
+| 2 | 1 | Étape 2 | Avoir une seule description par ressource |
+| 3 | 1 | Étape 3 | Formulaires typés et validation par champ |
+| 4 | 1 | Étape 4 | Actions métier |
+| 5 | 1 | Étape 5 | Migrer les communes, nettoyer et tester |
+| 6 | 2 | Étape 6 | Listes et tableaux plus complets |
+| 7 | 2 | Étape 7 | Listes déroulantes et lookups dynamiques |
+| 8 | 2 | Étape 8 | Routes génériques avec liste blanche |
+| 9 | 2 | Étape 9 | Maître / détail (`PageInsertMultiple`) |
+| 10 | 2 | Étape 10 | Tests du core |
+
+---
+
+## Correspondance avec les manques
+
+| Point de `MANQUE-MOTEUR.md` | Étape |
+|---|---|
+| P1-6. Renommer `PageRecherche<T>` en `PageResult<T>` | Étape 0 |
+| P1-2. Description complète des champs | Étapes 0 et 2 |
+| P1-3. Une seule source de configuration | Étape 2 |
+| P1-1. Couche générique de chargement | Étape 1 |
+| P1-4. Formulaires plus solides | Étape 3 |
+| P1-5. Actions métier | Étape 4 |
+| Migration + tests du pilote | Étape 5 |
+| P2-7. Listes et tableaux plus complets | Étape 6 |
+| P2-8. Listes déroulantes et lookups dynamiques | Étape 7 |
+| P2-9. Routes génériques avec liste blanche | Étape 8 |
+| P2-10. Maître / détail (`PageInsertMultiple`) | Étape 9 |
+| P2-11. Tests du core | Étape 10 |
+
+---
+
+# Priorité 1 — Très important pour le MVP
+
+## Étape 0 — Poser les noms et les modèles de base
+
+### À faire
+
+- [ ] Créer le dossier `frontend/src/app/core/apj/` avec :
+  - [ ] `models/`
+  - [ ] `services/`
+  - [ ] `components/`
+- [ ] Renommer le résultat de recherche `PageRecherche<T>` en `PageResult<T>` partout :
+  - [ ] `affichage.models.ts`
+  - [ ] `commune-api.models.ts`
+  - [ ] `commune.service.ts`
+  - [ ] pages et composants qui l’utilisent
+- [ ] Créer les modèles de description :
+  - [ ] `ResourceMeta` : description d’une ressource
+  - [ ] `ChampMeta` : un champ décrit une seule fois
+  - [ ] `ChampVue` : options d’un champ pour un écran donné
+  - [ ] `PageRecherche` : description d’une page de liste
+  - [ ] `PageConsulte` : description d’une fiche
+  - [ ] `PageInsert` : description d’un formulaire
+  - [ ] `Formulaire` : structure du formulaire
+  - [ ] `ActionMeta` : description d’une action
+  - [ ] `Colonne` et `Lien` : colonnes et liens du tableau
+- [ ] Vérifier que `ApiProblem` reste le format d’erreur commun.
+
+### Résultat attendu
+
+Le nom `PageRecherche` est libre pour la description de page. Les modèles de base sont prêts pour les étapes suivantes.
+
+---
+
+## Étape 1 — Créer la couche générique de données
+
+### À faire
+
+- [ ] Créer `ApjResourceService` :
+  - [ ] rechercher une liste paginée ;
+  - [ ] obtenir une fiche par id ;
+  - [ ] créer ;
+  - [ ] modifier ;
+  - [ ] supprimer.
+- [ ] Créer `ApjMetaService` :
+  - [ ] retrouver la description d’une ressource depuis un registre local TypeScript.
+- [ ] Créer un helper d’état de page (`ApjPageState` ou équivalent) pour :
+  - [ ] le chargement ;
+  - [ ] les erreurs ;
+  - [ ] la pagination ;
+  - [ ] ignorer les anciennes réponses HTTP.
+- [ ] Créer les pages génériques :
+  - [ ] `ApjPageRechercheComponent`
+  - [ ] `ApjPageConsulteComponent`
+  - [ ] `ApjPageInsertComponent`
+- [ ] Réutiliser les composants d’affichage existants comme base interne :
+  - [ ] `apj-recherche`
+  - [ ] `apj-tableau`
+  - [ ] `apj-fiche`
+  - [ ] `apj-formulaire`
+- [ ] Pour le MVP, appeler les endpoints REST du backend via `ApjResourceService`.
+- [ ] Prévoir un point d’adaptation pour passer aux endpoints génériques `/api/v1/apj/*` décrits dans `todo-serveur.md`.
+
+### Résultat attendu
+
+Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination ou ordre des réponses. Elle fournit seulement une description et quelques paramètres.
+
+---
+
+## Étape 2 — Avoir une seule description par ressource
+
+### À faire
+
+- [ ] Créer pour les communes :
+  - [ ] `commune.meta.ts` : les champs définis une seule fois
+  - [ ] `commune.pages.ts` : les descriptions des écrans liste, fiche et saisie
+- [ ] Modéliser les champs avec :
+  - [ ] `visible` par écran ;
+  - [ ] `disabled` ;
+  - [ ] `readonly` ;
+  - [ ] `obligatoire` ;
+  - [ ] `placeholder` ;
+  - [ ] `aide` ;
+  - [ ] `ordre` ;
+  - [ ] type : texte, nombre, date, email, select, caché, texte long, case à cocher ;
+  - [ ] options simples ;
+  - [ ] validation de base ;
+  - [ ] condition simple et structurée (`champ`, `opérateur`, `valeur`).
+- [ ] Ne pas créer de langage d’expression avec du texte exécuté comme du code.
+- [ ] Créer `ApjChampComponent` pour afficher les types de champs.
+- [ ] Vérifier qu’un même champ peut être :
+  - [ ] visible sur la fiche ;
+  - [ ] caché dans le formulaire ;
+  - [ ] obligatoire seulement dans un écran ;
+  - sans être redéclaré dans la ressource.
+
+### Résultat attendu
+
+Chaque champ est déclaré une fois. Chaque écran choisit les champs à afficher et ses petites options. Ajouter une ressource simple ne demande plus de recopier quatre blocs de champs.
+
+---
+
+## Étape 3 — Formulaires typés et validation par champ
+
+### À faire
+
+- [ ] Construire un `FormGroup` à partir de la description `Formulaire`.
+- [ ] Remplacer `ngModel` et `Record<string, string>` par des formulaires typés.
+- [ ] Convertir correctement les valeurs :
+  - [ ] texte ;
+  - [ ] nombre ;
+  - [ ] date ;
+  - [ ] booléen ;
+  - [ ] `null`.
+- [ ] Créer `ApjFormulaireComponent` générique à partir des champs décrits.
+- [ ] Gérer la validation obligatoire et les règles simples.
+- [ ] Afficher les erreurs sous chaque champ.
+- [ ] Transformer `ApiProblem.errors` en erreurs par champ.
+- [ ] Envoyer un objet typé au service, pas un dictionnaire de textes.
+- [ ] Gérer dans `ApjPageInsertComponent` :
+  - [ ] le mode création ;
+  - [ ] le mode modification ;
+  - [ ] le chargement de la fiche à modifier ;
+  - [ ] l’enregistrement ;
+  - [ ] l’annulation ;
+  - [ ] la navigation après succès.
+- [ ] Prévoir une structure compatible avec `FormArray` pour plus tard, sans l’implémenter maintenant.
+
+### Résultat attendu
+
+Les erreurs serveur s’affichent au bon endroit. Les nombres, dates et booléens ne sont plus confondus avec du texte.
+
+---
+
+## Étape 4 — Actions métier
+
+### À faire
+
+- [ ] Créer `ActionMeta` :
+  - [ ] nom ;
+  - [ ] libellé ;
+  - [ ] confirmation ;
+  - [ ] condition d’affichage ;
+  - [ ] endpoint explicite.
+- [ ] Créer `ApjActionService` pour appeler une action explicite du backend.
+- [ ] Créer `ApjActionBarComponent` pour afficher les boutons dans la fiche ou la liste.
+- [ ] Brancher d’abord l’action simple :
+  - [ ] supprimer depuis la fiche ou la liste ;
+  - [ ] demander une confirmation.
+- [ ] Prévoir le même mécanisme pour :
+  - [ ] `valider` ;
+  - [ ] `annuler` ;
+  - [ ] toute autre action métier explicite.
+- [ ] Règles obligatoires :
+  - [ ] cacher un bouton selon l’état ou le rôle est seulement de l’affichage ;
+  - [ ] le serveur vérifie toujours l’autorisation ;
+  - [ ] pas d’appel générique du type « exécute l’action X sur la classe Y » ;
+  - [ ] après succès, recharger la page ou naviguer vers la liste.
+
+### Résultat attendu
+
+La fiche ne propose plus seulement « Modifier ». Les actions métier passent par un mécanisme commun sans être codées dans chaque écran.
+
+---
+
+## Étape 5 — Migrer les communes, nettoyer et tester
+
+### À faire
+
+- [ ] Migrer les écrans Communes vers le nouveau core :
+  - [ ] liste ;
+  - [ ] fiche ;
+  - [ ] création ;
+  - [ ] modification ;
+  - [ ] suppression.
+- [ ] Supprimer l’ancien code de chargement et les anciennes pages devenues inutiles.
+- [ ] Garder les bons éléments :
+  - [ ] `ApiProblem` et la conversion des erreurs ;
+  - [ ] les styles et composants d’affichage utiles ;
+  - [ ] les signals ;
+  - [ ] la protection contre les réponses HTTP dans le désordre.
+- [ ] Ajouter des tests ciblés :
+  - [ ] chargement d’une liste ;
+  - [ ] pagination ;
+  - [ ] recherche ;
+  - [ ] champ caché selon l’écran ;
+  - [ ] formulaire avec erreur par champ ;
+  - [ ] action Supprimer avec confirmation.
+
+### Résultat attendu
+
+Les écrans Communes utilisent le moteur générique et l’ancien code spécifique est supprimé.
+
+---
+
+## Critères de fin de Priorité 1
+
+- [ ] Une ressource est décrite une seule fois.
+- [ ] Les écrans liste, fiche et formulaire sont génériques.
+- [ ] Les pages métier ne contiennent plus la logique HTTP, chargement et erreurs.
+- [ ] Les formulaires sont typés et affichent les erreurs par champ.
+- [ ] Une action Supprimer fonctionne depuis le core.
+- [ ] `PageRecherche` n’est plus utilisé pour le résultat de recherche.
+- [ ] Un deuxième écran simple pourrait être ajouté sans recopier toute la logique de page.
+
+---
+
+## Hors périmètre de la Priorité 1
+
+À ne pas mélanger avec la Priorité 1 :
+
+- [ ] lookups dynamiques ;
+- [ ] tri avancé et actions en masse ;
+- [ ] `PageInsertMultiple` avec `FormArray` ;
+- [ ] routes génériques complètes ;
+- [ ] recettes et onglets ;
+- [ ] pont `toJson()` et anciennes URLs ;
+- [ ] métadonnées backend ;
+- [ ] permissions fines et confort avancé.
+
+Ces points restent en Priorité 2 ou 3.
+
+---
+
+# Priorité 2 — Important, peut attendre le premier écran MVP
+
+## Rappel des prérequis
+
+La Priorité 1 doit être terminée avant de commencer :
+
+- les modèles de description existent ;
+- la couche générique de chargement existe ;
+- les formulaires typés et les actions simples fonctionnent ;
+- un écran Communes est migré.
+
+Pour cette priorité, on garde le même principe :
+
+- descriptions TypeScript côté frontend ;
+- backend Java dans `java/commune` comme base ;
+- pas de fonctionnalités de Priorité 3.
+
+---
+
+## Étape 6 — Listes et tableaux plus complets
+
+### À faire
+
+- [ ] Étendre les modèles de colonnes :
+  - [ ] colonne triable ;
+  - [ ] format d’affichage ;
+  - [ ] largeur ou alignement simple ;
+  - [ ] action de ligne ;
+  - [ ] colonne masquée selon condition simple.
+- [ ] Étendre les modèles de recherche :
+  - [ ] type texte ;
+  - [ ] type nombre ;
+  - [ ] type date ;
+  - [ ] type select ;
+  - [ ] type booléen ;
+  - [ ] placeholder et aide simples.
+- [ ] Ajouter le tri :
+  - [ ] clic sur l’en-tête de colonne ;
+  - [ ] indication du sens de tri ;
+  - [ ] envoi des paramètres `sort` et `order` au service.
+- [ ] Ajouter le choix de la taille de page :
+  - [ ] `25`, `50`, `100`, `200` ;
+  - [ ] conservation de la recherche et du tri.
+- [ ] Ajouter les actions dans le tableau :
+  - [ ] bouton d’action par ligne ;
+  - [ ] action Supprimer avec confirmation ;
+  - [ ] action personnalisée venant de la description ;
+  - [ ] recharger la liste après succès.
+- [ ] Gérer les états dans le tableau :
+  - [ ] chargement ;
+  - [ ] vide ;
+  - [ ] erreur ;
+  - [ ] bouton désactivé pendant une action.
+- [ ] Vérifier que le backend accepte `sort`, `order`, `pageSize` et les filtres date/nombre.
+- [ ] Ajouter les filtres autorisés uniquement dans la description de la recherche.
+
+### Résultat attendu
+
+L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et lancer une action depuis la liste sans ouvrir chaque fiche.
+
+---
+
+## Étape 7 — Listes déroulantes et lookups dynamiques
+
+### À faire
+
+- [ ] Ajouter dans la description d’un champ un modèle de lookup :
+  - [ ] ressource source ;
+  - [ ] champ valeur ;
+  - [ ] champ libellé ;
+  - [ ] champs de recherche ;
+  - [ ] taille minimale de recherche ;
+  - [ ] limite de résultats.
+- [ ] Créer `ApjLookupService` :
+  - [ ] rechercher depuis le serveur ;
+  - [ ] annuler la requête précédente quand l’utilisateur tape ;
+  - [ ] attendre un petit délai avant de lancer la requête ;
+  - [ ] mettre en cache les résultats simples ;
+  - [ ] transformer les erreurs en `ApiProblem`.
+- [ ] Créer le composant générique de lookup :
+  - [ ] champ texte avec recherche ;
+  - [ ] liste de résultats ;
+  - [ ] chargement ;
+  - [ ] message vide ;
+  - [ ] message d’erreur ;
+  - [ ] sélection d’une valeur et affichage du libellé.
+- [ ] Prévoir le chargement de la valeur déjà sélectionnée en mode modification.
+- [ ] Utiliser l’endpoint de lookup côté serveur :
+  - [ ] `GET /api/v1/apj/lookups/{resource}?q=...&limit=...` ;
+  - [ ] voir `todo-serveur.md`.
+- [ ] Vérifier la sécurité :
+  - [ ] la ressource lookup doit être dans la liste blanche ;
+  - [ ] seuls les champs déclarés rechercheables sont utilisés ;
+  - [ ] pas de SQL libre venant du navigateur.
+- [ ] Utiliser un lookup dans au moins un formulaire réel :
+  - [ ] `idcommune` pour Fokotany ;
+  - [ ] `idfokontany` pour Logement.
+
+### Résultat attendu
+
+Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs options depuis le serveur et supportent la recherche.
+
+---
+
+## Étape 8 — Routes génériques avec liste blanche
+
+### À faire
+
+- [ ] Définir les routes standard :
+  - [ ] `/apj/:resource` ;
+  - [ ] `/apj/:resource/nouvelle` ;
+  - [ ] `/apj/:resource/:id` ;
+  - [ ] `/apj/:resource/:id/modifier`.
+- [ ] Créer un guard de route :
+  - [ ] vérifier que `resource` existe dans les descriptions ;
+  - [ ] vérifier que la ressource est autorisée ;
+  - [ ] vérifier les capacités nécessaires : lire, créer, modifier, supprimer ;
+  - [ ] rediriger proprement si la route n’est pas permise.
+- [ ] Ajouter dans la description de ressource les capacités :
+  - [ ] `list` ;
+  - [ ] `read` ;
+  - [ ] `create` ;
+  - [ ] `update` ;
+  - [ ] `delete`.
+- [ ] Garder des routes explicites pour les écrans particuliers :
+  - [ ] dashboard ;
+  - [ ] carte ;
+  - [ ] écran avec onglets ou workflow spécial.
+- [ ] Gérer les erreurs de route :
+  - [ ] ressource inconnue ;
+  - [ ] action non autorisée ;
+  - [ ] id absent ou invalide.
+- [ ] Ne pas supprimer tout de suite les routes communes existantes :
+  - [ ] les garder le temps de la migration ;
+  - [ ] retirer les anciennes routes après validation.
+- [ ] Vérifier la même liste blanche côté serveur :
+  - [ ] une route cachée côté Angular n’est pas une sécurité ;
+  - [ ] le serveur refuse toute ressource non enregistrée.
+
+### Résultat attendu
+
+Une ressource standard peut être ajoutée avec sa description et ses routes génériques, sans recopier quatre routes. Les ressources interdites restent bloquées côté Angular et côté serveur.
+
+---
+
+## Étape 9 — Maître / détail (`PageInsertMultiple`)
+
+### À faire
+
+- [ ] Décrire la relation dans `ResourceMeta` :
+  - [ ] type `masterDetail` ;
+  - [ ] ressource enfant ;
+  - [ ] champ de liaison vers le parent ;
+  - [ ] champs affichés dans les lignes enfants ;
+  - [ ] nombre minimum ou maximum de lignes si besoin.
+- [ ] Créer les modèles :
+  - [ ] `PageInsertMultiple` ;
+  - [ ] `LigneDetail` ;
+  - [ ] `PayloadMaîtreDetail`.
+- [ ] Créer le composant générique `ApjPageInsertMultipleComponent` :
+  - [ ] formulaire du parent ;
+  - [ ] tableau des lignes enfants ;
+  - [ ] bouton Ajouter une ligne ;
+  - [ ] bouton Supprimer une ligne ;
+  - [ ] validation du parent ;
+  - [ ] validation des lignes enfants ;
+  - [ ] state loading et erreurs.
+- [ ] Construire les lignes avec `FormArray` et `FormGroup`.
+- [ ] Garder les identifiants temporaires des nouvelles lignes.
+- [ ] Préparer le payload de sauvegarde :
+  - [ ] parent ;
+  - [ ] lignes ajoutées ;
+  - [ ] lignes modifiées ;
+  - [ ] lignes supprimées.
+- [ ] Appeler l’action explicite côté serveur :
+  - [ ] `save-with-details` ;
+  - [ ] voir `todo-serveur.md`.
+- [ ] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
+  - [ ] convertir le formulaire en payload métier clair.
+- [ ] Ajouter un premier écran pilote maître / détail quand le backend est prêt.
+
+### Résultat attendu
+
+Le core sait éditer un objet principal avec plusieurs lignes enfants. La sauvegarde est atomique côté serveur et les erreurs reviennent au bon niveau.
+
+---
+
+## Étape 10 — Tests du core
+
+### À faire
+
+- [ ] Vérifier que le projet a un lanceur de tests frontend.
+- [ ] Ajouter des tests unitaires pour les modèles :
+  - [ ] construction d’un `ResourceMeta` ;
+  - [ ] visibilité d’un champ selon l’écran ;
+  - [ ] validation simple ;
+  - [ ] colonne triable ;
+  - [ ] condition simple.
+- [ ] Ajouter des tests pour `ApjResourceService` :
+  - [ ] URL et paramètres de recherche ;
+  - [ ] pagination et tri ;
+  - [ ] conversion des erreurs en `ApiProblem` ;
+  - [ ] création, modification, suppression.
+- [ ] Ajouter des tests pour les composants génériques :
+  - [ ] rendu de la liste ;
+  - [ ] recherche et pagination ;
+  - [ ] champ caché ;
+  - [ ] erreur par champ dans le formulaire ;
+  - [ ] action Supprimer avec confirmation ;
+  - [ ] lookup avec résultat et erreur ;
+  - [ ] guard de route avec ressource autorisée ou refusée ;
+  - [ ] ajout et suppression d’une ligne enfant.
+- [ ] Ajouter des tests pour `ApjActionService` :
+  - [ ] succès ;
+  - [ ] confirmation annulée ;
+  - [ ] erreur serveur.
+- [ ] Ajouter un test de parcours simple :
+  - [ ] ouvrir la liste ;
+  - [ ] rechercher ;
+  - [ ] ouvrir la fiche ;
+  - [ ] modifier ;
+  - [ ] revenir à la liste.
+- [ ] Lancer les tests avant et après chaque étape.
+
+### Résultat attendu
+
+Le core est protégé par des tests. Un bug dans un composant partagé est détecté avant de casser plusieurs écrans.
+
+---
+
+## Critères de fin de Priorité 2
+
+- [ ] La liste supporte le tri, la taille de page, les filtres date/nombre et les actions de ligne.
+- [ ] Les champs lookup chargent leurs options depuis le serveur avec recherche.
+- [ ] Les routes génériques `/apj/:resource` existent avec une liste blanche côté Angular et côté serveur.
+- [ ] Les écrans spéciaux gardent leurs routes explicites.
+- [ ] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
+- [ ] Les tests du core couvrent liste, formulaire, erreurs, champs cachés, pagination, actions, lookup, routes et maître / détail.
+- [ ] Les tests passent.
+- [ ] Les routes et endpoints anciens encore utiles sont conservés seulement comme compatibilité temporaire.
+
+---
+
+## Hors périmètre de la Priorité 2
+
+À ne pas mélanger avec ce plan :
+
+- [ ] recettes et onglets d’écrans spéciaux ;
+- [ ] pont `toJson()` avec les JSP ;
+- [ ] compatibilité des anciennes URLs ;
+- [ ] métadonnées complètes venant du backend ;
+- [ ] permissions fines par champ ;
+- [ ] actions en masse, export, traduction, cache avancé.
+
+Ces points restent en Priorité 3.
