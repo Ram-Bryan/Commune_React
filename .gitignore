@@ -67,3 +67,4 @@ __pycache__/
 # Rapports générés (Jasper)
 # ============================================================
 *.jasper
+docs/reference
