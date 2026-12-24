@@ -357,14 +357,14 @@ Le serveur accepte le tri, les filtres date/nombre et la taille de page pour tou
 
 ### À faire
 
-- [ ] Ajouter la route :
-  - [ ] `GET /api/v1/apj/lookups/{resource}?q=...&limit=20`.
-- [ ] Vérifier que la ressource lookup est dans la liste blanche.
-- [ ] Limiter les résultats :
-  - [ ] `limit` par défaut et maximum serveur.
-- [ ] Chercher seulement dans les champs déclarés rechercheables par le serveur.
-- [ ] Utiliser le champ valeur et le champ libellé définis pour cette ressource.
-- [ ] Répondre au format simple :
+- [x] Ajouter la route :
+  - [x] `GET /api/v1/apj/lookups/{resource}?q=...&limit=20`.
+- [x] Vérifier que la ressource lookup est dans la liste blanche (`communes`, `fokontany`).
+- [x] Limiter les résultats :
+  - [x] `limit` par défaut et maximum serveur.
+- [x] Chercher seulement dans les champs déclarés rechercheables par le serveur (`nom`).
+- [x] Utiliser le champ valeur et le champ libellé définis pour cette ressource (`id`, `nom`).
+- [x] Répondre au format simple :
 
 ```json
 {
@@ -374,12 +374,12 @@ Le serveur accepte le tri, les filtres date/nombre et la taille de page pour tou
 }
 ```
 
-- [ ] Trier les résultats de façon stable (par libellé).
-- [ ] Gérer les erreurs :
-  - [ ] ressource inconnue → `404` avec `ApiProblem` ;
-  - [ ] `q` trop court si une taille minimale est fixée ;
-  - [ ] `limit` invalide → `400`.
-- [ ] Utiliser le même contrôle de session `UserEJB` que le reste de l’API.
+- [x] Trier les résultats de façon stable (par libellé puis identifiant).
+- [x] Gérer les erreurs :
+  - [x] ressource inconnue → `404` avec `ApiProblem` ;
+  - [x] `q` trop court → `400` ;
+  - [x] `limit` invalide → `400`.
+- [x] Utiliser le même contrôle de session `UserEJB` que le reste de l’API.
 
 ### Résultat attendu
 

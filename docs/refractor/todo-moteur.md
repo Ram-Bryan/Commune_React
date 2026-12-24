@@ -355,7 +355,7 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
   - [x] attendre un petit délai avant de lancer la requête ;
   - [x] mettre en cache les résultats simples ;
   - [x] transformer les erreurs en `ApiProblem`.
-- [ ] Créer le composant générique de lookup :
+- [x] Créer le composant générique de lookup :
   - [x] champ texte avec recherche ;
   - [x] liste de résultats ;
   - [x] chargement ;
@@ -363,20 +363,20 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
   - [x] message d’erreur ;
   - [x] sélection d’une valeur et affichage du libellé.
 - [x] Prévoir le libellé de la valeur déjà sélectionnée en mode modification via `initialLabelField`.
-- [ ] Utiliser l’endpoint de lookup côté serveur :
-  - [ ] `GET /api/v1/apj/lookups/{resource}?q=...&limit=...` ;
-  - [ ] voir `todo-serveur.md`.
-- [ ] Vérifier la sécurité :
-  - [ ] la ressource lookup doit être dans la liste blanche ;
-  - [ ] seuls les champs déclarés rechercheables sont utilisés ;
-  - [ ] pas de SQL libre venant du navigateur.
+- [x] Utiliser l’endpoint de lookup côté serveur :
+  - [x] `GET /api/v1/apj/lookups/{resource}?q=...&limit=...` ;
+  - [x] voir `todo-serveur.md`.
+- [x] Vérifier la sécurité :
+  - [x] la ressource lookup doit être dans la liste blanche ;
+  - [x] seuls les champs déclarés rechercheables sont utilisés ;
+  - [x] pas de SQL libre venant du navigateur.
 - [ ] Utiliser un lookup dans au moins un formulaire réel :
   - [ ] `idcommune` pour Fokotany ;
   - [ ] `idfokontany` pour Logement.
 
-> Le modèle, le service et le composant frontend sont prêts. L’endpoint serveur n’existe pas encore
-> (voir l’étape 8 de `todo-serveur.md`), donc l’activation dans un formulaire réel et les contrôles
-> de liste blanche restent en attente.
+> Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts pour `communes` et
+> `fokontany`. L’activation dans un formulaire métier reste à faire ; les tests serveur sont prévus
+> à l’étape 11 de `todo-serveur.md`.
 
 ### Résultat attendu
 
