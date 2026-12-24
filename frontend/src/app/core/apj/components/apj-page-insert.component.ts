@@ -1,10 +1,12 @@
 import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@angular/core';
 import { ApiProblem } from '../../api/api.models';
 import { apiProblemMessage } from '../../api/api-error';
-import { ApjFormulaireComponent } from '../../affichage/apj-formulaire.component';
-import { ResourceMeta } from '../models';
+import { ChampVue, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
-import { champsFormulaire, formulaireValeurs } from './apj-field-mapping';
+import { formulaireValeurs } from './apj-field-mapping';
+import { ApjFormulaireComponent } from './apj-formulaire.component';
+
+const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 
 @Component({
   selector: 'apj-page-insert',
@@ -18,14 +20,20 @@ import { champsFormulaire, formulaireValeurs } from './apj-field-mapping';
       <p class="error" role="alert">{{ messageErreur(error) }}</p>
     }
     <header class="heading">
-      <h1>{{ definition.title }}</h1>
+      <h1>
+        {{ id ? 'Modifier' : definition.title }}{{ id ? ' ' + resource.label.toLowerCase() : '' }}
+      </h1>
     </header>
     <section class="page-card">
       <apj-formulaire
+        [resource]="resource"
         [champs]="champs"
         [valeurs]="valeurs"
+        [serverErrors]="serverErrors"
         [envoiEnCours]="state.loading()"
-        [libelleAction]="definition.submitLabel ?? 'Enregistrer'"
+        [libelleAction]="
+          id ? 'Enregistrer les modifications' : (definition.submitLabel ?? 'Enregistrer')
+        "
         (enregistrer)="enregistrer($event)"
         (annuler)="annuler.emit()"
       />
@@ -59,7 +67,9 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   @Output() annuler = new EventEmitter<void>();
 
   readonly state = new ApjPageState<T>();
-  private valeursFormulaire: Record<string, string> = {};
+  private valeursFormulaire: Record<string, unknown> = {};
+  private champsMemo: readonly ChampVue[] | null = null;
+  private ressourceChampsMemo: ResourceMeta<T> | null = null;
 
   constructor(private readonly resources: ApjResourceService) {}
 
@@ -71,17 +81,21 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     return definition;
   }
 
-  get champs() {
-    return champsFormulaire(this.resource, this.champsVueFormulaire, this.valeursFormulaire);
+  get champs(): readonly ChampVue[] {
+    if (!this.champsMemo || this.ressourceChampsMemo !== this.resource) {
+      this.ressourceChampsMemo = this.resource;
+      this.champsMemo = this.definition.form.sections?.length
+        ? this.definition.form.sections.flatMap((section) => section.fields)
+        : this.definition.form.fields;
+    }
+    return this.champsMemo;
   }
 
-  private get champsVueFormulaire() {
-    return this.definition.form.sections?.length
-      ? this.definition.form.sections.flatMap((section) => section.fields)
-      : this.definition.form.fields;
+  get serverErrors(): Readonly<Record<string, readonly string[]>> {
+    return this.state.error()?.errors ?? EMPTY_SERVER_ERRORS;
   }
 
-  get valeurs(): Record<string, string> {
+  get valeurs(): Readonly<Record<string, unknown>> {
     return this.valeursFormulaire;
   }
 
@@ -91,7 +105,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     if (this.resource && this.id) {
       this.state.executer(
         this.resources.obtenir(this.resource, this.id),
-        (row) => (this.valeursFormulaire = formulaireValeurs(row, this.champsVueFormulaire)),
+        (row) => (this.valeursFormulaire = formulaireValeurs(row, this.champs)),
       );
     }
   }
@@ -100,13 +114,13 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     this.state.annuler();
   }
 
-  enregistrer(values: Record<string, string>): void {
+  enregistrer(values: Record<string, unknown>): void {
     this.valeursFormulaire = { ...values };
     const request = this.id
       ? this.resources.modifier(this.resource, this.id, values)
       : this.resources.creer(this.resource, values);
     this.state.executer(request, (result) => {
-      this.valeursFormulaire = formulaireValeurs(result, this.champsVueFormulaire);
+      this.valeursFormulaire = formulaireValeurs(result, this.champs);
       this.sauvegarde.emit(result);
     });
   }

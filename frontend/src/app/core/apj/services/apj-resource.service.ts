@@ -82,16 +82,19 @@ export class ApjResourceService {
     return this.http.get<T>(this.endpoints.itemUrl(resource, id)).pipe(this.convertirErreurs<T>());
   }
 
-  creer<T extends object>(resource: ResourceMeta<T>, donnees: unknown): Observable<T> {
+  creer<T extends object, TWrite extends object>(
+    resource: ResourceMeta<T>,
+    donnees: TWrite,
+  ): Observable<T> {
     return this.http
       .post<T>(this.endpoints.collectionUrl(resource), donnees)
       .pipe(this.convertirErreurs<T>());
   }
 
-  modifier<T extends object>(
+  modifier<T extends object, TWrite extends object>(
     resource: ResourceMeta<T>,
     id: string,
-    donnees: unknown,
+    donnees: TWrite,
   ): Observable<T> {
     return this.http
       .put<T>(this.endpoints.itemUrl(resource, id), donnees)

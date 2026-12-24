@@ -157,27 +157,27 @@ Chaque champ est déclaré une fois. Chaque écran choisit les champs à affiche
 
 ### À faire
 
-- [ ] Construire un `FormGroup` à partir de la description `Formulaire`.
-- [ ] Remplacer `ngModel` et `Record<string, string>` par des formulaires typés.
+- [x] Construire un `FormGroup` à partir de la description `Formulaire`.
+- [x] Remplacer `ngModel` et `Record<string, string>` par des formulaires typés.
 - [ ] Convertir correctement les valeurs :
-  - [ ] texte ;
-  - [ ] nombre ;
-  - [ ] date ;
-  - [ ] booléen ;
-  - [ ] `null`.
-- [ ] Créer `ApjFormulaireComponent` générique à partir des champs décrits.
-- [ ] Gérer la validation obligatoire et les règles simples.
-- [ ] Afficher les erreurs sous chaque champ.
-- [ ] Transformer `ApiProblem.errors` en erreurs par champ.
-- [ ] Envoyer un objet typé au service, pas un dictionnaire de textes.
-- [ ] Gérer dans `ApjPageInsertComponent` :
-  - [ ] le mode création ;
-  - [ ] le mode modification ;
-  - [ ] le chargement de la fiche à modifier ;
-  - [ ] l’enregistrement ;
-  - [ ] l’annulation ;
-  - [ ] la navigation après succès.
-- [ ] Prévoir une structure compatible avec `FormArray` pour plus tard, sans l’implémenter maintenant.
+  - [x] texte ;
+  - [x] nombre ;
+  - [x] date ;
+  - [x] booléen ;
+  - [x] `null`.
+- [x] Créer `ApjFormulaireComponent` générique à partir des champs décrits.
+- [x] Gérer la validation obligatoire et les règles simples.
+- [x] Afficher les erreurs sous chaque champ.
+- [x] Transformer `ApiProblem.errors` en erreurs par champ.
+- [x] Envoyer un objet typé au service, pas un dictionnaire de textes.
+- [x] Gérer dans `ApjPageInsertComponent` :
+  - [x] le mode création ;
+  - [x] le mode modification ;
+  - [x] le chargement de la fiche à modifier ;
+  - [x] l’enregistrement ;
+  - [x] l’annulation ;
+  - [x] la navigation après succès via l’événement `sauvegarde`.
+- [x] Prévoir une structure compatible avec `FormArray` pour plus tard, sans l’implémenter maintenant.
 
 ### Résultat attendu
 

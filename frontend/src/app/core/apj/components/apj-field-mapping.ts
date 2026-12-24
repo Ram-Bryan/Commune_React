@@ -87,12 +87,12 @@ export function ficheAffichage<T extends object>(
 export function formulaireValeurs<T extends object>(
   row: T | null,
   champs: readonly ChampVue[],
-): Record<string, string> {
+): Record<string, unknown> {
   if (!row) return {};
   return Object.fromEntries(
     champs.map((champ) => {
       const value: unknown = Reflect.get(row, champ.name);
-      return [champ.name, value === null || value === undefined ? '' : String(value)];
+      return [champ.name, value ?? null];
     }),
   );
 }
