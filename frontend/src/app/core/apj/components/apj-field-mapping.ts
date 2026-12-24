@@ -5,13 +5,19 @@ import type {
   ColonneAffichage,
 } from '../../affichage/affichage.models';
 import type { ChampMeta, ChampMetaType, ChampVue, Colonne, Lien, ResourceMeta } from '../models';
+import { conditionChampVraie } from '../models';
 
 export function champsDuMeta<T extends object>(
   resource: ResourceMeta<T>,
   champs: readonly ChampVue[],
+  valeurs: Readonly<Record<string, unknown>> = {},
 ): ChampAffichage[] {
   return champs
-    .filter((champ) => champ.visible !== false)
+    .filter(
+      (champ) =>
+        champ.visible !== false &&
+        (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs)),
+    )
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((champ) => {
       const meta = metaDuChamp(resource, champ.name);
@@ -28,13 +34,17 @@ export function champsDuMeta<T extends object>(
 }
 
 export function colonnesAffichage<T extends object>(
+  resource: ResourceMeta<T>,
   colonnes: readonly Colonne<T>[],
 ): ColonneAffichage<T>[] {
-  return colonnes.map((colonne) => ({
-    key: colonne.key,
-    label: colonne.label,
-    format: colonne.format,
-  }));
+  return colonnes.map((colonne) => {
+    const label = colonne.label ?? metaDuChamp(resource, String(colonne.key)).label;
+    return {
+      key: colonne.key,
+      label,
+      format: colonne.format,
+    };
+  });
 }
 
 export function liensAffichage<T extends object>(
@@ -54,8 +64,15 @@ export function ficheAffichage<T extends object>(
   row: T,
   champs: readonly ChampVue[],
 ): FicheAffichage[] {
+  const valeurs = Object.fromEntries(
+    resource.fields.map((champ) => [champ.name, Reflect.get(row, champ.name)]),
+  );
   return champs
-    .filter((champ) => champ.visible !== false)
+    .filter(
+      (champ) =>
+        champ.visible !== false &&
+        (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs)),
+    )
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((champ) => {
       const meta = metaDuChamp(resource, champ.name);
@@ -83,8 +100,9 @@ export function formulaireValeurs<T extends object>(
 export function champsFormulaire<T extends object>(
   resource: ResourceMeta<T>,
   champs: readonly ChampVue[],
+  valeurs: Readonly<Record<string, unknown>> = {},
 ): ChampAffichage[] {
-  return champsDuMeta(resource, champs);
+  return champsDuMeta(resource, champs, valeurs);
 }
 
 export function metaDuChamp<T extends object>(resource: ResourceMeta<T>, name: string): ChampMeta {

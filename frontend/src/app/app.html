@@ -1,1 +1,13 @@
+@if (auth.utilisateur(); as utilisateur) {
+  <header class="app-toolbar">
+    <strong>Commune</strong>
+    <span>{{ utilisateur.nomuser ?? utilisateur.loginuser }}</span>
+    @if (erreurDeconnexion()) {
+      <p role="alert">{{ erreurDeconnexion() }}</p>
+    }
+    <button type="button" [disabled]="deconnexionEnCours()" (click)="deconnecter()">
+      {{ deconnexionEnCours() ? 'Déconnexion…' : 'Se déconnecter' }}
+    </button>
+  </header>
+}
 <router-outlet />

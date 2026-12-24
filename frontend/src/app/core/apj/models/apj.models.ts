@@ -52,7 +52,7 @@ export interface ChampVue {
 
 export interface Colonne<T extends object = Record<string, unknown>> {
   key: keyof T | string;
-  label: string;
+  label?: string;
   sortable?: boolean;
   format?: (row: T) => string;
 }

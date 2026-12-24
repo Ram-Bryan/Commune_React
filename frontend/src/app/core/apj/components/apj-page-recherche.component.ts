@@ -60,11 +60,11 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
   }
 
   get criteres() {
-    return champsDuMeta(this.resource, this.definition.criteria ?? []);
+    return champsDuMeta(this.resource, this.definition.criteria ?? [], this.criteresActuels);
   }
 
   get colonnes() {
-    return colonnesAffichage(this.definition.columns);
+    return colonnesAffichage(this.resource, this.definition.columns);
   }
 
   get liens() {

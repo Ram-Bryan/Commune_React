@@ -1,0 +1,40 @@
+import { PageConsulte, PageInsert, PageRecherche } from '../../core/apj/models';
+import { CommuneDto } from './commune-api.models';
+
+export const communePageRecherche: PageRecherche<CommuneDto> = {
+  title: 'Communes',
+  criteria: [{ name: 'nom', order: 1 }],
+  columns: [{ key: 'id' }, { key: 'nom' }],
+  links: [
+    {
+      label: 'Consulter',
+      href: (commune) => `/commune/communes/${encodeURIComponent(commune.id)}`,
+    },
+    {
+      label: 'Modifier',
+      href: (commune) => `/commune/communes/${encodeURIComponent(commune.id)}/modifier`,
+    },
+  ],
+  pageSize: 25,
+  createHref: '/commune/communes/nouvelle',
+  createLabel: 'Nouvelle commune',
+};
+
+export const communePageConsulte: PageConsulte<CommuneDto> = {
+  title: (commune) => commune.nom,
+  fields: [
+    { name: 'id', order: 1 },
+    { name: 'nom', order: 2 },
+  ],
+};
+
+export const communePageInsert: PageInsert = {
+  title: 'Nouvelle commune',
+  form: {
+    fields: [
+      { name: 'id', visible: false },
+      { name: 'nom', required: true, order: 1 },
+    ],
+  },
+  submitLabel: 'Créer la commune',
+};

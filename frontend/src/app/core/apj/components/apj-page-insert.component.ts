@@ -72,10 +72,13 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   }
 
   get champs() {
-    const fields = this.definition.form.sections?.length
+    return champsFormulaire(this.resource, this.champsVueFormulaire, this.valeursFormulaire);
+  }
+
+  private get champsVueFormulaire() {
+    return this.definition.form.sections?.length
       ? this.definition.form.sections.flatMap((section) => section.fields)
       : this.definition.form.fields;
-    return champsFormulaire(this.resource, fields);
   }
 
   get valeurs(): Record<string, string> {
@@ -88,7 +91,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     if (this.resource && this.id) {
       this.state.executer(
         this.resources.obtenir(this.resource, this.id),
-        (row) => (this.valeursFormulaire = formulaireValeurs(row, this.champs)),
+        (row) => (this.valeursFormulaire = formulaireValeurs(row, this.champsVueFormulaire)),
       );
     }
   }
@@ -103,7 +106,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
       ? this.resources.modifier(this.resource, this.id, values)
       : this.resources.creer(this.resource, values);
     this.state.executer(request, (result) => {
-      this.valeursFormulaire = formulaireValeurs(result, this.champs);
+      this.valeursFormulaire = formulaireValeurs(result, this.champsVueFormulaire);
       this.sauvegarde.emit(result);
     });
   }

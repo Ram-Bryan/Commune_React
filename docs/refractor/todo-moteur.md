@@ -124,27 +124,27 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
 
 ### À faire
 
-- [ ] Créer pour les communes :
-  - [ ] `commune.meta.ts` : les champs définis une seule fois
-  - [ ] `commune.pages.ts` : les descriptions des écrans liste, fiche et saisie
-- [ ] Modéliser les champs avec :
-  - [ ] `visible` par écran ;
-  - [ ] `disabled` ;
-  - [ ] `readonly` ;
-  - [ ] `obligatoire` ;
-  - [ ] `placeholder` ;
-  - [ ] `aide` ;
-  - [ ] `ordre` ;
-  - [ ] type : texte, nombre, date, email, select, caché, texte long, case à cocher ;
-  - [ ] options simples ;
-  - [ ] validation de base ;
-  - [ ] condition simple et structurée (`champ`, `opérateur`, `valeur`).
-- [ ] Ne pas créer de langage d’expression avec du texte exécuté comme du code.
-- [ ] Créer `ApjChampComponent` pour afficher les types de champs.
-- [ ] Vérifier qu’un même champ peut être :
-  - [ ] visible sur la fiche ;
-  - [ ] caché dans le formulaire ;
-  - [ ] obligatoire seulement dans un écran ;
+- [x] Créer pour les communes :
+  - [x] `commune.meta.ts` : les champs définis une seule fois
+  - [x] `commune.pages.ts` : les descriptions des écrans liste, fiche et saisie
+- [x] Modéliser les champs avec :
+  - [x] `visible` par écran ;
+  - [x] `disabled` ;
+  - [x] `readonly` ;
+  - [x] `obligatoire` ;
+  - [x] `placeholder` ;
+  - [x] `aide` ;
+  - [x] `ordre` ;
+  - [x] type : texte, nombre, date, email, select, caché, texte long, case à cocher ;
+  - [x] options simples ;
+  - [x] validation de base ;
+  - [x] condition simple et structurée (`champ`, `opérateur`, `valeur`).
+- [x] Ne pas créer de langage d’expression avec du texte exécuté comme du code.
+- [x] Créer `ApjChampComponent` pour afficher les types de champs.
+- [x] Vérifier qu’un même champ peut être :
+  - [x] visible sur la fiche ;
+  - [x] caché dans le formulaire ;
+  - [x] obligatoire seulement dans un écran ;
   - sans être redéclaré dans la ressource.
 
 ### Résultat attendu
