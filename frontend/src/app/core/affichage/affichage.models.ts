@@ -21,7 +21,7 @@ export interface ColonneAffichage<T> {
   format?: (row: T) => string;
 }
 
-export interface PageRecherche<T> {
+export interface PageResult<T> {
   rows: readonly T[];
   page: number;
   pageSize: number;

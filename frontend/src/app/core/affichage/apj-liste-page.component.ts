@@ -4,12 +4,12 @@ import {
   ChampAffichage,
   ColonneAffichage,
   LienAffichage,
-  PageRecherche,
+  PageResult,
 } from './affichage.models';
 import { ApjRechercheComponent } from './apj-recherche.component';
 import { ApjTableauComponent } from './apj-tableau.component';
 
-/** Assemble une recherche et son tableau, comme le flux PageRecherche Java. */
+/** Assemble une recherche et son tableau, comme le flux de recherche APJ. */
 @Component({
   selector: 'apj-liste-page',
   standalone: true,
@@ -22,7 +22,7 @@ import { ApjTableauComponent } from './apj-tableau.component';
         @if (description) { <p class="description">{{ description }}</p> }
       </div>
         @if (creerHref) {
-          <a class="create-link" [routerLink]="creerHref">Nouvelle entrée</a>
+          <a class="create-link" [routerLink]="creerHref">{{ creerLibelle }}</a>
         }
     </header>
 
@@ -62,9 +62,10 @@ export class ApjListePageComponent<T extends object> {
   @Input() criteres: readonly ChampAffichage[] = [];
   @Input() criteresActuels: Readonly<Record<string, string>> = {};
   @Input({ required: true }) colonnes: readonly ColonneAffichage<T>[] = [];
-  @Input({ required: true }) page!: PageRecherche<T>;
+  @Input({ required: true }) page!: PageResult<T>;
   @Input() liens: readonly LienAffichage<T>[] = [];
   @Input() creerHref = '';
+  @Input() creerLibelle = 'Nouvelle entrée';
   @Input() cleLigne: keyof T | null = null;
   @Input() messageVide = 'Aucun résultat.';
 

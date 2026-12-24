@@ -3,7 +3,7 @@ import type {
   ChampType,
   ColonneAffichage,
   FicheAffichage,
-  PageRecherche,
+  PageResult,
 } from '../affichage.models';
 import type {
   ActionDefinition,
@@ -501,11 +501,11 @@ export function serialiserLignesSaisie<T extends object>(
   return resultats;
 }
 
-export function pageVide<T extends object>(pageSize = 25): PageRecherche<T> {
+export function pageVide<T extends object>(pageSize = 25): PageResult<T> {
   return { rows: [], page: 1, pageSize, total: 0 };
 }
 
-export function nombrePages(page: Pick<PageRecherche<object>, 'pageSize' | 'total'>): number {
+export function nombrePages(page: Pick<PageResult<object>, 'pageSize' | 'total'>): number {
   return Math.max(1, Math.ceil(page.total / Math.max(1, page.pageSize)));
 }
 

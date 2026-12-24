@@ -58,26 +58,26 @@ La Priorité 1 doit être terminée avant de commencer la Priorité 2.
 
 ### À faire
 
-- [ ] Créer le dossier `frontend/src/app/core/apj/` avec :
-  - [ ] `models/`
-  - [ ] `services/`
-  - [ ] `components/`
-- [ ] Renommer le résultat de recherche `PageRecherche<T>` en `PageResult<T>` partout :
-  - [ ] `affichage.models.ts`
-  - [ ] `commune-api.models.ts`
-  - [ ] `commune.service.ts`
-  - [ ] pages et composants qui l’utilisent
-- [ ] Créer les modèles de description :
-  - [ ] `ResourceMeta` : description d’une ressource
-  - [ ] `ChampMeta` : un champ décrit une seule fois
-  - [ ] `ChampVue` : options d’un champ pour un écran donné
-  - [ ] `PageRecherche` : description d’une page de liste
-  - [ ] `PageConsulte` : description d’une fiche
-  - [ ] `PageInsert` : description d’un formulaire
-  - [ ] `Formulaire` : structure du formulaire
-  - [ ] `ActionMeta` : description d’une action
-  - [ ] `Colonne` et `Lien` : colonnes et liens du tableau
-- [ ] Vérifier que `ApiProblem` reste le format d’erreur commun.
+- [x] Créer le dossier `frontend/src/app/core/apj/` avec :
+  - [x] `models/`
+  - [x] `services/`
+  - [x] `components/`
+- [x] Renommer le résultat de recherche `PageRecherche<T>` en `PageResult<T>` partout :
+  - [x] `affichage.models.ts`
+  - [x] `commune-api.models.ts`
+  - [x] `commune.service.ts`
+  - [x] pages et composants qui l’utilisent
+- [x] Créer les modèles de description :
+  - [x] `ResourceMeta` : description d’une ressource
+  - [x] `ChampMeta` : un champ décrit une seule fois
+  - [x] `ChampVue` : options d’un champ pour un écran donné
+  - [x] `PageRecherche` : description d’une page de liste
+  - [x] `PageConsulte` : description d’une fiche
+  - [x] `PageInsert` : description d’un formulaire
+  - [x] `Formulaire` : structure du formulaire
+  - [x] `ActionMeta` : description d’une action
+  - [x] `Colonne` et `Lien` : colonnes et liens du tableau
+- [x] Vérifier que `ApiProblem` reste le format d’erreur commun.
 
 ### Résultat attendu
 
@@ -89,30 +89,30 @@ Le nom `PageRecherche` est libre pour la description de page. Les modèles de ba
 
 ### À faire
 
-- [ ] Créer `ApjResourceService` :
-  - [ ] rechercher une liste paginée ;
-  - [ ] obtenir une fiche par id ;
-  - [ ] créer ;
-  - [ ] modifier ;
-  - [ ] supprimer.
-- [ ] Créer `ApjMetaService` :
-  - [ ] retrouver la description d’une ressource depuis un registre local TypeScript.
-- [ ] Créer un helper d’état de page (`ApjPageState` ou équivalent) pour :
-  - [ ] le chargement ;
-  - [ ] les erreurs ;
-  - [ ] la pagination ;
-  - [ ] ignorer les anciennes réponses HTTP.
-- [ ] Créer les pages génériques :
-  - [ ] `ApjPageRechercheComponent`
-  - [ ] `ApjPageConsulteComponent`
-  - [ ] `ApjPageInsertComponent`
-- [ ] Réutiliser les composants d’affichage existants comme base interne :
-  - [ ] `apj-recherche`
-  - [ ] `apj-tableau`
-  - [ ] `apj-fiche`
-  - [ ] `apj-formulaire`
-- [ ] Pour le MVP, appeler les endpoints REST du backend via `ApjResourceService`.
-- [ ] Prévoir un point d’adaptation pour passer aux endpoints génériques `/api/v1/apj/*` décrits dans `todo-serveur.md`.
+- [x] Créer `ApjResourceService` :
+  - [x] rechercher une liste paginée ;
+  - [x] obtenir une fiche par id ;
+  - [x] créer ;
+  - [x] modifier ;
+  - [x] supprimer.
+- [x] Créer `ApjMetaService` :
+  - [x] retrouver la description d’une ressource depuis un registre local TypeScript.
+- [x] Créer un helper d’état de page (`ApjPageState` ou équivalent) pour :
+  - [x] le chargement ;
+  - [x] les erreurs ;
+  - [x] la pagination ;
+  - [x] ignorer les anciennes réponses HTTP.
+- [x] Créer les pages génériques :
+  - [x] `ApjPageRechercheComponent`
+  - [x] `ApjPageConsulteComponent`
+  - [x] `ApjPageInsertComponent`
+- [x] Réutiliser les composants d’affichage existants comme base interne :
+  - [x] `apj-recherche`
+  - [x] `apj-tableau`
+  - [x] `apj-fiche`
+  - [x] `apj-formulaire`
+- [x] Pour le MVP, appeler les endpoints REST du backend via `ApjResourceService`.
+- [x] Prévoir un point d’adaptation pour passer aux endpoints génériques `/api/v1/apj/*` décrits dans `todo-serveur.md`.
 
 ### Résultat attendu
 

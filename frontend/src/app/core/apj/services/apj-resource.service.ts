@@ -1,0 +1,110 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable, InjectionToken } from '@angular/core';
+import { catchError, Observable, OperatorFunction, throwError } from 'rxjs';
+import { PageResult } from '../../affichage/affichage.models';
+import { ApiProblem } from '../../api/api.models';
+import { API_BASE_URL } from '../../api/api.config';
+import { toApiProblem } from '../../api/api-error';
+import { ResourceMeta } from '../models';
+
+export interface ApjEndpointResource {
+  endpoint: string;
+}
+
+export interface ApjEndpointAdapter {
+  collectionUrl(resource: ApjEndpointResource): string;
+  itemUrl(resource: ApjEndpointResource, id: string): string;
+}
+
+const restEndpointAdapter: ApjEndpointAdapter = {
+  collectionUrl: (resource) => {
+    const endpoint = resource.endpoint.replace(/\/+$/, '');
+    if (!endpoint) {
+      throw new Error('Endpoint manquant dans la description de ressource APJ.');
+    }
+    if (
+      /^https?:\/\//.test(endpoint) ||
+      endpoint === API_BASE_URL ||
+      endpoint.startsWith(`${API_BASE_URL}/`)
+    ) {
+      return endpoint;
+    }
+    return `${API_BASE_URL}/${endpoint.replace(/^\/+/, '')}`;
+  },
+  itemUrl: (resource, id) =>
+    `${restEndpointAdapter.collectionUrl(resource)}/${encodeURIComponent(id)}`,
+};
+
+/** Point d'adaptation entre les descriptions de ressources et les routes REST. */
+export const APJ_ENDPOINT_ADAPTER = new InjectionToken<ApjEndpointAdapter>('APJ_ENDPOINT_ADAPTER', {
+  providedIn: 'root',
+  factory: () => restEndpointAdapter,
+});
+
+/** Accès REST générique aux ressources décrites côté TypeScript. */
+@Injectable({ providedIn: 'root' })
+export class ApjResourceService {
+  private readonly http = inject(HttpClient);
+  private readonly endpoints = inject(APJ_ENDPOINT_ADAPTER);
+
+  rechercher<T extends object>(
+    resource: ResourceMeta<T>,
+    criteres: Readonly<Record<string, unknown>> = {},
+    page = 1,
+    pageSize = 25,
+  ): Observable<PageResult<T>> {
+    if (!Number.isInteger(page) || page < 1) {
+      throw new RangeError('Le numéro de page doit être un entier positif.');
+    }
+    if (!Number.isInteger(pageSize) || pageSize < 1) {
+      throw new RangeError('La taille de page doit être un entier positif.');
+    }
+
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    for (const [name, value] of Object.entries(criteres)) {
+      if (value === null || value === undefined) continue;
+      if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+        throw new TypeError(`Critère de recherche non pris en charge : ${name}`);
+      }
+      if (typeof value === 'number' && !Number.isFinite(value)) {
+        throw new TypeError(`Critère numérique invalide : ${name}`);
+      }
+      if (typeof value === 'string' && !value.trim()) continue;
+      params = params.set(name, typeof value === 'string' ? value.trim() : String(value));
+    }
+
+    return this.http
+      .get<PageResult<T>>(this.endpoints.collectionUrl(resource), { params })
+      .pipe(this.convertirErreurs<PageResult<T>>());
+  }
+
+  obtenir<T extends object>(resource: ResourceMeta<T>, id: string): Observable<T> {
+    return this.http.get<T>(this.endpoints.itemUrl(resource, id)).pipe(this.convertirErreurs<T>());
+  }
+
+  creer<T extends object>(resource: ResourceMeta<T>, donnees: unknown): Observable<T> {
+    return this.http
+      .post<T>(this.endpoints.collectionUrl(resource), donnees)
+      .pipe(this.convertirErreurs<T>());
+  }
+
+  modifier<T extends object>(
+    resource: ResourceMeta<T>,
+    id: string,
+    donnees: unknown,
+  ): Observable<T> {
+    return this.http
+      .put<T>(this.endpoints.itemUrl(resource, id), donnees)
+      .pipe(this.convertirErreurs<T>());
+  }
+
+  supprimer(resource: ResourceMeta, id: string): Observable<void> {
+    return this.http
+      .delete<void>(this.endpoints.itemUrl(resource, id))
+      .pipe(this.convertirErreurs<void>());
+  }
+
+  private convertirErreurs<T>(): OperatorFunction<T, T> {
+    return catchError((error: unknown) => throwError((): ApiProblem => toApiProblem(error)));
+  }
+}

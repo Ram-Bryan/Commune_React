@@ -4,7 +4,7 @@
  * underscore). Les colonnes calculées des vues _LIB sont optionnelles et en
  * lecture seule. Les dates sont des chaînes ISO au format YYYY-MM-DD.
  */
-import type { PageRecherche } from '../../core/affichage/affichage.models';
+import type { PageResult } from '../../core/affichage/affichage.models';
 
 export type { ApiProblem } from '../../core/api/api.models';
 
@@ -18,7 +18,7 @@ export interface CommuneDto {
 export interface CommuneWrite {
   nom: string;
 }
-export type CommunePageResponse = PageRecherche<CommuneDto>;
+export type CommunePageResponse = PageResult<CommuneDto>;
 
 // --- Fokontany --------------------------------------------------------------
 export interface FokontanyDto {
@@ -32,7 +32,7 @@ export interface FokontanyWrite {
   idcommune: string;
   nom: string;
 }
-export type FokontanyPageResponse = PageRecherche<FokontanyDto>;
+export type FokontanyPageResponse = PageResult<FokontanyDto>;
 
 // --- Logements --------------------------------------------------------------
 export interface LogementDto {
@@ -52,7 +52,7 @@ export interface LogementWrite {
   longitude?: number | null;
   latitude?: number | null;
 }
-export type LogementPageResponse = PageRecherche<LogementDto>;
+export type LogementPageResponse = PageResult<LogementDto>;
 
 // --- Sexes ------------------------------------------------------------------
 export interface SexeDto {
@@ -62,7 +62,7 @@ export interface SexeDto {
 export interface SexeWrite {
   libelle: string;
 }
-export type SexePageResponse = PageRecherche<SexeDto>;
+export type SexePageResponse = PageResult<SexeDto>;
 
 // --- Personnes --------------------------------------------------------------
 export interface PersonneDto {
@@ -96,7 +96,7 @@ export interface PersonneWrite {
   idpere?: string | null;
   idmere?: string | null;
 }
-export type PersonnePageResponse = PageRecherche<PersonneDto>;
+export type PersonnePageResponse = PageResult<PersonneDto>;
 
 // --- Residences -------------------------------------------------------------
 export interface ResidenceDto {
@@ -125,7 +125,7 @@ export interface ResidenceWrite {
   datefin?: string | null;
   idactedebut?: string | null;
 }
-export type ResidencePageResponse = PageRecherche<ResidenceDto>;
+export type ResidencePageResponse = PageResult<ResidenceDto>;
 
 // --- Mariages ---------------------------------------------------------------
 export interface MariageDto {
@@ -143,7 +143,7 @@ export interface MariageWrite {
   idactedebut?: string | null;
   idactefin?: string | null;
 }
-export type MariagePageResponse = PageRecherche<MariageDto>;
+export type MariagePageResponse = PageResult<MariageDto>;
 
 // --- Actes ------------------------------------------------------------------
 export interface ActeDto {
@@ -179,7 +179,7 @@ export interface ActeWrite {
   idactecible?: string | null;
   designation?: string | null;
 }
-export type ActePageResponse = PageRecherche<ActeDto>;
+export type ActePageResponse = PageResult<ActeDto>;
 
 // --- Actes-personnes --------------------------------------------------------
 export interface ActePersonneDto {
@@ -201,7 +201,7 @@ export interface ActePersonneWrite {
   idacte: string;
   idpersonne: string;
 }
-export type ActePersonnePageResponse = PageRecherche<ActePersonneDto>;
+export type ActePersonnePageResponse = PageResult<ActePersonneDto>;
 
 // --- Types d'actes ----------------------------------------------------------
 export type TypeActeOperation =
@@ -239,7 +239,7 @@ export interface TypeActeWrite {
   ciblepossible?: 0 | 1;
 }
 export type TypeActeUpdate = Omit<TypeActeWrite, 'id'>;
-export type TypeActePageResponse = PageRecherche<TypeActeDto>;
+export type TypeActePageResponse = PageResult<TypeActeDto>;
 
 // --- Champs des types d'actes -----------------------------------------------
 export type TypeActeChampNom =
@@ -260,7 +260,7 @@ export interface TypeActeChampWrite {
   nomchamp: TypeActeChampNom;
   obligatoire?: 0 | 1;
 }
-export type TypeActeChampPageResponse = PageRecherche<TypeActeChampDto>;
+export type TypeActeChampPageResponse = PageResult<TypeActeChampDto>;
 
 // --- Actes nécessaires ------------------------------------------------------
 export interface TypeActeNecessaireDto {
@@ -272,4 +272,4 @@ export interface TypeActeNecessaireWrite {
   idtypemere: string;
   idtyperequis: string;
 }
-export type TypeActeNecessairePageResponse = PageRecherche<TypeActeNecessaireDto>;
+export type TypeActeNecessairePageResponse = PageResult<TypeActeNecessaireDto>;

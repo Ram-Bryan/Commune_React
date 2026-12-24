@@ -1,0 +1,118 @@
+import type { ChampType } from '../../affichage/affichage.models';
+
+export type ChampMetaType = ChampType | 'textarea' | 'checkbox' | 'file';
+
+export interface OptionMeta {
+  value: string;
+  label: string;
+}
+
+export type OperateurCondition =
+  | 'egal'
+  | 'different'
+  | 'contient'
+  | 'superieur'
+  | 'superieurOuEgal'
+  | 'inferieur'
+  | 'inferieurOuEgal';
+
+export interface ConditionChamp {
+  champ: string;
+  operateur: OperateurCondition;
+  valeur: unknown;
+}
+
+export type RegleValidation =
+  | { type: 'required'; message: string }
+  | { type: 'min' | 'max' | 'minLength' | 'maxLength'; valeur: number; message: string }
+  | { type: 'email' | 'pattern'; valeur?: string; message: string };
+
+/** Description canonique d'un champ métier, déclarée une seule fois par ressource. */
+export interface ChampMeta {
+  name: string;
+  label: string;
+  type: ChampMetaType;
+  placeholder?: string;
+  helpText?: string;
+  options?: readonly OptionMeta[];
+  validations?: readonly RegleValidation[];
+}
+
+/** Options de présentation ou de saisie d'un champ sur un écran donné. */
+export interface ChampVue {
+  name: string;
+  visible?: boolean;
+  disabled?: boolean;
+  readonly?: boolean;
+  required?: boolean;
+  order?: number;
+  label?: string;
+  visibleSi?: ConditionChamp;
+}
+
+export interface Colonne<T extends object = Record<string, unknown>> {
+  key: keyof T | string;
+  label: string;
+  sortable?: boolean;
+  format?: (row: T) => string;
+}
+
+export interface Lien<T extends object = Record<string, unknown>> {
+  label: string;
+  href: string | ((row: T) => string);
+}
+
+export interface ActionMeta<T extends object = Record<string, unknown>> {
+  id: string;
+  label: string;
+  endpoint: string;
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  confirmation?: string;
+  visibleSi?: ConditionChamp;
+  disabledSi?: ConditionChamp;
+  tone?: 'primary' | 'secondary' | 'danger';
+}
+
+export interface Formulaire {
+  fields: readonly ChampVue[];
+  sections?: readonly {
+    id: string;
+    title?: string;
+    fields: readonly ChampVue[];
+  }[];
+}
+
+export interface PageRecherche<T extends object = Record<string, unknown>> {
+  title: string;
+  criteria?: readonly ChampVue[];
+  columns: readonly Colonne<T>[];
+  links?: readonly Lien<T>[];
+  actions?: readonly ActionMeta<T>[];
+  pageSize?: number;
+  createHref?: string;
+  createLabel?: string;
+}
+
+export interface PageConsulte<T extends object = Record<string, unknown>> {
+  title: string | ((row: T) => string);
+  fields: readonly ChampVue[];
+  actions?: readonly ActionMeta<T>[];
+}
+
+export interface PageInsert {
+  title: string;
+  form: Formulaire;
+  submitLabel?: string;
+}
+
+export interface ResourceMeta<T extends object = Record<string, unknown>> {
+  name: string;
+  label: string;
+  endpoint: string;
+  fields: readonly ChampMeta[];
+  pages: {
+    recherche?: PageRecherche<T>;
+    consulte?: PageConsulte<T>;
+    insert?: PageInsert;
+  };
+}

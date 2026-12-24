@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ColonneAffichage, LienAffichage, PageRecherche } from './affichage.models';
+import { ColonneAffichage, LienAffichage, PageResult } from './affichage.models';
 
 @Component({
   selector: 'apj-tableau',
@@ -41,7 +41,7 @@ import { ColonneAffichage, LienAffichage, PageRecherche } from './affichage.mode
   `],
 })
 export class ApjTableauComponent<T extends object> {
-  @Input({ required: true }) page!: PageRecherche<T>;
+  @Input({ required: true }) page!: PageResult<T>;
   @Input() colonnes: readonly ColonneAffichage<T>[] = [];
   @Input() liens: readonly LienAffichage<T>[] = [];
   @Input() messageVide = 'Aucun résultat.';

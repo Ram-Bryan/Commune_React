@@ -1,4 +1,4 @@
-import type { ChampType, PageRecherche } from '../affichage.models';
+import type { ChampType, PageResult } from '../affichage.models';
 
 /** Types de champs reconnus par le moteur d'affichage. */
 export type TypeChamp =
@@ -146,7 +146,7 @@ export interface PageDemande {
   tri?: TriDefinition;
 }
 
-export interface ResultatPage<T extends object> extends PageRecherche<T> {
+export interface ResultatPage<T extends object> extends PageResult<T> {
   /** Totaux agrégés sur l'ensemble des lignes filtrées (fournis par la source). */
   totaux?: Readonly<Record<string, number>>;
 }

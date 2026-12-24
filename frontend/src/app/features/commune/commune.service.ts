@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, Observable, OperatorFunction, throwError } from 'rxjs';
-import { PageRecherche } from '../../core/affichage/affichage.models';
+import { PageResult } from '../../core/affichage/affichage.models';
 import { API_BASE_URL } from '../../core/api/api.config';
 import { toApiProblem } from '../../core/api/api-error';
 import { CommuneDto, CommuneWrite } from './commune-api.models';
@@ -19,7 +19,7 @@ export class CommuneService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${API_BASE_URL}/communes`;
 
-  rechercher(query: CommuneQuery = {}): Observable<PageRecherche<CommuneDto>> {
+  rechercher(query: CommuneQuery = {}): Observable<PageResult<CommuneDto>> {
     let params = new HttpParams();
     const nom = query.nom?.trim();
     if (nom) {
@@ -32,7 +32,7 @@ export class CommuneService {
       params = params.set('pageSize', query.pageSize);
     }
     return this.http
-      .get<PageRecherche<CommuneDto>>(this.baseUrl, { params })
+      .get<PageResult<CommuneDto>>(this.baseUrl, { params })
       .pipe(this.convertirErreurs());
   }
 
