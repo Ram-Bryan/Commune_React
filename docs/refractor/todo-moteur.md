@@ -189,26 +189,26 @@ Les erreurs serveur s’affichent au bon endroit. Les nombres, dates et booléen
 
 ### À faire
 
-- [ ] Créer `ActionMeta` :
-  - [ ] nom ;
-  - [ ] libellé ;
-  - [ ] confirmation ;
-  - [ ] condition d’affichage ;
-  - [ ] endpoint explicite.
-- [ ] Créer `ApjActionService` pour appeler une action explicite du backend.
-- [ ] Créer `ApjActionBarComponent` pour afficher les boutons dans la fiche ou la liste.
-- [ ] Brancher d’abord l’action simple :
-  - [ ] supprimer depuis la fiche ou la liste ;
-  - [ ] demander une confirmation.
-- [ ] Prévoir le même mécanisme pour :
-  - [ ] `valider` ;
-  - [ ] `annuler` ;
-  - [ ] toute autre action métier explicite.
-- [ ] Règles obligatoires :
-  - [ ] cacher un bouton selon l’état ou le rôle est seulement de l’affichage ;
-  - [ ] le serveur vérifie toujours l’autorisation ;
-  - [ ] pas d’appel générique du type « exécute l’action X sur la classe Y » ;
-  - [ ] après succès, recharger la page ou naviguer vers la liste.
+- [x] Créer `ActionMeta` :
+  - [x] nom ;
+  - [x] libellé ;
+  - [x] confirmation ;
+  - [x] condition d’affichage ;
+  - [x] endpoint explicite.
+- [x] Créer `ApjActionService` pour appeler une action explicite du backend.
+- [x] Créer `ApjActionBarComponent` pour afficher les boutons dans la fiche ou la liste.
+- [x] Brancher d’abord l’action simple :
+  - [x] supprimer depuis la fiche ;
+  - [x] demander une confirmation.
+- [x] Prévoir le même mécanisme pour :
+  - [x] `valider` ;
+  - [x] `annuler` ;
+  - [x] toute autre action métier explicite.
+- [x] Règles obligatoires :
+  - [x] cacher un bouton selon l’état ou le rôle est seulement de l’affichage ;
+  - [x] le serveur vérifie toujours l’autorisation ;
+  - [x] pas d’appel générique du type « exécute l’action X sur la classe Y » ;
+  - [x] après succès, recharger la page ou naviguer vers la liste.
 
 ### Résultat attendu
 

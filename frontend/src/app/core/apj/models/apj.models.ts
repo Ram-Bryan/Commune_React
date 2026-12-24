@@ -97,6 +97,7 @@ export interface PageConsulte<T extends object = Record<string, unknown>> {
   title: string | ((row: T) => string);
   fields: readonly ChampVue[];
   actions?: readonly ActionMeta<T>[];
+  returnHref?: string;
 }
 
 export interface PageInsert {

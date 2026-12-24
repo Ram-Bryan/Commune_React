@@ -22,9 +22,20 @@ export const communePageRecherche: PageRecherche<CommuneDto> = {
 
 export const communePageConsulte: PageConsulte<CommuneDto> = {
   title: (commune) => commune.nom,
+  returnHref: '/commune/communes',
   fields: [
     { name: 'id', order: 1 },
     { name: 'nom', order: 2 },
+  ],
+  actions: [
+    {
+      id: 'supprimer',
+      label: 'Supprimer',
+      endpoint: '/communes/{id}',
+      method: 'DELETE',
+      confirmation: 'Supprimer définitivement cette commune ?',
+      tone: 'danger',
+    },
   ],
 };
 

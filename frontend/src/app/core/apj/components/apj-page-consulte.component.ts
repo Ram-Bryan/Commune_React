@@ -1,15 +1,25 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  inject,
+} from '@angular/core';
+import { Router } from '@angular/router';
 import { apiProblemMessage } from '../../api/api-error';
 import { ApiProblem } from '../../api/api.models';
 import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
-import { PageConsulte, ResourceMeta } from '../models';
+import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
 import { ficheAffichage } from './apj-field-mapping';
+import { ApjActionBarComponent } from './apj-action-bar.component';
 
 @Component({
   selector: 'apj-page-consulte',
   standalone: true,
-  imports: [ApjFicheComponent],
+  imports: [ApjFicheComponent, ApjActionBarComponent],
   template: `
     @if (state.loading()) {
       <p role="status">Chargement…</p>
@@ -22,6 +32,12 @@ import { ficheAffichage } from './apj-field-mapping';
         <h1>{{ titre(row) }}</h1>
       </header>
       <section class="page-card"><apj-fiche [champs]="champs(row)" /></section>
+      <apj-action-bar
+        [actions]="page.actions ?? []"
+        [ligne]="row"
+        [id]="id"
+        (succes)="actionTerminee($event)"
+      />
     }
   `,
   styles: [
@@ -48,7 +64,9 @@ import { ficheAffichage } from './apj-field-mapping';
 export class ApjPageConsulteComponent<T extends object> implements OnChanges, OnDestroy {
   @Input({ required: true }) resource!: ResourceMeta<T>;
   @Input({ required: true }) id!: string;
+  @Output() actionReussie = new EventEmitter<ActionMeta<T>>();
   readonly state = new ApjPageState<T>();
+  private readonly router = inject(Router);
 
   constructor(private readonly resources: ApjResourceService) {}
 
@@ -76,7 +94,20 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
     return apiProblemMessage(problem);
   }
 
-  private get page(): PageConsulte<T> {
+  actionTerminee(action: ActionMeta<T>): void {
+    if (action.method === 'DELETE' && this.page.returnHref) {
+      void this.router.navigateByUrl(this.page.returnHref);
+      return;
+    }
+    if (action.method === 'DELETE') {
+      this.actionReussie.emit(action);
+      return;
+    }
+    this.actionReussie.emit(action);
+    this.state.executer(this.resources.obtenir(this.resource, this.id));
+  }
+
+  get page(): PageConsulte<T> {
     const definition = this.resource.pages.consulte;
     if (!definition) {
       throw new Error(`Page de consultation absente pour "${this.resource.name}".`);
