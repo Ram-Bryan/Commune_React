@@ -1,28 +1,92 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ColonneAffichage, LienAffichage, PageResult } from './affichage.models';
+import { ActionMeta } from '../apj/models';
+import { ApjActionBarComponent } from '../apj/components/apj-action-bar.component';
 
 @Component({
   selector: 'apj-tableau',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, ApjActionBarComponent],
   template: `
+    @if (chargement) {
+      <p class="loading" role="status">Chargement…</p>
+    }
+    @if (erreur) {
+      <p class="error" role="alert">{{ erreur }}</p>
+    }
+    <div class="table-tools">
+      <label>
+        <span>Résultats par page</span>
+        <select [value]="page.pageSize" (change)="changerTaille($event)">
+          @for (taille of taillesPage; track taille) {
+            <option [value]="taille">{{ taille }}</option>
+          }
+        </select>
+      </label>
+    </div>
     <div class="table-scroll">
       <table>
-        <thead><tr>
-          @for (colonne of colonnes; track colonne.key) { <th scope="col">{{ colonne.label }}</th> }
-          @if (liens.length) { <th scope="col">Actions</th> }
-        </tr></thead>
+        <thead>
+          <tr>
+            @for (colonne of colonnes; track colonne.key) {
+              <th
+                scope="col"
+                [style.width]="colonne.width ?? null"
+                [class.align-center]="colonne.align === 'center'"
+                [class.align-right]="colonne.align === 'right'"
+              >
+                @if (colonne.sortable) {
+                  <button type="button" class="sort" (click)="tri(String(colonne.key))">
+                    {{ colonne.label }}
+                    @if (triColonne === String(colonne.key)) {
+                      <span aria-hidden="true">{{ sensTri === 'asc' ? '▲' : '▼' }}</span>
+                    }
+                  </button>
+                } @else {
+                  {{ colonne.label }}
+                }
+              </th>
+            }
+            @if (liens.length || actions.length) {
+              <th scope="col">Actions</th>
+            }
+          </tr>
+        </thead>
         <tbody>
           @for (ligne of page.rows; track cle(ligne)) {
             <tr>
-              @for (colonne of colonnes; track colonne.key) { <td>{{ valeur(ligne, colonne) }}</td> }
-              @if (liens.length) { <td class="actions">
-                @for (lien of liens; track lien.label) { <a [routerLink]="lien.href(ligne)">{{ lien.label }}</a> }
-              </td> }
+              @for (colonne of colonnes; track colonne.key) {
+                <td
+                  [class.align-center]="colonne.align === 'center'"
+                  [class.align-right]="colonne.align === 'right'"
+                >
+                  {{ valeur(ligne, colonne) }}
+                </td>
+              }
+              @if (liens.length || actions.length) {
+                <td class="actions">
+                  @for (lien of liens; track lien.label) {
+                    <a [routerLink]="lien.href(ligne)">{{ lien.label }}</a>
+                  }
+                  <apj-action-bar
+                    [actions]="actions"
+                    [ligne]="ligne"
+                    [id]="cleDeTexte(ligne)"
+                    (succes)="actionSuccess.emit($event)"
+                  />
+                </td>
+              }
             </tr>
           } @empty {
-            <tr><td class="empty" [attr.colspan]="colonnes.length + (liens.length ? 1 : 0)">{{ messageVide }}</td></tr>
+            <tr>
+              <td
+                class="empty"
+                [attr.colspan]="colonnes.length + (liens.length || actions.length ? 1 : 0)"
+              >
+                {{ messageVide }}
+              </td>
+            </tr>
           }
         </tbody>
       </table>
@@ -30,15 +94,78 @@ import { ColonneAffichage, LienAffichage, PageResult } from './affichage.models'
     <nav class="pagination" aria-label="Pagination">
       <span>Page {{ page.page }} / {{ nombrePages }}</span>
       <button type="button" [disabled]="page.page <= 1" (click)="changer(-1)">Précédent</button>
-      <button type="button" [disabled]="page.page >= nombrePages" (click)="changer(1)">Suivant</button>
+      <button type="button" [disabled]="page.page >= nombrePages" (click)="changer(1)">
+        Suivant
+      </button>
     </nav>
   `,
-  styles: [`
-    .table-scroll { overflow-x:auto; } table { width:100%; border-collapse:collapse; }
-    th, td { padding:.7rem; border-bottom:1px solid #e2e8f0; text-align:left; }
-    th { font-weight:600; } .actions { display:flex; gap:.75rem; } .empty { text-align:center; color:#64748b; }
-    .pagination { display:flex; justify-content:flex-end; align-items:center; gap:.6rem; padding-top:1rem; }
-  `],
+  styles: [
+    `
+      .table-tools {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 0.75rem;
+      }
+      .table-tools label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      select {
+        font: inherit;
+        padding: 0.45rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.4rem;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 0.7rem;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: left;
+      }
+      th.align-center,
+      td.align-center {
+        text-align: center;
+      }
+      th.align-right,
+      td.align-right {
+        text-align: right;
+      }
+      .sort {
+        padding: 0.25rem 0;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      th {
+        font-weight: 600;
+      }
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+      }
+      .empty {
+        text-align: center;
+        color: #64748b;
+      }
+      .pagination {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.6rem;
+        padding-top: 1rem;
+      }
+    `,
+  ],
 })
 export class ApjTableauComponent<T extends object> {
   @Input({ required: true }) page!: PageResult<T>;
@@ -46,7 +173,16 @@ export class ApjTableauComponent<T extends object> {
   @Input() liens: readonly LienAffichage<T>[] = [];
   @Input() messageVide = 'Aucun résultat.';
   @Input() cleLigne: keyof T | null = null;
+  @Input() triColonne: string | null = null;
+  @Input() sensTri: 'asc' | 'desc' = 'asc';
+  @Input() taillesPage: readonly number[] = [25, 50, 100, 200];
+  @Input() chargement = false;
+  @Input() erreur = '';
+  @Input() actions: readonly ActionMeta<T>[] = [];
   @Output() pageChange = new EventEmitter<number>();
+  @Output() triChange = new EventEmitter<string>();
+  @Output() taillePageChange = new EventEmitter<number>();
+  @Output() actionSuccess = new EventEmitter<ActionMeta<T>>();
 
   get nombrePages(): number {
     return Math.max(1, Math.ceil(this.page.total / this.page.pageSize));
@@ -64,5 +200,26 @@ export class ApjTableauComponent<T extends object> {
 
   changer(delta: number): void {
     this.pageChange.emit(this.page.page + delta);
+  }
+
+  tri(colonne: string): void {
+    this.triChange.emit(colonne);
+  }
+
+  changerTaille(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) {
+      throw new TypeError('Sélecteur de taille de page invalide.');
+    }
+    this.taillePageChange.emit(Number(event.target.value));
+  }
+
+  String(value: unknown): string {
+    return String(value);
+  }
+
+  cleDeTexte(ligne: T): string {
+    if (!this.cleLigne) return '';
+    const value = (ligne as Record<string, unknown>)[String(this.cleLigne)];
+    return value === null || value === undefined ? '' : String(value);
   }
 }

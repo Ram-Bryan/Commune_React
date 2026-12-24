@@ -170,7 +170,10 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     if (this.form.invalid) return;
     const values = this.form.getRawValue();
     for (const champ of this.champs) {
-      if (this.meta(champ.name).type === 'hidden' && values[champ.name] === '') {
+      if (
+        champ.submit === false ||
+        (this.meta(champ.name).type === 'hidden' && values[champ.name] === '')
+      ) {
         delete values[champ.name];
       }
     }

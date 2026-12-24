@@ -52,6 +52,8 @@ export class ApjResourceService {
     criteres: Readonly<Record<string, unknown>> = {},
     page = 1,
     pageSize = 25,
+    sort?: string,
+    order?: 'asc' | 'desc',
   ): Observable<PageResult<T>> {
     if (!Number.isInteger(page) || page < 1) {
       throw new RangeError('Le numéro de page doit être un entier positif.');
@@ -61,6 +63,8 @@ export class ApjResourceService {
     }
 
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (sort) params = params.set('sort', sort);
+    if (order) params = params.set('order', order);
     for (const [name, value] of Object.entries(criteres)) {
       if (value === null || value === undefined) continue;
       if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {

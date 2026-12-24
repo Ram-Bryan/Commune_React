@@ -28,8 +28,18 @@ import { champsDuMeta, colonnesAffichage, liensAffichage } from './apj-field-map
       [creerHref]="definition.createHref ?? ''"
       [creerLibelle]="definition.createLabel ?? 'Nouvelle entrée'"
       [cleLigne]="cleLigne"
+      [triColonne]="triColonne"
+      [sensTri]="sensTri"
+      [taillesPage]="[25, 50, 100, 200]"
+      [taillePage]="taillePageCourante"
+      [chargement]="state.loading()"
+      [erreur]="state.error() ? messageErreur(state.error()!) : ''"
+      [actions]="definition.actions ?? []"
       (recherche)="rechercher($event)"
       (pageDemandee)="allerPage($event)"
+      (triChange)="trier($event)"
+      (taillePageChange)="changerTaillePage($event)"
+      (actionSuccess)="charger()"
     />
   `,
   styles: [
@@ -48,6 +58,9 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
   readonly pageVide: PageResult<T> = { rows: [], page: 1, pageSize: 25, total: 0 };
   criteresActuels: Readonly<Record<string, string>> = {};
   private pageCourante = 1;
+  triColonne: string | null = null;
+  sensTri: 'asc' | 'desc' = 'asc';
+  taillePageCourante = 25;
 
   constructor(private readonly resources: ApjResourceService) {}
 
@@ -76,6 +89,7 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
   }
 
   ngOnInit(): void {
+    this.taillePageCourante = this.definition.pageSize ?? 25;
     this.charger();
   }
 
@@ -94,17 +108,36 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
     this.charger();
   }
 
+  trier(colonne: string): void {
+    if (this.triColonne === colonne) {
+      this.sensTri = this.sensTri === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.triColonne = colonne;
+      this.sensTri = 'asc';
+    }
+    this.pageCourante = 1;
+    this.charger();
+  }
+
+  changerTaillePage(pageSize: number): void {
+    this.taillePageCourante = pageSize;
+    this.pageCourante = 1;
+    this.charger();
+  }
+
   messageErreur(problem: ApiProblem): string {
     return apiProblemMessage(problem);
   }
 
-  private charger(): void {
+  charger(): void {
     this.state.executer(
       this.resources.rechercher(
         this.resource,
         this.criteresActuels,
         this.pageCourante,
-        this.definition.pageSize ?? 25,
+        this.taillePageCourante,
+        this.triColonne ?? undefined,
+        this.triColonne ? this.sensTri : undefined,
       ),
     );
   }

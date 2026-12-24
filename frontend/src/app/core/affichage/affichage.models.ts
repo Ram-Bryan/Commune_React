@@ -1,5 +1,5 @@
 /** Configuration partagée des affichages APJ utilisés par le module Commune. */
-export type ChampType = 'text' | 'number' | 'date' | 'email' | 'select' | 'hidden';
+export type ChampType = 'text' | 'number' | 'date' | 'email' | 'select' | 'hidden' | 'boolean';
 
 export interface OptionAffichage {
   value: string;
@@ -19,6 +19,9 @@ export interface ColonneAffichage<T> {
   key: keyof T | string;
   label: string;
   format?: (row: T) => string;
+  sortable?: boolean;
+  align?: 'left' | 'center' | 'right';
+  width?: string;
 }
 
 export interface PageResult<T> {

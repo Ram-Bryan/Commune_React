@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { apiProblemMessage } from '../../api/api-error';
 import { ApiProblem } from '../../api/api.models';
+import { RouterLink } from '@angular/router';
 import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
 import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
@@ -19,7 +20,7 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
 @Component({
   selector: 'apj-page-consulte',
   standalone: true,
-  imports: [ApjFicheComponent, ApjActionBarComponent],
+  imports: [ApjFicheComponent, ApjActionBarComponent, RouterLink],
   template: `
     @if (state.loading()) {
       <p role="status">Chargement…</p>
@@ -30,6 +31,9 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
     @if (state.value(); as row) {
       <header class="heading">
         <h1>{{ titre(row) }}</h1>
+        @if (page.editHref) {
+          <a [routerLink]="hrefModification(row)">Modifier</a>
+        }
       </header>
       <section class="page-card"><apj-fiche [champs]="champs(row)" /></section>
       <apj-action-bar
@@ -88,6 +92,12 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
 
   champs(row: T) {
     return ficheAffichage(this.resource, row, this.page.fields);
+  }
+
+  hrefModification(row: T): string {
+    const href = this.page.editHref;
+    if (!href) throw new Error('URL de modification absente.');
+    return typeof href === 'function' ? href(row) : href;
   }
 
   messageErreur(problem: ApiProblem): string {

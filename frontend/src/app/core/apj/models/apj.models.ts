@@ -45,6 +45,7 @@ export interface ChampVue {
   disabled?: boolean;
   readonly?: boolean;
   required?: boolean;
+  submit?: boolean;
   order?: number;
   label?: string;
   visibleSi?: ConditionChamp;
@@ -55,6 +56,9 @@ export interface Colonne<T extends object = Record<string, unknown>> {
   label?: string;
   sortable?: boolean;
   format?: (row: T) => string;
+  align?: 'left' | 'center' | 'right';
+  width?: string;
+  visibleSi?: ConditionChamp;
 }
 
 export interface Lien<T extends object = Record<string, unknown>> {
@@ -98,10 +102,12 @@ export interface PageConsulte<T extends object = Record<string, unknown>> {
   fields: readonly ChampVue[];
   actions?: readonly ActionMeta<T>[];
   returnHref?: string;
+  editHref?: string | ((row: T) => string);
 }
 
 export interface PageInsert {
   title: string;
+  editTitle?: string;
   form: Formulaire;
   submitLabel?: string;
 }

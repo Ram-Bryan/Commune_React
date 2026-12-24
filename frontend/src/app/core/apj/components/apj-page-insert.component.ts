@@ -21,7 +21,11 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
     }
     <header class="heading">
       <h1>
-        {{ id ? 'Modifier' : definition.title }}{{ id ? ' ' + resource.label.toLowerCase() : '' }}
+        {{
+          id
+            ? (definition.editTitle ?? 'Modifier ' + resource.label.toLowerCase())
+            : definition.title
+        }}
       </h1>
     </header>
     <section class="page-card">

@@ -220,25 +220,25 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
 
 ### À faire
 
-- [ ] Migrer les écrans Communes vers le nouveau core :
-  - [ ] liste ;
-  - [ ] fiche ;
-  - [ ] création ;
-  - [ ] modification ;
-  - [ ] suppression.
-- [ ] Supprimer l’ancien code de chargement et les anciennes pages devenues inutiles.
-- [ ] Garder les bons éléments :
-  - [ ] `ApiProblem` et la conversion des erreurs ;
-  - [ ] les styles et composants d’affichage utiles ;
-  - [ ] les signals ;
-  - [ ] la protection contre les réponses HTTP dans le désordre.
-- [ ] Ajouter des tests ciblés :
-  - [ ] chargement d’une liste ;
-  - [ ] pagination ;
-  - [ ] recherche ;
-  - [ ] champ caché selon l’écran ;
-  - [ ] formulaire avec erreur par champ ;
-  - [ ] action Supprimer avec confirmation.
+- [x] Migrer les écrans Communes vers le nouveau core :
+  - [x] liste ;
+  - [x] fiche ;
+  - [x] création ;
+  - [x] modification ;
+  - [x] suppression.
+- [x] Supprimer l’ancien code de chargement et les anciennes pages devenues inutiles.
+- [x] Garder les bons éléments :
+  - [x] `ApiProblem` et la conversion des erreurs ;
+  - [x] les styles et composants d’affichage utiles ;
+  - [x] les signals ;
+  - [x] la protection contre les réponses HTTP dans le désordre.
+- [x] Ajouter des tests ciblés :
+  - [x] chargement d’une liste ;
+  - [x] pagination ;
+  - [x] recherche ;
+  - [x] champ caché selon l’écran ;
+  - [x] formulaire avec erreur par champ ;
+  - [x] action Supprimer avec confirmation.
 
 ### Résultat attendu
 
@@ -248,13 +248,13 @@ Les écrans Communes utilisent le moteur générique et l’ancien code spécifi
 
 ## Critères de fin de Priorité 1
 
-- [ ] Une ressource est décrite une seule fois.
-- [ ] Les écrans liste, fiche et formulaire sont génériques.
-- [ ] Les pages métier ne contiennent plus la logique HTTP, chargement et erreurs.
-- [ ] Les formulaires sont typés et affichent les erreurs par champ.
-- [ ] Une action Supprimer fonctionne depuis le core.
-- [ ] `PageRecherche` n’est plus utilisé pour le résultat de recherche.
-- [ ] Un deuxième écran simple pourrait être ajouté sans recopier toute la logique de page.
+- [x] Une ressource est décrite une seule fois.
+- [x] Les écrans liste, fiche et formulaire sont génériques.
+- [x] Les pages métier ne contiennent plus la logique HTTP, chargement et erreurs.
+- [x] Les formulaires sont typés et affichent les erreurs par champ.
+- [x] Une action Supprimer fonctionne depuis le core.
+- [x] `PageRecherche` n’est plus utilisé pour le résultat de recherche.
+- [x] Un deuxième écran simple pourrait être ajouté sans recopier toute la logique de page.
 
 ---
 
@@ -298,38 +298,38 @@ Pour cette priorité, on garde le même principe :
 
 ### À faire
 
-- [ ] Étendre les modèles de colonnes :
-  - [ ] colonne triable ;
-  - [ ] format d’affichage ;
-  - [ ] largeur ou alignement simple ;
-  - [ ] action de ligne ;
-  - [ ] colonne masquée selon condition simple.
-- [ ] Étendre les modèles de recherche :
-  - [ ] type texte ;
-  - [ ] type nombre ;
-  - [ ] type date ;
-  - [ ] type select ;
-  - [ ] type booléen ;
-  - [ ] placeholder et aide simples.
-- [ ] Ajouter le tri :
-  - [ ] clic sur l’en-tête de colonne ;
-  - [ ] indication du sens de tri ;
-  - [ ] envoi des paramètres `sort` et `order` au service.
-- [ ] Ajouter le choix de la taille de page :
-  - [ ] `25`, `50`, `100`, `200` ;
-  - [ ] conservation de la recherche et du tri.
-- [ ] Ajouter les actions dans le tableau :
-  - [ ] bouton d’action par ligne ;
-  - [ ] action Supprimer avec confirmation ;
-  - [ ] action personnalisée venant de la description ;
-  - [ ] recharger la liste après succès.
-- [ ] Gérer les états dans le tableau :
-  - [ ] chargement ;
-  - [ ] vide ;
-  - [ ] erreur ;
-  - [ ] bouton désactivé pendant une action.
-- [ ] Vérifier que le backend accepte `sort`, `order`, `pageSize` et les filtres date/nombre.
-- [ ] Ajouter les filtres autorisés uniquement dans la description de la recherche.
+- [x] Étendre les modèles de colonnes :
+  - [x] colonne triable ;
+  - [x] format d’affichage ;
+  - [x] largeur ou alignement simple ;
+  - [x] action de ligne ;
+  - [x] colonne masquée selon condition simple.
+- [x] Étendre les modèles de recherche :
+  - [x] type texte ;
+  - [x] type nombre ;
+  - [x] type date ;
+  - [x] type select ;
+  - [x] type booléen ;
+  - [x] placeholder et aide simples.
+- [x] Ajouter le tri :
+  - [x] clic sur l’en-tête de colonne ;
+  - [x] indication du sens de tri ;
+  - [x] envoi des paramètres `sort` et `order` au service.
+- [x] Ajouter le choix de la taille de page :
+  - [x] `25`, `50`, `100`, `200` ;
+  - [x] conservation de la recherche et du tri.
+- [x] Ajouter les actions dans le tableau :
+  - [x] bouton d’action par ligne ;
+  - [x] action Supprimer avec confirmation ;
+  - [x] action personnalisée venant de la description ;
+  - [x] recharger la liste après succès.
+- [x] Gérer les états dans le tableau :
+  - [x] chargement ;
+  - [x] vide ;
+  - [x] erreur ;
+  - [x] bouton désactivé pendant une action.
+- [x] Vérifier que le backend accepte `sort`, `order`, `pageSize` et les filtres date/nombre.
+- [x] Ajouter les filtres autorisés uniquement dans la description de la recherche.
 
 ### Résultat attendu
 

@@ -43,6 +43,9 @@ export function colonnesAffichage<T extends object>(
       key: colonne.key,
       label,
       format: colonne.format,
+      sortable: colonne.sortable,
+      align: colonne.align,
+      width: colonne.width,
     };
   });
 }
@@ -121,6 +124,7 @@ function typeAffichage(type: ChampMetaType): ChampType {
     case 'email':
     case 'select':
     case 'hidden':
+    case 'boolean':
       return type;
     default:
       throw new Error(`Type de champ "${type}" non pris en charge par les composants APJ actuels.`);

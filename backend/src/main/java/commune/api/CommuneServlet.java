@@ -120,6 +120,8 @@ public class CommuneServlet extends HttpServlet {
         int page = lirePage(req.getParameter("page"));
         int pageSize = lirePageSize(req.getParameter("pageSize"));
         String nom = req.getParameter("nom");
+        String sort = req.getParameter("sort");
+        String order = req.getParameter("order");
         if (nom != null) {
             nom = nom.trim();
             if (nom.length() > LONGUEUR_NOM_MAX) {
@@ -127,7 +129,7 @@ public class CommuneServlet extends HttpServlet {
                         "Le paramètre nom ne doit pas dépasser " + LONGUEUR_NOM_MAX + " caractères.");
             }
         }
-        CommuneService.PageResult resultat = service.rechercher(nom, page, pageSize);
+        CommuneService.PageResult resultat = service.rechercher(nom, page, pageSize, sort, order);
 
         JsonArray rows = new JsonArray();
         for (CommuneService.CommuneRow row : resultat.getRows()) {

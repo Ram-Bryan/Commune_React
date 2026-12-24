@@ -64,14 +64,15 @@ public class CommuneService {
         this.facade = facade;
     }
 
-    public PageResult rechercher(String nom, int page, int pageSize) throws Exception {
+    public PageResult rechercher(String nom, int page, int pageSize, String sort, String order) throws Exception {
         return dansTransaction(connection -> {
             Commune filtre = new Commune();
             if (nom != null && !nom.trim().isEmpty()) {
                 filtre.setNom(nom);
             }
+            String apresWhere = construireTri(sort, order);
             ResultatEtSomme resultat = facade.getDataPage(
-                    filtre, null, null, page, null, null, connection, pageSize);
+                    filtre, null, null, page, apresWhere, null, connection, pageSize);
             Object[] objets = resultat == null ? null : resultat.getResultat();
             List<CommuneRow> rows = new ArrayList<CommuneRow>();
             if (objets != null) {
@@ -88,6 +89,14 @@ public class CommuneService {
             }
             return new PageResult(rows, total);
         });
+    }
+
+    private static String construireTri(String sort, String order) {
+        if (!"id".equals(sort) && !"nom".equals(sort)) {
+            return null;
+        }
+        String direction = "desc".equalsIgnoreCase(order) ? "DESC" : "ASC";
+        return " ORDER BY " + sort + " " + direction;
     }
 
     public CommuneRow obtenir(String id) throws Exception {

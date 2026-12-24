@@ -1,53 +1,49 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  DefinitionFormulaire,
-  MoteurFormulaireComponent,
-} from '../../core/affichage/moteur';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { ApjPageInsertComponent } from '../../core/apj';
 import { CommuneDto } from './commune-api.models';
-import {
-  definitionFormulaireCommune,
-  sourceCommunes,
-} from './commune-moteur.definitions';
+import { communeMeta } from './commune.meta';
 
 @Component({
   selector: 'commune-form-page',
   standalone: true,
-  imports: [MoteurFormulaireComponent],
+  imports: [ApjPageInsertComponent],
   template: `
-    <apj-moteur-formulaire
-      [definition]="definition"
-      [id]="id"
-      (enregistrer)="enregistrer($event)"
-      (annuler)="annuler()" />
+    <apj-page-insert
+      [resource]="resource"
+      [id]="id()"
+      (sauvegarde)="enregistrer($event)"
+      (annuler)="annuler()"
+    />
   `,
-  styles: [`
-    .api-note { max-width:72rem; margin:2rem auto; padding:0 1.25rem; color:#64748b; font-size:.9rem; }
-  `],
+  styles: [
+    `
+      .api-note {
+        max-width: 72rem;
+        margin: 2rem auto;
+        padding: 0 1.25rem;
+        color: #64748b;
+        font-size: 0.9rem;
+      }
+    `,
+  ],
 })
 export class CommuneFormPageComponent {
-  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  readonly id = this.route.snapshot.paramMap.get('id') ?? null;
-  readonly definition: DefinitionFormulaire<CommuneDto> =
-    definitionFormulaireCommune(
-      sourceCommunes(this.http),
-      this.id ? 'modification' : 'creation',
-      { basePath: '/commune/communes' },
-    );
+  readonly id = toSignal(this.route.paramMap.pipe(map((params) => params.get('id'))), {
+    initialValue: this.route.snapshot.paramMap.get('id'),
+  });
+  readonly resource = communeMeta;
 
-  enregistrer(commune: CommuneDto | Partial<CommuneDto>): void {
-    const id = typeof commune.id === 'string' && commune.id ? commune.id : this.id;
-    void this.router.navigate(
-      id ? ['/commune/communes', id] : ['/commune/communes'],
-    );
+  enregistrer(commune: CommuneDto): void {
+    const id = typeof commune.id === 'string' && commune.id ? commune.id : this.id();
+    void this.router.navigate(id ? ['/commune/communes', id] : ['/commune/communes']);
   }
 
   annuler(): void {
-    void this.router.navigate(
-      this.id ? ['/commune/communes', this.id] : ['/commune/communes'],
-    );
+    void this.router.navigate(this.id() ? ['/commune/communes', this.id()] : ['/commune/communes']);
   }
 }
