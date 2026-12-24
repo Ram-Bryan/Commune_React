@@ -7,6 +7,17 @@ export interface OptionMeta {
   label: string;
 }
 
+export interface LookupMeta {
+  resource: string;
+  valueField: string;
+  labelField: string;
+  searchFields: readonly string[];
+  minChars?: number;
+  limit?: number;
+  debounceMs?: number;
+  initialLabelField?: string;
+}
+
 export type OperateurCondition =
   | 'egal'
   | 'different'
@@ -35,6 +46,7 @@ export interface ChampMeta {
   placeholder?: string;
   helpText?: string;
   options?: readonly OptionMeta[];
+  lookup?: LookupMeta;
   validations?: readonly RegleValidation[];
 }
 

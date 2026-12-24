@@ -3,9 +3,10 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
+import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { ActionMeta, ChampVue, ResourceMeta } from './models';
-import { ApjActionService, ApjResourceService } from './services';
+import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
 
 interface TestRow {
   id: string;
@@ -186,5 +187,103 @@ describe('APJ core', () => {
     confirm.mockReturnValue(false);
     component.executer(action);
     http.expectNone('/api/v1/tests/a%2Fb');
+  });
+
+  it('diffère la recherche de lookup, respecte le minimum et met en cache les résultats', () => {
+    const service = TestBed.inject(ApjLookupService);
+    const lookup = {
+      resource: 'communes',
+      valueField: 'idcommune',
+      labelField: 'nom',
+      searchFields: ['nom'],
+      minChars: 2,
+      limit: 20,
+      debounceMs: 250,
+    } as const;
+    let tropCourt: readonly { value: string; label: string }[] = [];
+    service.rechercher(lookup, 'A').subscribe((items) => (tropCourt = items));
+    expect(tropCourt).toEqual([]);
+    http.expectNone('/api/v1/apj/lookups/communes');
+
+    vi.useFakeTimers();
+    try {
+      let resultat: readonly { value: string; label: string }[] = [];
+      service.rechercher(lookup, 'An').subscribe((items) => (resultat = items));
+      vi.advanceTimersByTime(249);
+      http.expectNone('/api/v1/apj/lookups/communes');
+      vi.advanceTimersByTime(1);
+      http
+        .expectOne(
+          (request) =>
+            request.url === '/api/v1/apj/lookups/communes' &&
+            request.params.get('q') === 'An' &&
+            request.params.get('limit') === '20',
+        )
+        .flush({ items: [{ value: 'C01', label: 'Analamanga' }] });
+      expect(resultat).toEqual([{ value: 'C01', label: 'Analamanga' }]);
+
+      let cache: readonly { value: string; label: string }[] = [];
+      service.rechercher(lookup, 'An').subscribe((items) => (cache = items));
+      expect(cache).toEqual([{ value: 'C01', label: 'Analamanga' }]);
+      http.expectNone('/api/v1/apj/lookups/communes');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('annule la recherche remplacée, sélectionne un résultat et affiche les erreurs', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(ApjLookupComponent);
+      fixture.componentRef.setInput('lookup', {
+        resource: 'communes',
+        valueField: 'idcommune',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        minChars: 2,
+        debounceMs: 250,
+      });
+      fixture.componentRef.setInput('label', 'Commune');
+      fixture.detectChanges(false);
+
+      const input = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+      const selectionnes: unknown[] = [];
+      fixture.componentInstance.valeurChange.subscribe((value) => selectionnes.push(value));
+      input.value = 'An';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.value = 'Anal';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+
+      http
+        .expectOne(
+          (request) =>
+            request.url === '/api/v1/apj/lookups/communes' &&
+            request.params.get('q') === 'Anal',
+        )
+        .flush({ items: [{ value: 'C01', label: 'Analamanga' }] });
+      expect(fixture.componentInstance.resultats).toEqual([
+        { value: 'C01', label: 'Analamanga' },
+      ]);
+
+      fixture.componentInstance.selectionner({ value: 'C01', label: 'Analamanga' });
+      fixture.detectChanges(false);
+      expect(selectionnes).toContain('C01');
+      expect(fixture.componentInstance.texte).toBe('Analamanga');
+
+      input.value = 'Erreur';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+      http
+        .expectOne('/api/v1/apj/lookups/communes?q=Erreur&limit=20')
+        .flush(
+          { status: 403, title: 'Accès refusé', detail: 'Lookup interdit.' },
+          { status: 403, statusText: 'Forbidden' },
+        );
+      expect(fixture.componentInstance.erreur).toBe('Lookup interdit.');
+      fixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

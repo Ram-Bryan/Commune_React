@@ -328,7 +328,8 @@ Pour cette priorité, on garde le même principe :
   - [x] vide ;
   - [x] erreur ;
   - [x] bouton désactivé pendant une action.
-- [x] Vérifier que le backend accepte `sort`, `order`, `pageSize` et les filtres date/nombre.
+- [x] Vérifier que le backend accepte `sort`, `order` et `pageSize`.
+- [ ] Ajouter et vérifier les filtres date/nombre côté backend.
 - [x] Ajouter les filtres autorisés uniquement dans la description de la recherche.
 
 ### Résultat attendu
@@ -342,26 +343,26 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 ### À faire
 
 - [ ] Ajouter dans la description d’un champ un modèle de lookup :
-  - [ ] ressource source ;
-  - [ ] champ valeur ;
-  - [ ] champ libellé ;
-  - [ ] champs de recherche ;
-  - [ ] taille minimale de recherche ;
-  - [ ] limite de résultats.
+  - [x] ressource source ;
+  - [x] champ valeur ;
+  - [x] champ libellé ;
+  - [x] champs de recherche ;
+  - [x] taille minimale de recherche ;
+  - [x] limite de résultats.
 - [ ] Créer `ApjLookupService` :
-  - [ ] rechercher depuis le serveur ;
-  - [ ] annuler la requête précédente quand l’utilisateur tape ;
-  - [ ] attendre un petit délai avant de lancer la requête ;
-  - [ ] mettre en cache les résultats simples ;
-  - [ ] transformer les erreurs en `ApiProblem`.
+  - [x] rechercher depuis le serveur ;
+  - [x] annuler la recherche remplacée quand l’utilisateur tape ;
+  - [x] attendre un petit délai avant de lancer la requête ;
+  - [x] mettre en cache les résultats simples ;
+  - [x] transformer les erreurs en `ApiProblem`.
 - [ ] Créer le composant générique de lookup :
-  - [ ] champ texte avec recherche ;
-  - [ ] liste de résultats ;
-  - [ ] chargement ;
-  - [ ] message vide ;
-  - [ ] message d’erreur ;
-  - [ ] sélection d’une valeur et affichage du libellé.
-- [ ] Prévoir le chargement de la valeur déjà sélectionnée en mode modification.
+  - [x] champ texte avec recherche ;
+  - [x] liste de résultats ;
+  - [x] chargement ;
+  - [x] message vide ;
+  - [x] message d’erreur ;
+  - [x] sélection d’une valeur et affichage du libellé.
+- [x] Prévoir le libellé de la valeur déjà sélectionnée en mode modification via `initialLabelField`.
 - [ ] Utiliser l’endpoint de lookup côté serveur :
   - [ ] `GET /api/v1/apj/lookups/{resource}?q=...&limit=...` ;
   - [ ] voir `todo-serveur.md`.
@@ -372,6 +373,10 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 - [ ] Utiliser un lookup dans au moins un formulaire réel :
   - [ ] `idcommune` pour Fokotany ;
   - [ ] `idfokontany` pour Logement.
+
+> Le modèle, le service et le composant frontend sont prêts. L’endpoint serveur n’existe pas encore
+> (voir l’étape 8 de `todo-serveur.md`), donc l’activation dans un formulaire réel et les contrôles
+> de liste blanche restent en attente.
 
 ### Résultat attendu
 

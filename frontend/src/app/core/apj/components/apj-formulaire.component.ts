@@ -10,23 +10,38 @@ import {
 import { ApiProblem } from '../../api/api.models';
 import { ChampMeta, ChampVue, ResourceMeta } from '../models';
 import { ApjChampComponent } from './apj-champ.component';
+import { ApjLookupComponent } from './apj-lookup.component';
 
 @Component({
   selector: 'apj-formulaire',
   standalone: true,
-  imports: [ReactiveFormsModule, ApjChampComponent],
+  imports: [ReactiveFormsModule, ApjChampComponent, ApjLookupComponent],
   template: `
     <form class="apj-form" [formGroup]="form" (ngSubmit)="soumettre()">
       @for (champVue of champs; track champVue.name) {
         @if (meta(champVue.name); as champMeta) {
           <div class="form-field">
-            <apj-champ
-              [champ]="champMeta"
-              [vue]="champVue"
-              [valeur]="form.controls[champVue.name].value"
-              [valeurs]="form.getRawValue()"
-              (valeurChange)="changer(champVue.name, $event)"
-            />
+            @if (champMeta.lookup; as lookup) {
+              <apj-lookup
+                [lookup]="lookup"
+                [label]="champVue.label ?? champMeta.label"
+                [placeholder]="champMeta.placeholder ?? 'Rechercher…'"
+                [valeur]="form.controls[champVue.name].value"
+                [initialLabel]="libelleInitial(lookup.initialLabelField)"
+                [required]="obligatoire(champMeta, champVue)"
+                [disabled]="champVue.disabled ?? false"
+                [readOnly]="champVue.readonly ?? false"
+                (valeurChange)="changer(champVue.name, $event)"
+              />
+            } @else {
+              <apj-champ
+                [champ]="champMeta"
+                [vue]="champVue"
+                [valeur]="form.controls[champVue.name].value"
+                [valeurs]="form.getRawValue()"
+                (valeurChange)="changer(champVue.name, $event)"
+              />
+            }
             @if (erreurs(champVue.name).length) {
               <ul class="field-errors" role="alert">
                 @for (message of erreurs(champVue.name); track message) {
@@ -133,6 +148,19 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     const meta = this.resource.fields.find((field) => field.name === name);
     if (!meta) throw new Error(`Champ "${name}" absent de "${this.resource.name}".`);
     return meta;
+  }
+
+  libelleInitial(fieldName?: string): string {
+    const value = fieldName ? this.valeurs[fieldName] : null;
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }
+
+  obligatoire(meta: ChampMeta, vue: ChampVue): boolean {
+    return (
+      vue.required ??
+      meta.validations?.some((rule) => rule.type === 'required') ??
+      false
+    );
   }
 
   changer(name: string, value: unknown): void {
