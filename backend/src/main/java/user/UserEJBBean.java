@@ -79,7 +79,26 @@ public class UserEJBBean implements UserEJB {
     @Override public void setIdDirection(String idDirection) { this.idDirection = idDirection; }
     @Override public String getIdDirection() { return idDirection; }
     @Override public boolean isSuperUser() { return u != null && u.isSuperUser(); }
-    @Override public void ejbRemove() { u = null; uVue = null; actionRole = new ActionRole[0]; }
+    @Override public void ejbRemove() {
+        u = null;
+        uVue = null;
+        type = null;
+        actionRole = new ActionRole[0];
+        validation = null;
+        addrIp = null;
+        idDirection = null;
+        mapAutoComplete = new HashMap<String, String>();
+    }
+
+    /** Vrai si une identité APJ complète est présente dans ce bean de session. */
+    public boolean estConnecte() {
+        MapUtilisateur utilisateur = getUser();
+        if (utilisateur == null || utilisateur.getTuppleID() == null) {
+            return false;
+        }
+        String login = utilisateur.getLoginuser();
+        return login != null && !login.trim().isEmpty();
+    }
 
     @Override
     public void testLogin(String user, String pass, String interim, String service) throws Exception {

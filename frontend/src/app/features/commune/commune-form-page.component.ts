@@ -1,109 +1,53 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ApjFormPageComponent } from '../../core/affichage/apj-form-page.component';
-import { apiProblemMessage } from '../../core/api/api-error';
-import { ApiProblem } from '../../core/api/api.models';
-import { communeChamps } from './commune-affichages.config';
-import { CommuneWrite } from './commune-api.models';
-import { CommuneService } from './commune.service';
+import {
+  DefinitionFormulaire,
+  MoteurFormulaireComponent,
+} from '../../core/affichage/moteur';
+import { CommuneDto } from './commune-api.models';
+import {
+  definitionFormulaireCommune,
+  sourceCommunes,
+} from './commune-moteur.definitions';
 
 @Component({
   selector: 'commune-form-page',
   standalone: true,
-  imports: [ApjFormPageComponent],
+  imports: [MoteurFormulaireComponent],
   template: `
-    @if (chargement()) {
-      <p class="api-note" role="status">Chargement de la commune…</p>
-    } @else {
-      <apj-form-page
-        [titre]="titre"
-        description="Renseignez le nom de la commune."
-        [champs]="champs"
-        [valeursInitiales]="valeursInitiales()"
-        [envoiEnCours]="envoiEnCours()"
-        [erreur]="erreur()"
-        (enregistrer)="enregistrer($event)"
-        (annuler)="annuler()" />
-    }
+    <apj-moteur-formulaire
+      [definition]="definition"
+      [id]="id"
+      (enregistrer)="enregistrer($event)"
+      (annuler)="annuler()" />
   `,
   styles: [`
     .api-note { max-width:72rem; margin:2rem auto; padding:0 1.25rem; color:#64748b; font-size:.9rem; }
   `],
 })
 export class CommuneFormPageComponent {
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly communeService = inject(CommuneService);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly id = this.route.snapshot.paramMap.get('id') ?? null;
+  readonly definition: DefinitionFormulaire<CommuneDto> =
+    definitionFormulaireCommune(
+      sourceCommunes(this.http),
+      this.id ? 'modification' : 'creation',
+      { basePath: '/commune/communes' },
+    );
 
-  readonly champs = communeChamps;
-  readonly modifierMode = this.route.snapshot.paramMap.has('id');
-  readonly id = this.route.snapshot.paramMap.get('id') ?? '';
-  readonly titre = this.modifierMode ? 'Modifier une commune' : 'Nouvelle commune';
-
-  readonly valeursInitiales = signal<Record<string, string>>({});
-  readonly chargement = signal(this.modifierMode);
-  readonly envoiEnCours = signal(false);
-  readonly erreur = signal('');
-
-  constructor() {
-    if (this.modifierMode) {
-      this.charger();
-    }
-  }
-
-  enregistrer(valeurs: Record<string, string>): void {
-    const nom = (valeurs['nom'] ?? '').trim();
-    if (!nom) {
-      this.erreur.set('Le nom est obligatoire.');
-      return;
-    }
-
-    const commune: CommuneWrite = { nom };
-    this.envoiEnCours.set(true);
-    this.erreur.set('');
-
-    const requete = this.modifierMode
-      ? this.communeService.modifier(this.id, commune)
-      : this.communeService.creer(commune);
-
-    requete
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: enregistree => {
-          this.envoiEnCours.set(false);
-          void this.router.navigate(['/commune/communes', enregistree.id]);
-        },
-        error: (probleme: ApiProblem) => {
-          this.envoiEnCours.set(false);
-          this.erreur.set(apiProblemMessage(probleme));
-        },
-      });
+  enregistrer(commune: CommuneDto | Partial<CommuneDto>): void {
+    const id = typeof commune.id === 'string' && commune.id ? commune.id : this.id;
+    void this.router.navigate(
+      id ? ['/commune/communes', id] : ['/commune/communes'],
+    );
   }
 
   annuler(): void {
-    const destination = this.modifierMode
-      ? ['/commune/communes', this.id]
-      : ['/commune/communes'];
-    void this.router.navigate(destination);
-  }
-
-  private charger(): void {
-    this.chargement.set(true);
-    this.erreur.set('');
-    this.communeService
-      .obtenir(this.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: commune => {
-          this.valeursInitiales.set({ nom: commune.nom });
-          this.chargement.set(false);
-        },
-        error: (probleme: ApiProblem) => {
-          this.erreur.set(apiProblemMessage(probleme));
-          this.chargement.set(false);
-        },
-      });
+    void this.router.navigate(
+      this.id ? ['/commune/communes', this.id] : ['/commune/communes'],
+    );
   }
 }

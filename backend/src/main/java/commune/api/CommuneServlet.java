@@ -1,5 +1,6 @@
 package commune.api;
 
+import bean.ValidationException;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,6 +8,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
+import user.AuthException;
+import user.UserEJBBean;
 
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -32,18 +35,16 @@ public class CommuneServlet extends HttpServlet {
     private static final List<Integer> TAILLES_PAGE = Arrays.asList(25, 50, 100, 200);
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
-    private final CommuneService service = new CommuneService();
-
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
         traiter(req, resp, new Action() {
             @Override
-            public void executer() throws Exception {
+            public void executer(CommuneService service) throws Exception {
                 String id = identifiant(req);
                 if (id == null) {
-                    rechercher(req, resp);
+                    rechercher(req, resp, service);
                 } else {
-                    obtenir(id, resp);
+                    obtenir(id, resp, service);
                 }
             }
         });
@@ -53,11 +54,11 @@ public class CommuneServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) {
         traiter(req, resp, new Action() {
             @Override
-            public void executer() throws Exception {
+            public void executer(CommuneService service) throws Exception {
                 if (identifiant(req) != null) {
                     throw ApiException.methodeNonAutorisee(req.getMethod());
                 }
-                creer(req, resp);
+                creer(req, resp, service);
             }
         });
     }
@@ -66,12 +67,12 @@ public class CommuneServlet extends HttpServlet {
     protected void doPut(HttpServletRequest req, HttpServletResponse resp) {
         traiter(req, resp, new Action() {
             @Override
-            public void executer() throws Exception {
+            public void executer(CommuneService service) throws Exception {
                 String id = identifiant(req);
                 if (id == null) {
                     throw ApiException.methodeNonAutorisee(req.getMethod());
                 }
-                modifier(req, resp, id);
+                modifier(req, resp, id, service);
             }
         });
     }
@@ -80,26 +81,31 @@ public class CommuneServlet extends HttpServlet {
     protected void doDelete(HttpServletRequest req, HttpServletResponse resp) {
         traiter(req, resp, new Action() {
             @Override
-            public void executer() throws Exception {
+            public void executer(CommuneService service) throws Exception {
                 String id = identifiant(req);
                 if (id == null) {
                     throw ApiException.methodeNonAutorisee(req.getMethod());
                 }
-                supprimer(resp, id);
+                supprimer(resp, id, service);
             }
         });
     }
 
     private interface Action {
-        void executer() throws Exception;
+        void executer(CommuneService service) throws Exception;
     }
 
     private void traiter(HttpServletRequest req, HttpServletResponse resp, Action action) {
         try {
             req.setCharacterEncoding("UTF-8");
-            action.executer();
+            UserEJBBean utilisateur = SessionApj.exiger(req);
+            action.executer(new CommuneService(utilisateur));
         } catch (ApiException e) {
             ecrireProbleme(resp, e);
+        } catch (AuthException e) {
+            ecrireProbleme(resp, e.isAuthentifie() ? ApiException.interdit() : ApiException.nonAuthentifie());
+        } catch (ValidationException e) {
+            ecrireProbleme(resp, ApiException.champInvalide("nom", messageValidation(e)));
         } catch (SQLException e) {
             log("Erreur base de données sur " + req.getMethod() + " " + req.getRequestURI(), e);
             ecrireProbleme(resp, ApiException.interne());
@@ -109,8 +115,8 @@ public class CommuneServlet extends HttpServlet {
         }
     }
 
-    private void rechercher(HttpServletRequest req, HttpServletResponse resp)
-            throws IOException, ApiException, SQLException {
+    private void rechercher(HttpServletRequest req, HttpServletResponse resp, CommuneService service)
+            throws IOException, ApiException, Exception {
         int page = lirePage(req.getParameter("page"));
         int pageSize = lirePageSize(req.getParameter("pageSize"));
         String nom = req.getParameter("nom");
@@ -135,7 +141,8 @@ public class CommuneServlet extends HttpServlet {
         ecrireJson(resp, HttpServletResponse.SC_OK, body);
     }
 
-    private void obtenir(String id, HttpServletResponse resp) throws IOException, ApiException, SQLException {
+    private void obtenir(String id, HttpServletResponse resp, CommuneService service)
+            throws IOException, ApiException, Exception {
         CommuneService.CommuneRow commune = service.obtenir(id);
         if (commune == null) {
             throw introuvable(id);
@@ -143,12 +150,15 @@ public class CommuneServlet extends HttpServlet {
         ecrireJson(resp, HttpServletResponse.SC_OK, communeJson(commune));
     }
 
-    private void creer(HttpServletRequest req, HttpServletResponse resp) throws IOException, ApiException, SQLException {
+    private void creer(HttpServletRequest req, HttpServletResponse resp, CommuneService service)
+            throws IOException, ApiException, Exception {
         String nom = lireNom(req);
         CommuneService.CommuneRow commune;
         try {
             commune = service.creer(nom);
-        } catch (SQLException e) {
+        } catch (ValidationException e) {
+            throw ApiException.champInvalide("nom", messageValidation(e));
+        } catch (Exception e) {
             if (estViolationIntegrite(e)) {
                 throw ApiException.conflit("Impossible de créer la commune (conflit d'intégrité).");
             }
@@ -158,21 +168,30 @@ public class CommuneServlet extends HttpServlet {
         ecrireJson(resp, HttpServletResponse.SC_CREATED, communeJson(commune));
     }
 
-    private void modifier(HttpServletRequest req, HttpServletResponse resp, String id)
-            throws IOException, ApiException, SQLException {
+    private void modifier(HttpServletRequest req, HttpServletResponse resp, String id, CommuneService service)
+            throws IOException, ApiException, Exception {
         String nom = lireNom(req);
-        CommuneService.CommuneRow commune = service.modifier(id, nom);
+        CommuneService.CommuneRow commune;
+        try {
+            commune = service.modifier(id, nom);
+        } catch (ValidationException e) {
+            throw ApiException.champInvalide("nom", messageValidation(e));
+        }
         if (commune == null) {
             throw introuvable(id);
         }
         ecrireJson(resp, HttpServletResponse.SC_OK, communeJson(commune));
     }
 
-    private void supprimer(HttpServletResponse resp, String id) throws ApiException, SQLException {
+    private void supprimer(HttpServletResponse resp, String id, CommuneService service)
+            throws ApiException, Exception {
         boolean supprimee;
         try {
             supprimee = service.supprimer(id);
-        } catch (SQLException e) {
+        } catch (ValidationException e) {
+            throw ApiException.conflit(
+                    "La commune \"" + id + "\" est référencée et ne peut pas être supprimée.");
+        } catch (Exception e) {
             if (CommuneService.estReferencee(e)) {
                 throw ApiException.conflit(
                         "La commune \"" + id + "\" est référencée et ne peut pas être supprimée.");
@@ -201,13 +220,8 @@ public class CommuneServlet extends HttpServlet {
         if (element == null || !element.isJsonPrimitive() || !((JsonPrimitive) element).isString()) {
             errors.put("nom", java.util.Collections.singletonList("Le nom est obligatoire."));
         } else {
-            nom = element.getAsString().trim();
-            if (nom.isEmpty()) {
-                errors.put("nom", java.util.Collections.singletonList("Le nom est obligatoire."));
-            } else if (nom.length() > LONGUEUR_NOM_MAX) {
-                errors.put("nom", java.util.Collections.singletonList(
-                        "Le nom ne doit pas dépasser " + LONGUEUR_NOM_MAX + " caractères."));
-            }
+            // Le contenu (nettoyage, longueur, non-vacuité) est validé par le modèle APJ.
+            nom = element.getAsString();
         }
 
         if (!errors.isEmpty()) {
@@ -294,13 +308,42 @@ public class CommuneServlet extends HttpServlet {
         return ApiException.introuvable("La commune \"" + id + "\" est introuvable.");
     }
 
-    private static boolean estViolationIntegrite(SQLException e) {
-        SQLException courante = e;
+    private static String messageValidation(Throwable e) {
+        Throwable courante = e;
         while (courante != null) {
-            if (courante.getErrorCode() == 1 || CommuneService.estReferencee(courante)) {
+            if (courante instanceof ValidationException) {
+                ValidationException validation = (ValidationException) courante;
+                if (validation.getMessageavalider() != null && !validation.getMessageavalider().trim().isEmpty()) {
+                    return validation.getMessageavalider();
+                }
+            }
+            if (courante.getMessage() != null && !courante.getMessage().trim().isEmpty()) {
+                return courante.getMessage();
+            }
+            courante = courante.getCause();
+        }
+        return "Valeur invalide.";
+    }
+
+    private static boolean estViolationIntegrite(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof SQLException && ((SQLException) courante).getErrorCode() == 1) {
                 return true;
             }
-            courante = courante.getNextException();
+            String message = courante.getMessage();
+            if (message != null && (message.contains("ORA-00001")
+                    || message.contains("ORA-02291")
+                    || message.contains("ORA-02292"))) {
+                return true;
+            }
+            if (courante instanceof SQLException
+                    && ((SQLException) courante).getNextException() != null
+                    && ((SQLException) courante).getNextException() != courante.getCause()) {
+                courante = ((SQLException) courante).getNextException();
+            } else {
+                courante = courante.getCause();
+            }
         }
         return false;
     }

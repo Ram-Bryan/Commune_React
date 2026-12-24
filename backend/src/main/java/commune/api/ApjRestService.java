@@ -1,0 +1,245 @@
+package commune.api;
+
+import bean.ClassMAPTable;
+import bean.ResultatEtSomme;
+import bean.ValidationException;
+import user.UserEJB;
+import utilitaire.UtilDB;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Opérations CRUD REST génériques passant exclusivement par la façade APJ.
+ *
+ * Les modèles restent responsables des validations et identifiants; la façade
+ * conserve la session et les rôles, cette classe encadre chaque opération
+ * dans une transaction qui réutilise la même connexion APJ.
+ */
+public class ApjRestService {
+
+    public static class PageResult {
+        private final List<ClassMAPTable> rows;
+        private final int total;
+
+        public PageResult(List<ClassMAPTable> rows, int total) {
+            this.rows = rows;
+            this.total = total;
+        }
+
+        public List<ClassMAPTable> getRows() {
+            return rows;
+        }
+
+        public int getTotal() {
+            return total;
+        }
+    }
+
+    private final UserEJB facade;
+
+    public interface Operation<T> {
+        T executer(Connection connection) throws Exception;
+    }
+
+    public ApjRestService(UserEJB facade) {
+        if (facade == null) {
+            throw new IllegalArgumentException("La façade APJ est obligatoire.");
+        }
+        this.facade = facade;
+    }
+
+    public <T> T dansTransaction(Operation<T> operation) throws Exception {
+        try (Connection connection = new UtilDB().GetConn()) {
+            if (connection == null) {
+                throw new SQLException("Connexion à la base indisponible.");
+            }
+            connection.setAutoCommit(false);
+            try {
+                T resultat = operation.executer(connection);
+                connection.commit();
+                return resultat;
+            } catch (Exception erreur) {
+                try {
+                    connection.rollback();
+                } catch (SQLException erreurRollback) {
+                    erreur.addSuppressed(erreurRollback);
+                }
+                throw erreur;
+            }
+        }
+    }
+
+    public PageResult rechercher(ClassMAPTable filtre, int page, int pageSize, Connection connection)
+            throws Exception {
+        ResultatEtSomme resultat = facade.getDataPage(
+                filtre, null, null, page, null, null, connection, pageSize);
+        Object[] objets = resultat == null ? null : resultat.getResultat();
+        List<ClassMAPTable> rows = new ArrayList<ClassMAPTable>();
+        if (objets != null) {
+            for (Object objet : objets) {
+                if (objet instanceof ClassMAPTable) {
+                    rows.add((ClassMAPTable) objet);
+                }
+            }
+        }
+        int total = 0;
+        if (resultat != null && resultat.getSommeEtNombre() != null
+                && resultat.getSommeEtNombre().length > 0) {
+            total = (int) Math.round(resultat.getSommeEtNombre()[0]);
+        }
+        return new PageResult(rows, total);
+    }
+
+    public ClassMAPTable obtenir(ClassMAPTable filtre, String id, Connection connection)
+            throws Exception {
+        if (id == null) {
+            return null;
+        }
+        filtre.setValChamp(filtre.getAttributIDName(), id);
+        Object[] resultats = facade.getData(filtre, null, null, connection, "");
+        if (resultats == null) {
+            return null;
+        }
+        // La recherche APJ sur l'ID utilise LIKE : on exige l'égalité stricte
+        // pour qu'un identifiant contenant _ ou % ne corresponde pas à une autre ligne.
+        for (Object resultat : resultats) {
+            if (resultat instanceof ClassMAPTable
+                    && id.equals(((ClassMAPTable) resultat).getTuppleID())) {
+                return (ClassMAPTable) resultat;
+            }
+        }
+        return null;
+    }
+
+    public Object creer(ClassMAPTable objet, Connection connection) throws Exception {
+        return facade.createObject(objet, connection);
+    }
+
+    public Object creerAvecFilles(ClassMAPTable mere, String colonneMere,
+            ClassMAPTable[] filles, Connection connection) throws Exception {
+        return facade.createObjectMultiple(mere, colonneMere, filles, connection);
+    }
+
+    public Object modifier(ClassMAPTable objet, Connection connection) throws Exception {
+        return facade.updateObject(objet, connection);
+    }
+
+    public Object modifierAvecFilles(ClassMAPTable mere, String colonneMere,
+            ClassMAPTable[] filles, Connection connection) throws Exception {
+        return facade.updateObjectMultiple(mere, colonneMere, filles, connection);
+    }
+
+    public void supprimer(ClassMAPTable objet, Connection connection) throws Exception {
+        facade.deleteObject(objet, connection);
+    }
+
+    public Object[] rechercherTout(ClassMAPTable filtre, Connection connection) throws Exception {
+        return facade.getData(filtre, null, null, connection, "");
+    }
+
+    public Object viser(ClassMAPTable objet, Connection connection) throws Exception {
+        return facade.validerObject(objet, connection);
+    }
+
+    /** Message porté par une ValidationException, même enveloppée par l'APJ. */
+    public static String messageValidation(Throwable e) {
+        Throwable courante = e;
+        String premierMessage = null;
+        while (courante != null) {
+            if (courante instanceof ValidationException) {
+                ValidationException validation = (ValidationException) courante;
+                if (validation.getMessageavalider() != null
+                        && !validation.getMessageavalider().trim().isEmpty()) {
+                    return validation.getMessageavalider();
+                }
+            }
+            if (premierMessage == null && courante.getMessage() != null
+                    && !courante.getMessage().trim().isEmpty()) {
+                premierMessage = courante.getMessage();
+            }
+            courante = causeSuivante(courante);
+        }
+        return premierMessage == null ? "Valeur invalide." : premierMessage;
+    }
+
+    public static boolean estValidation(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof ValidationException) {
+                return true;
+            }
+            courante = causeSuivante(courante);
+        }
+        return false;
+    }
+
+    /** Champ à associer à une erreur de validation, ou null si le modèle n'en fournit pas. */
+    public static String champValidation(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof ValidationException) {
+                String champ = ((ValidationException) courante).getActe();
+                if (champ != null && !champ.trim().isEmpty()) {
+                    return champ.trim();
+                }
+            }
+            courante = causeSuivante(courante);
+        }
+        return null;
+    }
+
+    /** Vrai si l'erreur Oracle est une violation de clé étrangère (ORA-02292). */
+    public static boolean estReferencee(SQLException e) {
+        return estReferencee((Throwable) e);
+    }
+
+    /** Vrai si l'erreur porte la trace d'une violation de clé étrangère Oracle. */
+    public static boolean estReferencee(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof SQLException
+                    && ((SQLException) courante).getErrorCode() == 2292) {
+                return true;
+            }
+            String message = courante.getMessage();
+            if (message != null && message.contains("ORA-02292")) {
+                return true;
+            }
+            courante = causeSuivante(courante);
+        }
+        return false;
+    }
+
+    /** Vrai pour un conflit d'intégrité Oracle (doublon ou clé étrangère). */
+    public static boolean estViolationIntegrite(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof SQLException
+                    && (((SQLException) courante).getErrorCode() == 1
+                    || ((SQLException) courante).getErrorCode() == 2291
+                    || ((SQLException) courante).getErrorCode() == 2292)) {
+                return true;
+            }
+            String message = courante.getMessage();
+            if (message != null && (message.contains("ORA-00001")
+                    || message.contains("ORA-02291")
+                    || message.contains("ORA-02292"))) {
+                return true;
+            }
+            courante = causeSuivante(courante);
+        }
+        return false;
+    }
+
+    private static Throwable causeSuivante(Throwable courante) {
+        if (courante instanceof SQLException
+                && ((SQLException) courante).getNextException() != null
+                && ((SQLException) courante).getNextException() != courante.getCause()) {
+            return ((SQLException) courante).getNextException();
+        }
+        return courante.getCause();
+    }
+}

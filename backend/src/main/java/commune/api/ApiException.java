@@ -40,6 +40,11 @@ public class ApiException extends Exception {
                 "Une session APJ authentifiée est nécessaire pour accéder à cette ressource.", null);
     }
 
+    public static ApiException identifiantsInvalides() {
+        return new ApiException(401, "Authentification refusée",
+                "Identifiant ou mot de passe invalide.", null);
+    }
+
     public static ApiException interdit() {
         return new ApiException(403, "Accès interdit",
                 "L'utilisateur authentifié n'est pas autorisé à effectuer cette opération.", null);
