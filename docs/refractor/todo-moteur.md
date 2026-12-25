@@ -390,31 +390,34 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
 ### À faire
 
 - [ ] Définir les routes standard :
-  - [ ] `/apj/:resource` ;
-  - [ ] `/apj/:resource/nouvelle` ;
-  - [ ] `/apj/:resource/:id` ;
-  - [ ] `/apj/:resource/:id/modifier`.
+  - [x] `/apj/:resource` ;
+  - [x] `/apj/:resource/nouvelle` ;
+  - [x] `/apj/:resource/:id` ;
+  - [x] `/apj/:resource/:id/modifier`.
 - [ ] Créer un guard de route :
-  - [ ] vérifier que `resource` existe dans les descriptions ;
-  - [ ] vérifier que la ressource est autorisée ;
-  - [ ] vérifier les capacités nécessaires : lire, créer, modifier, supprimer ;
-  - [ ] rediriger proprement si la route n’est pas permise.
+  - [x] vérifier que `resource` existe dans les descriptions ;
+  - [x] vérifier que la ressource est autorisée ;
+  - [x] vérifier les capacités nécessaires : lire, créer, modifier, supprimer ;
+  - [x] rediriger proprement si la route n’est pas permise.
 - [ ] Ajouter dans la description de ressource les capacités :
-  - [ ] `list` ;
-  - [ ] `read` ;
-  - [ ] `create` ;
-  - [ ] `update` ;
-  - [ ] `delete`.
+  - [x] `list` ;
+  - [x] `read` ;
+  - [x] `create` ;
+  - [x] `update` ;
+  - [x] `delete`.
+- [x] Ajouter un composant générique qui affiche la liste, la fiche ou le formulaire selon la route.
+- [x] Masquer les liens de création, de modification et les actions de suppression désactivés.
 - [ ] Garder des routes explicites pour les écrans particuliers :
+  - [x] les routes explicites communes et Fokontany sont conservées pendant la migration ;
   - [ ] dashboard ;
   - [ ] carte ;
   - [ ] écran avec onglets ou workflow spécial.
 - [ ] Gérer les erreurs de route :
-  - [ ] ressource inconnue ;
-  - [ ] action non autorisée ;
-  - [ ] id absent ou invalide.
+  - [x] ressource inconnue ;
+  - [x] action non autorisée ;
+  - [x] id absent ou invalide.
 - [ ] Ne pas supprimer tout de suite les routes communes existantes :
-  - [ ] les garder le temps de la migration ;
+  - [x] les garder le temps de la migration ;
   - [ ] retirer les anciennes routes après validation.
 - [ ] Vérifier la même liste blanche côté serveur :
   - [ ] une route cachée côté Angular n’est pas une sécurité ;
@@ -422,7 +425,7 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
 
 ### Résultat attendu
 
-Une ressource standard peut être ajoutée avec sa description et ses routes génériques, sans recopier quatre routes. Les ressources interdites restent bloquées côté Angular et côté serveur.
+Les routes génériques frontend et la liste blanche APJ côté Angular sont en place pour Commune et Fokontany. La validation de la liste blanche côté serveur reste à faire : une route masquée ou bloquée par Angular ne constitue pas une sécurité.
 
 ---
 
@@ -491,7 +494,7 @@ Le core sait éditer un objet principal avec plusieurs lignes enfants. La sauveg
   - [ ] erreur par champ dans le formulaire ;
   - [ ] action Supprimer avec confirmation ;
   - [ ] lookup avec résultat et erreur ;
-  - [ ] guard de route avec ressource autorisée ou refusée ;
+  - [x] guard de route avec ressource autorisée ou refusée ;
   - [ ] ajout et suppression d’une ligne enfant.
 - [ ] Ajouter des tests pour `ApjActionService` :
   - [ ] succès ;

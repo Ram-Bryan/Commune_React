@@ -11,7 +11,7 @@ import { communeMeta } from './commune.meta';
   imports: [ApjPageConsulteComponent, RouterLink],
   template: `
     <apj-page-consulte [resource]="resource" [id]="id()" />
-    <p class="api-note"><a routerLink="/commune/communes">Retour à la liste</a></p>
+    <p class="api-note"><a routerLink="/apj/commune">Retour à la liste</a></p>
   `,
   styles: [
     `

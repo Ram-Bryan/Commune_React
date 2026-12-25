@@ -14,7 +14,7 @@ import { RouterLink } from '@angular/router';
 import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
 import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
-import { ficheAffichage } from './apj-field-mapping';
+import { actionsSelonCapacites, ficheAffichage } from './apj-field-mapping';
 import { ApjActionBarComponent } from './apj-action-bar.component';
 
 @Component({
@@ -31,13 +31,13 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
     @if (state.value(); as row) {
       <header class="heading">
         <h1>{{ titre(row) }}</h1>
-        @if (page.editHref) {
+        @if (resource.capabilities?.update === true && page.editHref) {
           <a [routerLink]="hrefModification(row)">Modifier</a>
         }
       </header>
       <section class="page-card"><apj-fiche [champs]="champs(row)" /></section>
       <apj-action-bar
-        [actions]="page.actions ?? []"
+        [actions]="actions"
         [ligne]="row"
         [id]="id"
         (succes)="actionTerminee($event)"
@@ -123,5 +123,9 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
       throw new Error(`Page de consultation absente pour "${this.resource.name}".`);
     }
     return definition;
+  }
+
+  get actions(): readonly ActionMeta<T>[] {
+    return actionsSelonCapacites(this.resource, this.page.actions);
   }
 }

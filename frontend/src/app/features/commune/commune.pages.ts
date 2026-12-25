@@ -11,22 +11,22 @@ export const communePageRecherche: PageRecherche<CommuneDto> = {
   links: [
     {
       label: 'Consulter',
-      href: (commune) => `/commune/communes/${encodeURIComponent(commune.id)}`,
+      href: (commune) => `/apj/commune/${encodeURIComponent(commune.id)}`,
     },
     {
       label: 'Modifier',
-      href: (commune) => `/commune/communes/${encodeURIComponent(commune.id)}/modifier`,
+      href: (commune) => `/apj/commune/${encodeURIComponent(commune.id)}/modifier`,
     },
   ],
   pageSize: 25,
-  createHref: '/commune/communes/nouvelle',
+  createHref: '/apj/commune/nouvelle',
   createLabel: 'Nouvelle commune',
 };
 
 export const communePageConsulte: PageConsulte<CommuneDto> = {
   title: (commune) => commune.nom,
-  returnHref: '/commune/communes',
-  editHref: (commune) => `/commune/communes/${encodeURIComponent(commune.id)}/modifier`,
+  returnHref: '/apj/commune',
+  editHref: (commune) => `/apj/commune/${encodeURIComponent(commune.id)}/modifier`,
   fields: [
     { name: 'id', order: 1 },
     { name: 'nom', order: 2 },

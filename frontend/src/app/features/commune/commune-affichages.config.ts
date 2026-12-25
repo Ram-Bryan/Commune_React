@@ -46,8 +46,8 @@ export const communeColonnes: readonly ColonneAffichage<CommuneRow>[] = [
   { key: 'id', label: 'Identifiant' }, { key: 'nom', label: 'Nom' },
 ];
 export const communeLiens: readonly LienAffichage<CommuneRow>[] = [
-  { label: 'Consulter', href: row => `/commune/communes/${encodeURIComponent(row.id)}` },
-  { label: 'Modifier', href: row => `/commune/communes/${encodeURIComponent(row.id)}/modifier` },
+  { label: 'Consulter', href: row => `/apj/commune/${encodeURIComponent(row.id)}` },
+  { label: 'Modifier', href: row => `/apj/commune/${encodeURIComponent(row.id)}/modifier` },
 ];
 export const communeFiche = (commune: Partial<CommuneRow> = {}): readonly FicheAffichage[] => [
   { label: 'Identifiant', value: commune.id },

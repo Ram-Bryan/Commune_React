@@ -3,9 +3,14 @@ import { apiProblemMessage } from '../../api/api-error';
 import { ApiProblem } from '../../api/api.models';
 import { ApjListePageComponent } from '../../affichage/apj-liste-page.component';
 import { PageResult } from '../../affichage/affichage.models';
-import { PageRecherche, ResourceMeta } from '../models';
+import { ActionMeta, PageRecherche, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
-import { champsDuMeta, colonnesAffichage, liensAffichage } from './apj-field-mapping';
+import {
+  actionsSelonCapacites,
+  champsDuMeta,
+  colonnesAffichage,
+  liensAffichage,
+} from './apj-field-mapping';
 
 @Component({
   selector: 'apj-page-recherche',
@@ -25,7 +30,7 @@ import { champsDuMeta, colonnesAffichage, liensAffichage } from './apj-field-map
       [colonnes]="colonnes"
       [page]="pageAffichee"
       [liens]="liens"
-      [creerHref]="definition.createHref ?? ''"
+      [creerHref]="creerHref"
       [creerLibelle]="definition.createLabel ?? 'Nouvelle entrée'"
       [cleLigne]="cleLigne"
       [triColonne]="triColonne"
@@ -34,7 +39,7 @@ import { champsDuMeta, colonnesAffichage, liensAffichage } from './apj-field-map
       [taillePage]="taillePageCourante"
       [chargement]="state.loading()"
       [erreur]="state.error() ? messageErreur(state.error()!) : ''"
-      [actions]="definition.actions ?? []"
+      [actions]="actions"
       (recherche)="rechercher($event)"
       (pageDemandee)="allerPage($event)"
       (triChange)="trier($event)"
@@ -82,6 +87,14 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
 
   get liens() {
     return liensAffichage(this.definition.links);
+  }
+
+  get actions(): readonly ActionMeta<T>[] {
+    return actionsSelonCapacites(this.resource, this.definition.actions);
+  }
+
+  get creerHref(): string {
+    return this.resource.capabilities?.create === true ? (this.definition.createHref ?? '') : '';
   }
 
   get pageAffichee(): PageResult<T> {

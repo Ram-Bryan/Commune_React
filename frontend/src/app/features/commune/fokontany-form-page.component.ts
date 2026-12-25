@@ -29,12 +29,10 @@ export class FokontanyFormPageComponent {
 
   enregistrer(fokontany: FokontanyDto): void {
     const id = typeof fokontany.id === 'string' && fokontany.id ? fokontany.id : this.id();
-    void this.router.navigate(id ? ['/commune/fokontany', id] : ['/commune/fokontany']);
+    void this.router.navigate(id ? ['/apj/fokontany', id] : ['/apj/fokontany']);
   }
 
   annuler(): void {
-    void this.router.navigate(
-      this.id() ? ['/commune/fokontany', this.id()] : ['/commune/fokontany'],
-    );
+    void this.router.navigate(this.id() ? ['/apj/fokontany', this.id()] : ['/apj/fokontany']);
   }
 }

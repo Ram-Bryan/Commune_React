@@ -10,6 +10,13 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
   name: 'fokontany',
   label: 'Fokontany',
   endpoint: '/fokontany',
+  capabilities: {
+    list: true,
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
   fields: [
     {
       name: 'id',

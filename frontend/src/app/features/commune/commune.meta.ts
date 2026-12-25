@@ -29,6 +29,13 @@ export const communeMeta: ResourceMeta<CommuneDto> = {
   name: 'commune',
   label: 'Commune',
   endpoint: '/communes',
+  capabilities: {
+    list: true,
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
   fields: communeFields,
   pages: {
     recherche: communePageRecherche,

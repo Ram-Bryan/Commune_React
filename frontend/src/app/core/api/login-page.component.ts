@@ -65,7 +65,7 @@ export class LoginPageComponent {
       next: () => {
         this.chargement.set(false);
         const cible = this.route.snapshot.queryParamMap.get('returnUrl');
-        const retourInterne = cible?.startsWith('/') && !cible.startsWith('//') ? cible : '/commune/communes';
+        const retourInterne = cible?.startsWith('/') && !cible.startsWith('//') ? cible : '/apj/commune';
         void this.router.navigateByUrl(retourInterne);
       },
       error: error => {

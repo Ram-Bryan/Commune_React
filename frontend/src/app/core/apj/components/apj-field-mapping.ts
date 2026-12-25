@@ -4,7 +4,15 @@ import type {
   FicheAffichage,
   ColonneAffichage,
 } from '../../affichage/affichage.models';
-import type { ChampMeta, ChampMetaType, ChampVue, Colonne, Lien, ResourceMeta } from '../models';
+import type {
+  ActionMeta,
+  ChampMeta,
+  ChampMetaType,
+  ChampVue,
+  Colonne,
+  Lien,
+  ResourceMeta,
+} from '../models';
 import { conditionChampVraie } from '../models';
 
 export function champsDuMeta<T extends object>(
@@ -60,6 +68,15 @@ export function liensAffichage<T extends object>(
     }
     return { label: lien.label, href: lien.href };
   });
+}
+
+export function actionsSelonCapacites<T extends object>(
+  resource: ResourceMeta<T>,
+  actions: readonly ActionMeta<T>[] = [],
+): ActionMeta<T>[] {
+  return actions.filter(
+    (action) => action.method !== 'DELETE' || resource.capabilities?.delete === true,
+  );
 }
 
 export function ficheAffichage<T extends object>(

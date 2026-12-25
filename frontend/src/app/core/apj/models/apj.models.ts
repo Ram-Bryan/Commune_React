@@ -124,10 +124,13 @@ export interface PageInsert {
   submitLabel?: string;
 }
 
+export type ApjCapability = 'list' | 'read' | 'create' | 'update' | 'delete';
+
 export interface ResourceMeta<T extends object = Record<string, unknown>> {
   name: string;
   label: string;
   endpoint: string;
+  capabilities?: Partial<Record<ApjCapability, boolean>>;
   fields: readonly ChampMeta[];
   pages: {
     recherche?: PageRecherche<T>;

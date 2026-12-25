@@ -40,10 +40,10 @@ export class CommuneFormPageComponent {
 
   enregistrer(commune: CommuneDto): void {
     const id = typeof commune.id === 'string' && commune.id ? commune.id : this.id();
-    void this.router.navigate(id ? ['/commune/communes', id] : ['/commune/communes']);
+    void this.router.navigate(id ? ['/apj/commune', id] : ['/apj/commune']);
   }
 
   annuler(): void {
-    void this.router.navigate(this.id() ? ['/commune/communes', this.id()] : ['/commune/communes']);
+    void this.router.navigate(this.id() ? ['/apj/commune', this.id()] : ['/apj/commune']);
   }
 }

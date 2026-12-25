@@ -2,13 +2,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
 import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
+import { actionsSelonCapacites } from './components/apj-field-mapping';
 import { ActionMeta, ChampVue, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
+import { APJ_RESOURCE_REGISTRY } from './services';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
+import { apjResourceGuard } from './apj-resource.guard';
 
 interface TestRow {
   id: string;
@@ -44,6 +48,16 @@ const resource: ResourceMeta<TestRow> = {
   },
 };
 
+const guardedResource: ResourceMeta<TestRow> = {
+  ...resource,
+  capabilities: { list: true, read: true, create: true, update: true },
+  pages: {
+    ...resource.pages,
+    consulte: { title: 'Test', fields: [] },
+    insert: { title: 'Test', form: { fields: [] } },
+  },
+};
+
 const champsFormulaire: readonly ChampVue[] = [
   { name: 'id', visible: false, submit: false },
   { name: 'nom', required: true },
@@ -57,7 +71,12 @@ describe('APJ core', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: APJ_RESOURCE_REGISTRY, useValue: [guardedResource] },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -322,5 +341,59 @@ describe('APJ core', () => {
     request.flush({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
     expect(resultat).toEqual({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
     fixture.destroy();
+  });
+
+  it('refuse une ressource inconnue, une capacité désactivée et un identifiant invalide', () => {
+    const router = TestBed.inject(Router);
+    const verifier = (
+      resourceName: string,
+      capability: string,
+      id?: string,
+      requiresId = false,
+    ) =>
+      TestBed.runInInjectionContext(() =>
+        apjResourceGuard(
+          {
+            data: { apjCapability: capability, apjRequiresId: requiresId },
+            paramMap: convertToParamMap({ resource: resourceName, ...(id ? { id } : {}) }),
+          } as unknown as ActivatedRouteSnapshot,
+          { url: '/' } as RouterStateSnapshot,
+        ),
+      );
+
+    const inconnue = verifier('absente', 'read');
+    expect(inconnue).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(inconnue as UrlTree)).toContain('cause=ressource-inconnue');
+
+    const interdite = verifier('test', 'delete');
+    expect(interdite).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(interdite as UrlTree)).toContain('cause=action-interdite');
+
+    const idAbsent = verifier('test', 'read', undefined, true);
+    expect(idAbsent).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(idAbsent as UrlTree)).toContain('cause=id-invalide');
+
+    const idInvalide = verifier('test', 'read', '!invalide', true);
+    expect(idInvalide).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(idInvalide as UrlTree)).toContain('cause=id-invalide');
+
+    expect(verifier('test', 'read', 'ABC-123', true)).toBe(true);
+  });
+
+  it('masque les actions de suppression quand la capacité delete est désactivée', () => {
+    const suppression: ActionMeta<TestRow> = {
+      id: 'supprimer',
+      label: 'Supprimer',
+      endpoint: '/tests/{id}',
+      method: 'DELETE',
+    };
+
+    expect(actionsSelonCapacites(guardedResource, [suppression])).toEqual([]);
+    expect(
+      actionsSelonCapacites(
+        { ...guardedResource, capabilities: { ...guardedResource.capabilities, delete: true } },
+        [suppression],
+      ),
+    ).toEqual([suppression]);
   });
 });

@@ -12,23 +12,23 @@ export const fokontanyPageRecherche: PageRecherche<FokontanyDto> = {
   links: [
     {
       label: 'Consulter',
-      href: (fokontany) => `/commune/fokontany/${encodeURIComponent(fokontany.id)}`,
+      href: (fokontany) => `/apj/fokontany/${encodeURIComponent(fokontany.id)}`,
     },
     {
       label: 'Modifier',
       href: (fokontany) =>
-        `/commune/fokontany/${encodeURIComponent(fokontany.id)}/modifier`,
+        `/apj/fokontany/${encodeURIComponent(fokontany.id)}/modifier`,
     },
   ],
   pageSize: 25,
-  createHref: '/commune/fokontany/nouveau',
+  createHref: '/apj/fokontany/nouvelle',
   createLabel: 'Nouveau fokontany',
 };
 
 export const fokontanyPageConsulte: PageConsulte<FokontanyDto> = {
   title: (fokontany) => fokontany.nom,
-  returnHref: '/commune/fokontany',
-  editHref: (fokontany) => `/commune/fokontany/${encodeURIComponent(fokontany.id)}/modifier`,
+  returnHref: '/apj/fokontany',
+  editHref: (fokontany) => `/apj/fokontany/${encodeURIComponent(fokontany.id)}/modifier`,
   fields: [
     { name: 'id', order: 1 },
     { name: 'nom', order: 2 },
