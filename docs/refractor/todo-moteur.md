@@ -1,5 +1,10 @@
 # Todo du moteur Angular — Priorités 1 et 2
 
+> État actualisé : les routes génériques, les lookups, le formulaire maître /
+> détail Acte et la liste configurable de la fiche Logement sont implémentés.
+> Les points encore ouverts portent surtout sur les filtres backend, les tests
+> complémentaires et la fin de migration des anciennes routes.
+
 ## Objectif
 
 Régler les points de Priorité 1 puis de Priorité 2 du document `MANQUE-MOTEUR.md`.
@@ -146,6 +151,8 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
   - [x] caché dans le formulaire ;
   - [x] obligatoire seulement dans un écran ;
   - sans être redéclaré dans la ressource.
+- [x] Permettre à une fiche générique d'afficher des listes liées configurables
+  (ex. occupants actuels du Logement).
 
 ### Résultat attendu
 
@@ -159,7 +166,7 @@ Chaque champ est déclaré une fois. Chaque écran choisit les champs à affiche
 
 - [x] Construire un `FormGroup` à partir de la description `Formulaire`.
 - [x] Remplacer `ngModel` et `Record<string, string>` par des formulaires typés.
-- [ ] Convertir correctement les valeurs :
+- [x] Convertir correctement les valeurs :
   - [x] texte ;
   - [x] nombre ;
   - [x] date ;
@@ -258,14 +265,14 @@ Les écrans Communes utilisent le moteur générique et l’ancien code spécifi
 
 ---
 
-## Hors périmètre de la Priorité 1
+## Hors périmètre initial de la Priorité 1 — état actuel
 
 À ne pas mélanger avec la Priorité 1 :
 
-- [ ] lookups dynamiques ;
+- [x] lookups dynamiques (implémentés à l'étape 7) ;
 - [ ] tri avancé et actions en masse ;
-- [ ] `PageInsertMultiple` avec `FormArray` ;
-- [ ] routes génériques complètes ;
+- [x] `PageInsertMultiple` avec `FormArray` (implémenté à l'étape 9) ;
+- [x] routes génériques avec liste blanche (implémentées à l'étape 8) ;
 - [ ] recettes et onglets ;
 - [ ] pont `toJson()` et anciennes URLs ;
 - [ ] métadonnées backend ;
@@ -328,7 +335,8 @@ Pour cette priorité, on garde le même principe :
   - [x] vide ;
   - [x] erreur ;
   - [x] bouton désactivé pendant une action.
-- [x] Vérifier que le backend accepte `sort`, `order` et `pageSize`.
+- [x] Vérifier la pagination et la limitation serveur de `pageSize`.
+- [ ] Implémenter et tester le tri serveur `sort` / `order` avec liste blanche.
 - [ ] Ajouter et vérifier les filtres date/nombre côté backend.
 - [x] Ajouter les filtres autorisés uniquement dans la description de la recherche.
 
@@ -349,7 +357,7 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
   - [x] champs de recherche ;
   - [x] taille minimale de recherche ;
   - [x] limite de résultats.
-- [ ] Créer `ApjLookupService` :
+- [x] Créer `ApjLookupService` :
   - [x] rechercher depuis le serveur ;
   - [x] annuler la recherche remplacée quand l’utilisateur tape ;
   - [x] attendre un petit délai avant de lancer la requête ;
@@ -371,13 +379,15 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
   - [x] seuls les champs déclarés rechercheables sont utilisés ;
   - [x] pas de SQL libre venant du navigateur.
 - [x] Utiliser un lookup dans au moins un formulaire réel :
-  - [x] `idcommune` pour Fokotany ;
+  - [x] `idcommune` pour Fokontany ;
   - [x] personnes, communes et types d’actes pour le pilote maître/détail `Acte` ;
   - [x] `idfokontany` pour Logement.
 
-> Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts pour `communes` et
-> `fokontany`. Le champ `idcommune` est utilisé dans le formulaire Fokontany ; `idfokontany` est intégré
-> au formulaire Logement avec gestion des coordonnées nulles. Les tests serveur sont prévus à l’étape 11 de
+> Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts
+> pour les lookups déclarés dans la liste blanche (communes, fokontany,
+> personnes, types d’actes et logements). Ils sont utilisés par les formulaires
+> Fokontany, Acte et Logement. Les smoke-tests API couvrent une partie du
+> contrat ; compléter la matrice de tests serveur à l’étape 11 de
 > `todo-serveur.md`.
 
 ### Résultat attendu
@@ -390,17 +400,17 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
 
 ### À faire
 
-- [ ] Définir les routes standard :
+- [x] Définir les routes standard :
   - [x] `/apj/:resource` ;
   - [x] `/apj/:resource/nouvelle` ;
   - [x] `/apj/:resource/:id` ;
   - [x] `/apj/:resource/:id/modifier`.
-- [ ] Créer un guard de route :
+- [x] Créer un guard de route :
   - [x] vérifier que `resource` existe dans les descriptions ;
   - [x] vérifier que la ressource est autorisée ;
   - [x] vérifier les capacités nécessaires : lire, créer, modifier, supprimer ;
   - [x] rediriger proprement si la route n’est pas permise.
-- [ ] Ajouter dans la description de ressource les capacités :
+- [x] Ajouter dans la description de ressource les capacités :
   - [x] `list` ;
   - [x] `read` ;
   - [x] `create` ;
@@ -408,18 +418,16 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
   - [x] `delete`.
 - [x] Ajouter un composant générique qui affiche la liste, la fiche ou le formulaire selon la route.
 - [x] Masquer les liens de création, de modification et les actions de suppression désactivés.
-- [ ] Garder des routes explicites pour les écrans particuliers :
+- [x] Garder des routes explicites pour les écrans particuliers :
   - [x] les routes explicites communes et Fokontany sont conservées pendant la migration ;
-  - [ ] dashboard ;
-  - [ ] carte ;
-  - [ ] écran avec onglets ou workflow spécial.
-- [ ] Gérer les erreurs de route :
+  - [ ] dashboard, carte et autres écrans spécialisés (à construire si requis).
+- [x] Gérer les erreurs de route :
   - [x] ressource inconnue ;
   - [x] action non autorisée ;
   - [x] id absent ou invalide.
-- [ ] Ne pas supprimer tout de suite les routes communes existantes :
+- [x] Ne pas supprimer tout de suite les routes communes existantes :
   - [x] les garder le temps de la migration ;
-  - [ ] retirer les anciennes routes après validation.
+  - [ ] retirer les anciennes routes après validation des parcours et de leurs liens.
 - [x] Vérifier la liste blanche côté serveur :
   - [x] une route cachée côté Angular n’est pas une sécurité ;
   - [x] les ressources serveur sont exposées par des mappings explicites dans `web.xml` ;
@@ -427,7 +435,9 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
 
 ### Résultat attendu
 
-Les routes génériques frontend sont en place pour les ressources actuelles. Côté serveur, il n’existe pas de route CRUD dynamique par nom de ressource : les endpoints CRUD sont explicitement mappés et les lookups utilisent une liste blanche. Si un `ApjServlet` dynamique est ajouté, il devra avoir son propre registre serveur (voir `todo-serveur.md`, étape 9).
+Les routes génériques frontend et `/api/v1/apj/{resource}` sont en place.
+Angular et le serveur utilisent chacun une liste blanche ; les routes
+spécialisées restent disponibles pendant la migration.
 
 ---
 
@@ -435,17 +445,17 @@ Les routes génériques frontend sont en place pour les ressources actuelles. C�
 
 ### À faire
 
-- [ ] Décrire la relation dans `ResourceMeta` :
+- [x] Décrire la relation dans `ResourceMeta` :
   - [x] type `masterDetail` ;
   - [x] ressource enfant ;
   - [x] champ de liaison vers le parent ;
   - [x] champs affichés dans les lignes enfants ;
   - [x] nombre minimum ou maximum de lignes si besoin.
-- [ ] Créer les modèles :
+- [x] Créer les modèles :
   - [x] `PageInsertMultiple` ;
   - [x] `LigneDetail` ;
   - [x] `PayloadMaîtreDetail`.
-- [ ] Créer le composant générique `ApjPageInsertMultipleComponent` :
+- [x] Créer le composant générique `ApjPageInsertMultipleComponent` :
   - [x] formulaire du parent ;
   - [x] tableau des lignes enfants ;
   - [x] bouton Ajouter une ligne ;
@@ -458,15 +468,16 @@ Les routes génériques frontend sont en place pour les ressources actuelles. C�
 - [x] Préparer un payload métier séparant parent, lignes ajoutées, modifiées et supprimées.
 - [x] Préparer l’appel frontend à l’action explicite :
   - [x] `save-with-details` ;
-  - [ ] voir `todo-serveur.md`.
-- [ ] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
+  - [x] endpoint serveur transactionnel couvert par les smoke-tests ciblés.
+- [x] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
   - [x] convertir le formulaire en payload métier clair.
-- [x] Préparer le pilote serveur `Acte + ActePersonne` ;
-- [ ] Ajouter l’écran Angular pilote maître / détail quand ses listes de lookups sont prêtes.
+- [x] Implémenter le pilote serveur et l’écran Angular `Acte + ActePersonne` avec ses lookups.
 
 ### Résultat attendu
 
-Le core frontend sait construire et valider le formulaire maître/détail, puis envoyer un payload métier. L’endpoint serveur transactionnel et le premier écran pilote restent à faire (voir l’étape 10 de `todo-serveur.md`).
+Le core frontend sait construire et valider le formulaire maître/détail, puis
+envoyer un payload métier. Le pilote transactionnel Acte/ActePersonne est
+implémenté ; compléter surtout les tests d'erreur et de modification réelle.
 
 ---
 
@@ -475,29 +486,24 @@ Le core frontend sait construire et valider le formulaire maître/détail, puis 
 ### À faire
 
 - [x] Vérifier que le projet a un lanceur de tests frontend.
-- [ ] Ajouter des tests unitaires pour les modèles :
-  - [ ] construction d’un `ResourceMeta` ;
+- [ ] Ajouter des tests unitaires ciblés pour les modèles :
   - [ ] visibilité d’un champ selon l’écran ;
   - [ ] validation simple ;
-  - [ ] colonne triable ;
-  - [ ] condition simple.
+  - [ ] colonne triable et condition simple.
 - [x] Ajouter des tests pour `ApjResourceService` :
   - [x] URL et paramètres de recherche ;
   - [x] pagination et tri ;
   - [x] conversion des erreurs en `ApiProblem` ;
   - [x] création, modification, suppression.
 - [x] Ajouter des tests pour les composants génériques :
-  - [ ] rendu de la liste ;
-  - [ ] recherche et pagination ;
-  - [ ] champ caché ;
-  - [ ] erreur par champ dans le formulaire ;
-  - [ ] action Supprimer avec confirmation ;
-  - [ ] lookup avec résultat et erreur ;
+  - [x] rendu de la liste, recherche et pagination ;
+  - [x] champ caché et erreur par champ dans le formulaire ;
+  - [x] action avec confirmation ;
+  - [x] lookup avec résultat, annulation et erreur ;
   - [x] guard de route avec ressource autorisée ou refusée ;
   - [x] ajout, suppression, modification et validation des lignes enfants.
-- [ ] Ajouter des tests pour `ApjActionService` :
-  - [ ] succès ;
-  - [ ] confirmation annulée ;
+- [x] Ajouter des tests pour `ApjActionService` :
+  - [x] succès et confirmation annulée ;
   - [ ] erreur serveur.
 - [x] Ajouter un test de parcours simple :
   - [x] ouvrir la liste Acte ;
@@ -505,7 +511,7 @@ Le core frontend sait construire et valider le formulaire maître/détail, puis 
   - [x] ouvrir la fiche ;
   - [x] charger le formulaire maître/détail ;
   - [x] enregistrer une création maître/détail ;
-  - [ ] revenir à la liste après modification réelle.
+  - [ ] vérifier le retour à la fiche après modification réelle.
 - [x] Lancer les tests avant et après chaque étape.
 
 ### Résultat attendu
@@ -516,13 +522,13 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
 
 ## Critères de fin de Priorité 2
 
-- [ ] La liste supporte le tri, la taille de page, les filtres date/nombre et les actions de ligne.
-- [ ] Les champs lookup chargent leurs options depuis le serveur avec recherche.
-- [ ] Les routes génériques `/apj/:resource` existent avec une liste blanche côté Angular et côté serveur.
-- [ ] Les écrans spéciaux gardent leurs routes explicites.
-- [ ] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
-- [ ] Les tests du core couvrent liste, formulaire, erreurs, champs cachés, pagination, actions, lookup, routes et maître / détail.
-- [ ] Les tests passent.
+- [ ] La liste supporte le tri serveur, la taille de page et les actions de ligne ; les filtres date/nombre côté serveur restent à terminer.
+- [x] Les champs lookup utilisés chargent leurs options depuis le serveur avec recherche.
+- [x] Les routes génériques `/apj/:resource` existent avec une liste blanche côté Angular et côté serveur.
+- [x] Les écrans spéciaux peuvent conserver leurs routes explicites.
+- [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
+- [ ] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
+- [x] Les tests frontend actuels passent.
 - [ ] Les routes et endpoints anciens encore utiles sont conservés seulement comme compatibilité temporaire.
 
 ---

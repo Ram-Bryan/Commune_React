@@ -1,7 +1,7 @@
 # Checklist de migration Angular du module Commune
 
 > Document de suivi (non utilisé par le build). Il décrit l'état réel du
-> frontend. Dernière mise à jour : 2026-12-21.
+> frontend. Dernière mise à jour : 2026-12-25.
 
 ## 1. Préparer l’application Angular
 
@@ -31,11 +31,10 @@
 
 ## 3. Relier le frontend à l’API
 
-> Première tranche REST implémentée côté backend pour `communes`
-> (`GET/POST/PUT/DELETE /api/v1/communes`). Les autres ressources n’ont pas
-> encore d’endpoint : la tranche Commune est branchée sur le vrai backend
-> (`USE_MOCK_API = false` dans `src/app/core/api/api.config.ts`), le mock local
-> reste disponible en passant ce drapeau à `true`.
+> L'API APJ authentifiée est disponible sous `/api/v1/apj/*`, avec les
+> ressources Commune, Fokontany, Logement et Acte. Les routes dédiées
+> historiques restent présentes en compatibilité ; le mock est conservé pour
+> les tests, tandis que les écrans APJ utilisent l'API réelle.
 
 - [x] Configurer `HttpClient` (`provideHttpClient`) et le format d’erreur `ApiProblem`
   (`core/api/api-error.ts`).
@@ -48,38 +47,37 @@
 - [x] Gérer les états de chargement, les erreurs et les réponses de validation.
 - [x] Configurer le proxy de développement Angular (`proxy.conf.json` :
   `/api` → `http://localhost:8080/commune/api`).
-- [ ] Créer les services HTTP des autres ressources (fokontany, logements,
-  types d’actes, actes…).
-- [ ] Raccorder l’authentification et la gestion de session (`JSESSIONID` ou autre).
-- [ ] Désactiver `USE_MOCK_API` quand les endpoints réels sont disponibles et
-  valider avec le backend.
+- [x] Utiliser `ApjResourceService` pour les ressources décrites dans le registre
+  APJ (Commune, Fokontany, Logement, Acte).
+- [x] Raccorder l'authentification JSON et la session `JSESSIONID`.
+- [x] Brancher les écrans APJ sur le backend réel ; conserver le mock pour les
+  tests et les anciens écrans compatibles.
+- [ ] Ajouter les services/écrans de CRUD pour les ressources restantes
+  (personnes, catalogues, résidences, mariages).
 
 ## 4. Écrans du module Commune
 
-### Écrans Commune (branchés sur le service HTTP + mock)
+### Écrans Commune
 
-- [x] Route `/commune/communes` qui assemble la recherche et le tableau génériques.
-- [x] Routes de création, consultation et modification des communes.
+- [x] Routes génériques `/apj/commune` pour liste, création, consultation et
+  modification des communes.
+- [x] Conserver les anciennes routes `/commune/communes` pendant la migration.
 - [x] Configs Commune : recherche `nom`, formulaire `nom`, colonnes et fiche `id`/`nom`.
-- [x] Brancher ces écrans au service HTTP Commune (recherche, pagination, création,
-  modification, consultation, erreurs 404/400/409).
-- [ ] Tester ces écrans avec le backend réel (après désactivation du mock).
+- [x] Brancher les écrans APJ au backend réel ; les smoke-tests couvrent le CRUD
+  et les erreurs API ciblées.
+- [ ] Vérifier encore le parcours complet des anciennes routes avant retrait.
 
-### Configurations prêtes, écrans à créer
+### Ressources APJ génériques implémentées
 
-Seules les configurations déclaratives existent dans `commune-affichages.config.ts`
-(aucune route ni composant dédié pour ces ressources).
-
-- [x] Fokontany : config alignée (`id`, `idcommune`, `nom`, `communelib`).
-- [x] Logements : config alignée (`idfokontany`, `nom`, `latitude`, `longitude`, `nombrepersonnes`).
-- [x] Types d’actes : config alignée (`nom`, `operation`, `prix`).
-- [x] Actes : filtres et colonnes alignés (`idtypeacte`, `iddemandeur`, `dateacte`, `etat`/`etatlib`).
-- [ ] Créer les routes et écrans Fokontany.
-- [ ] Créer les routes et écrans Logements.
-- [ ] Créer les routes et écrans Types d’actes (et champs / actes nécessaires).
-- [ ] Créer les routes et écrans Actes (et actes-personnes).
-- [ ] Personnes et fiche personne (config à écrire).
-- [ ] Résidences, mariages, sexes (configs à écrire).
+- [x] Fokontany : recherche, fiche et formulaire avec lookup Commune.
+- [x] Logements : CRUD, coordonnées nullables, compte et liste des occupants
+  actuels dans la fiche.
+- [x] Actes : liste, fiche et formulaire maître/détail avec participants et
+  lookups.
+- [ ] Types d'actes : lookup disponible ; écrans de gestion du catalogue, de
+  ses champs et des actes nécessaires à créer si requis.
+- [ ] Personnes : lookup disponible ; CRUD et fiche personne à créer.
+- [ ] Résidences, mariages et sexes : ressources/écrans à définir et créer.
 
 ### Parcours métier (après le CRUD et les règles backend)
 
@@ -106,8 +104,7 @@ Seules les configurations déclaratives existent dans `commune-affichages.config
 
 ## Prochaines étapes
 
-1. Faire valider le contrat et les questions par la personne du backend.
-2. Implémenter les endpoints REST `/api/v1/...` côté backend.
-3. Tester la tranche Commune avec le vrai backend (passer `USE_MOCK_API` à `false`).
-4. Généraliser aux autres ressources (services, routes, composants) à partir des configs.
-5. Puis règles métier, carte/geo et tableau de bord.
+1. Compléter les parcours de test avec le backend et les scénarios métier.
+2. Terminer l'API de recherche (tri et filtres typés côté serveur).
+3. Créer les écrans des ressources métier restantes après définition des règles.
+4. Puis traiter les actions métier, la carte/GeoJSON et le tableau de bord.

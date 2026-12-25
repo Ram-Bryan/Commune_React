@@ -6,6 +6,13 @@ prérequis métier soient définis. Le contrat REST est distinct de l'architectu
 d'exécution : les règles métier et le cycle de vie doivent rester portés par
 les modèles et la façade APJ.
 
+> État actualisé : l'authentification JSON, les routes APJ génériques,
+> les lookups, les CRUD Fokontany et Logement ainsi que le pilote transactionnel
+> Acte/ActePersonne sont présents. Les priorités restantes sont la vérification
+> des droits et de l'audit, les tests d'intégration plus complets, le tri et
+> les filtres typés, les migrations Oracle et les ressources métier encore
+> absentes.
+
 ## Règle d'architecture REST/APJ
 
 - Les servlets REST gèrent HTTP, JSON et la traduction des erreurs; elles ne
@@ -17,9 +24,12 @@ les modèles et la façade APJ.
   pour une opération composée.
 - Les requêtes de lecture/pagination peuvent avoir un accès dédié si besoin,
   mais ne doivent pas devenir une implémentation parallèle des écritures métier.
-- Exception actuelle à résorber ou à confirmer explicitement : le CRUD
-  `communes` testé passe directement par JDBC dans `CommuneService`; il ne doit
-  pas servir de modèle aux prochaines ressources.
+- Les routes historiques `/api/v1/communes` et leur `CommuneService` JDBC
+  restent dans le WAR. Le parcours APJ générique `/api/v1/apj/communes` passe,
+  lui, par `ApjRestService` et la façade.
+- Le CRUD Logement garde des chemins JDBC préparés ciblés pour les coordonnées
+  nullables. Vérifier qu'ils conservent les validations, droits et traces
+  attendues avant de généraliser ce contournement.
 
 ## 1. Première tranche REST
 
@@ -28,35 +38,35 @@ les modèles et la façade APJ.
   - Validation, pagination, recherche, erreurs cohérentes et prévention des
     collisions d'identifiants.
   - Compilation, déploiement et tests HTTP CRUD effectués.
-  - Limite connue : les écritures actuelles passent directement par JDBC; le
-    pont avec la façade et le modèle APJ reste à faire.
+  - Cette tranche désigne l'ancien `/api/v1/communes`, qui passe encore par
+    JDBC. Le parcours APJ actif `/api/v1/apj/communes` utilise maintenant la
+    façade ; retirer l'ancien endpoint après validation de compatibilité.
 
 ## 2. Fondations à avancer en parallèle
 
-- [ ] **Automatiser les tests d'intégration des communes**
-  (`backend-communes-tests`; dépend de `backend-communes-baseline`)
-  - Vérifier les succès CRUD, les erreurs 400/404/409, la pagination, la
-    recherche et l'échappement LIKE contre Oracle/Tomcat.
-  - Nettoyer les données temporaires créées par les tests.
+- [x] **Ajouter des smoke-tests API locaux**
+  (`backend-api-smoke-tests`)
+  - Le script `backend/test-api.sh` couvre l'authentification, les erreurs de
+    ressource, le CRUD temporaire Commune, le maître/détail Acte et des cas
+    Logement.
+  - Les tests d'intégration complets (pagination, filtres, erreurs et droits)
+    restent à ajouter.
 
 - [x] **Valider les décisions du contrat API**
   (`backend-contract-decisions`)
   - Les 16 décisions sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md` et
     répercutées dans `api/commune-v1.openapi.yaml`.
 
-- [ ] **Relier les écritures REST à la façade APJ**
+- [ ] **Terminer la vérification des écritures REST et de l'audit**
   (`backend-apj-rest-integration`; dépend de `backend-communes-baseline`,
   `backend-contract-decisions` et `backend-auth-json`)
-  - Définir comment le servlet récupère l'utilisateur APJ authentifié depuis la
-    session HTTP et transmet les contrôles de rôles.
-  - Faire passer les créations, modifications, suppressions et visas par les
-    modèles/fonctions APJ; conserver une transaction commune pour les
-    opérations composées.
-  - Déplacer les validations métier réutilisables dans les modèles, et décider
-    si les écritures JDBC directes de `CommuneService` sont remplacées ou
-    conservées comme exception temporaire.
-  - Tester les refus sans session/droits et vérifier les transactions et traces
-    APJ.
+  - Le CRUD générique et le pilote Acte/ActePersonne utilisent
+    `ApjRestService`/`UserEJB` et des transactions.
+  - Confirmer les contrôles de rôles par opération côté serveur ; les capacités
+    frontend ne constituent pas une autorisation.
+  - Vérifier validations et traces des chemins Logement JDBC ainsi que de
+    l'ancien endpoint JDBC Commune, puis décider de leur maintien ou retrait.
+  - Compléter les tests de refus sans droits, rollback et traces APJ.
 
 - [ ] **Versionner les évolutions du schéma Oracle**
   (`backend-oracle-migrations`)
@@ -66,29 +76,29 @@ les modèles et la façade APJ.
 
 ## 3. Authentification JSON
 
-- [ ] **Définir le contrat d'authentification JSON**
+- [x] **Définir le contrat d'authentification JSON**
   (`backend-auth-contract`; dépend de `backend-contract-decisions`)
-  - Spécifier login/logout sur session HTTP `JSESSIONID`, réponses, erreurs,
-    rôles et protections des requêtes d'écriture.
+  - Login/logout, session HTTP `JSESSIONID`, compte courant, erreurs et jeton
+    CSRF sont définis dans l'API.
 
-- [ ] **Implémenter l'authentification JSON**
+- [x] **Implémenter l'authentification JSON**
   (`backend-auth-json`; dépend de `backend-auth-contract`)
-  - Implémenter et tester les sessions, la lecture du compte courant, les refus
-    d'accès et les autorisations, sans dépendre des formulaires JSP.
+  - `AuthServlet` et `SessionApj` gèrent la session et protègent l'API.
+  - Reste à compléter les tests de droits métier par rôle.
 
 ## 4. Ressources métier
 
-- [ ] **Exposer le CRUD REST des fokontany** (`backend-fokontany-api`;
+- [x] **Exposer le CRUD REST des fokontany** (`backend-fokontany-api`;
   dépend de `backend-communes-baseline`, `backend-contract-decisions`,
   `backend-auth-json` et `backend-apj-rest-integration`)
   - Lister, rechercher, créer, modifier et supprimer les fokontany.
   - Valider `idcommune` et garder `geojson` hors du CRUD.
 
-- [ ] **Exposer le CRUD REST des logements** (`backend-logement-api`;
+- [x] **Exposer le CRUD REST des logements** (`backend-logement-api`;
   dépend de `backend-fokontany-api`, `backend-contract-decisions`,
   `backend-auth-json` et `backend-apj-rest-integration`)
-  - Gérer les logements, filtrer par `idfokontany`, valider les coordonnées et
-    tester les références ainsi que les suppressions liées.
+  - Le CRUD, le filtre Fokontany et les coordonnées nullables sont implémentés.
+    Compléter les tests de références et de suppression d'un logement utilisé.
 
 - [ ] **Exposer les catalogues de référence REST** (`backend-reference-api`;
   dépend de `backend-contract-decisions`, `backend-auth-json` et
@@ -105,13 +115,15 @@ les modèles et la façade APJ.
   - Garder `datedeces` en lecture seule dans le CRUD générique; seul le visa
     d'un acte de décès peut la renseigner.
 
-- [ ] **Implémenter les actes et leurs participants**
+- [x] **Implémenter le pilote Acte et ses participants**
   (`backend-actes-workflow`; dépend de `backend-reference-api`,
   `backend-personne-api`, `backend-communes-baseline` et
   `backend-auth-json` et `backend-apj-rest-integration`)
-  - Gérer le cycle de vie de `ACTE` et `ACTE_PERSONNE` dans une transaction.
-  - Garder `etat` et `iduser` sous contrôle serveur et vérifier qu'une erreur ne
-    laisse pas de données partielles.
+  - Le `save-with-details` Acte/ActePersonne crée, modifie et lit les lignes
+    dans une transaction. Les smoke-tests couvrent création et rejet d'une
+    ligne étrangère.
+  - Le cycle de vie complet des actes (visa et autres transitions), ses droits,
+    et les tests de rollback restent à terminer.
 
 - [ ] **Exposer résidence et mariage** (`backend-relations-api`;
   dépend de `backend-logement-api`, `backend-personne-api`,
