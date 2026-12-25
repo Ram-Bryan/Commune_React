@@ -5,6 +5,7 @@ import { map } from 'rxjs';
 import { ApjResourceDefinition, ApjMetaService } from '../services';
 import { ApjPageConsulteComponent } from './apj-page-consulte.component';
 import { ApjPageInsertComponent } from './apj-page-insert.component';
+import { ApjPageInsertMultipleComponent } from './apj-page-insert-multiple.component';
 import { ApjPageRechercheComponent } from './apj-page-recherche.component';
 
 type ApjVue = 'list' | 'create' | 'detail' | 'edit';
@@ -12,7 +13,12 @@ type ApjVue = 'list' | 'create' | 'detail' | 'edit';
 @Component({
   selector: 'apj-resource-page',
   standalone: true,
-  imports: [ApjPageConsulteComponent, ApjPageInsertComponent, ApjPageRechercheComponent],
+  imports: [
+    ApjPageConsulteComponent,
+    ApjPageInsertComponent,
+    ApjPageInsertMultipleComponent,
+    ApjPageRechercheComponent,
+  ],
   template: `
     @if (resource; as definition) {
       @for (cleVue of [identiteVue]; track cleVue) {
@@ -21,22 +27,39 @@ type ApjVue = 'list' | 'create' | 'detail' | 'edit';
             <apj-page-recherche [resource]="definition" />
           }
           @case ('create') {
-            <apj-page-insert
-              [resource]="definition"
-              (sauvegarde)="enregistrer($event)"
-              (annuler)="annuler()"
-            />
+            @if (definition.pages.insertMultiple) {
+              <apj-page-insert-multiple
+                [resource]="definition"
+                (sauvegarde)="enregistrer($event)"
+                (annuler)="annuler()"
+              />
+            } @else {
+              <apj-page-insert
+                [resource]="definition"
+                (sauvegarde)="enregistrer($event)"
+                (annuler)="annuler()"
+              />
+            }
           }
           @case ('detail') {
             <apj-page-consulte [resource]="definition" [id]="id() ?? ''" />
           }
           @case ('edit') {
-            <apj-page-insert
-              [resource]="definition"
-              [id]="id()"
-              (sauvegarde)="enregistrer($event)"
-              (annuler)="annuler()"
-            />
+            @if (definition.pages.insertMultiple) {
+              <apj-page-insert-multiple
+                [resource]="definition"
+                [id]="id()"
+                (sauvegarde)="enregistrer($event)"
+                (annuler)="annuler()"
+              />
+            } @else {
+              <apj-page-insert
+                [resource]="definition"
+                [id]="id()"
+                (sauvegarde)="enregistrer($event)"
+                (annuler)="annuler()"
+              />
+            }
           }
         }
       }

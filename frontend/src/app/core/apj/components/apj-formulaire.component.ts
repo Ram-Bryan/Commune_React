@@ -4,13 +4,12 @@ import {
   FormControl,
   FormRecord,
   ReactiveFormsModule,
-  ValidatorFn,
-  Validators,
 } from '@angular/forms';
 import { ApiProblem } from '../../api/api.models';
 import { ChampMeta, ChampVue, ResourceMeta } from '../models';
 import { ApjChampComponent } from './apj-champ.component';
 import { ApjLookupComponent } from './apj-lookup.component';
+import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-validation';
 
 @Component({
   selector: 'apj-formulaire',
@@ -116,7 +115,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
       const meta = this.meta(champVue.name);
       const initial = Object.hasOwn(this.valeurs, champVue.name)
         ? this.valeurs[champVue.name]
-        : initialChamp(meta);
+        : valeurInitialeChamp(meta);
       const validators = validateursChamp(meta, champVue);
       const control = this.form.controls[champVue.name];
       if (control) {
@@ -135,7 +134,6 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
         );
       }
     }
-
     for (const [name, messages] of Object.entries(this.serverErrors)) {
       const control = this.form.controls[name];
       if (control && messages.length) {
@@ -177,20 +175,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   erreurs(name: string): string[] {
     const control = this.form.controls[name];
     if (!control || (!control.touched && !control.dirty && !control.errors?.['server'])) return [];
-    const result: string[] = [];
-    for (const rule of this.meta(name).validations ?? []) {
-      if (control.hasError(cleErreur(rule.type))) result.push(rule.message);
-    }
-    if (
-      control.hasError('required') &&
-      !this.meta(name).validations?.some((rule) => rule.type === 'required')
-    ) {
-      result.push(`${this.meta(name).label} est obligatoire.`);
-    }
-    const server = control.errors?.['server'];
-    if (Array.isArray(server))
-      result.push(...server.filter((item): item is string => typeof item === 'string'));
-    return result;
+    return erreursChamp(this.meta(name), control);
   }
 
   soumettre(): void {
@@ -207,49 +192,4 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     }
     this.enregistrer.emit(values);
   }
-}
-
-function initialChamp(meta: ChampMeta): unknown {
-  if (meta.type === 'checkbox') return false;
-  if (meta.type === 'number' || meta.type === 'file') return null;
-  return '';
-}
-
-function validateursChamp(meta: ChampMeta, vue: ChampVue): ValidatorFn[] {
-  const rules = meta.validations ?? [];
-  const validators: ValidatorFn[] = [];
-  if (vue.required ?? rules.some((rule) => rule.type === 'required')) {
-    validators.push(Validators.required);
-  }
-  for (const rule of rules) {
-    switch (rule.type) {
-      case 'required':
-        break;
-      case 'min':
-        validators.push(Validators.min(rule.valeur));
-        break;
-      case 'max':
-        validators.push(Validators.max(rule.valeur));
-        break;
-      case 'minLength':
-        validators.push(Validators.minLength(rule.valeur));
-        break;
-      case 'maxLength':
-        validators.push(Validators.maxLength(rule.valeur));
-        break;
-      case 'email':
-        validators.push(Validators.email);
-        break;
-      case 'pattern':
-        if (rule.valeur) validators.push(Validators.pattern(rule.valeur));
-        break;
-    }
-  }
-  return validators;
-}
-
-function cleErreur(type: string): string {
-  if (type === 'minLength') return 'minlength';
-  if (type === 'maxLength') return 'maxlength';
-  return type;
 }

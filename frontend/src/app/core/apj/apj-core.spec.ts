@@ -8,6 +8,7 @@ import { ApjFormulaireComponent } from './components/apj-formulaire.component';
 import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { actionsSelonCapacites } from './components/apj-field-mapping';
+import { ApjPageInsertMultipleComponent } from './components/apj-page-insert-multiple.component';
 import { ActionMeta, ChampVue, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
 import { APJ_RESOURCE_REGISTRY } from './services';
@@ -58,6 +59,56 @@ const guardedResource: ResourceMeta<TestRow> = {
   },
 };
 
+const detailResource: ResourceMeta<never> = {
+  name: 'acte-personne',
+  label: 'Personne liée',
+  endpoint: '/acte-personnes',
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    { name: 'idacte', label: 'Acte', type: 'text' },
+    {
+      name: 'personne',
+      label: 'Personne',
+      type: 'text',
+      validations: [{ type: 'required', message: 'La personne est obligatoire.' }],
+    },
+  ],
+  pages: {},
+};
+
+const masterDetailResource: ResourceMeta<never> = {
+  name: 'actes',
+  label: 'Acte',
+  endpoint: '/actes',
+  masterDetail: {
+    detailResource: 'acte-personne',
+    parentLinkField: 'idacte',
+    minRows: 1,
+    maxRows: 3,
+  },
+  fields: [
+    {
+      name: 'reference',
+      label: 'Référence',
+      type: 'text',
+      validations: [{ type: 'required', message: 'La référence est obligatoire.' }],
+    },
+  ],
+  pages: {
+    insertMultiple: {
+      title: 'Nouvel acte',
+      editTitle: 'Modifier l’acte',
+      parentForm: { fields: [{ name: 'reference', required: true }] },
+      detailTitle: 'Personne',
+      detailFields: [
+        { name: 'id', visible: false, submit: false },
+        { name: 'idacte', visible: false, submit: false },
+        { name: 'personne', required: true },
+      ],
+    },
+  },
+};
+
 const champsFormulaire: readonly ChampVue[] = [
   { name: 'id', visible: false, submit: false },
   { name: 'nom', required: true },
@@ -75,7 +126,10 @@ describe('APJ core', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: APJ_RESOURCE_REGISTRY, useValue: [guardedResource] },
+        {
+          provide: APJ_RESOURCE_REGISTRY,
+          useValue: [guardedResource, masterDetailResource, detailResource],
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -395,5 +449,63 @@ describe('APJ core', () => {
         [suppression],
       ),
     ).toEqual([suppression]);
+  });
+
+  it('gère les lignes maître/détail et envoie un payload métier classé', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', masterDetailResource);
+    fixture.componentRef.setInput('id', 'ACT001');
+    fixture.detectChanges(false);
+
+    http
+      .expectOne('/api/v1/apj/actes/ACT001')
+      .flush({
+        parent: { reference: 'R-1' },
+        details: [
+          { id: 'AP1', idacte: 'ACT001', personne: 'P1' },
+          { id: 'AP2', idacte: 'ACT001', personne: 'P2' },
+        ],
+      });
+    fixture.detectChanges(false);
+
+    const component = fixture.componentInstance;
+    expect(component.details.length).toBe(2);
+    const clePremiereLigne = component.cleLigne(component.details.at(0));
+    component.changer(component.details.at(0), 'personne', '');
+    component.enregistrer();
+    http.expectNone('/api/v1/apj/actes/ACT001/actions/save-with-details');
+    component.changer(component.parentForm, 'reference', 'R-2');
+    component.changer(component.details.at(0), 'personne', 'P1 modifiée');
+    component.supprimerLigne(1);
+    expect(component.cleLigne(component.details.at(0))).toBe(clePremiereLigne);
+    expect(component.peutSupprimer).toBe(false);
+    expect(() => component.supprimerLigne(0)).toThrow('Le nombre minimum de lignes est atteint.');
+    component.ajouterLigne();
+    component.changer(component.details.at(1), 'personne', 'P3');
+    component.ajouterLigne();
+    component.changer(component.details.at(2), 'personne', 'P4');
+    expect(component.peutAjouter).toBe(false);
+    expect(() => component.ajouterLigne()).toThrow('Le nombre maximum de lignes est atteint.');
+
+    let parentSauvegarde: Record<string, unknown> | undefined;
+    component.sauvegarde.subscribe((parent) => (parentSauvegarde = parent));
+    component.enregistrer();
+    const request = http.expectOne('/api/v1/apj/actes/ACT001/actions/save-with-details');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      parent: { reference: 'R-2' },
+      lignesAjoutees: [{ personne: 'P3' }, { personne: 'P4' }],
+      lignesModifiees: [{ id: 'AP1', personne: 'P1 modifiée' }],
+      lignesSupprimees: ['AP2'],
+    });
+    request.flush({
+      parent: { id: 'ACT001', reference: 'R-2' },
+      details: [
+        { id: 'AP1', idacte: 'ACT001', personne: 'P1 modifiée' },
+        { id: 'AP3', idacte: 'ACT001', personne: 'P3' },
+      ],
+    });
+    expect(parentSauvegarde).toEqual({ id: 'ACT001', reference: 'R-2' });
+    fixture.destroy();
   });
 });

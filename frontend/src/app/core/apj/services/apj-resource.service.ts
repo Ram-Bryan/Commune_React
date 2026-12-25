@@ -5,10 +5,15 @@ import { PageResult } from '../../affichage/affichage.models';
 import { ApiProblem } from '../../api/api.models';
 import { API_BASE_URL } from '../../api/api.config';
 import { toApiProblem } from '../../api/api-error';
-import { ResourceMeta } from '../models';
+import { MasterDetailMeta, PayloadMaitreDetail, ReponseMaitreDetail, ResourceMeta } from '../models';
 
 export interface ApjEndpointResource {
   endpoint: string;
+}
+
+export interface ApjMasterDetailResource {
+  name: string;
+  masterDetail?: MasterDetailMeta;
 }
 
 export interface ApjEndpointAdapter {
@@ -109,6 +114,47 @@ export class ApjResourceService {
     return this.http
       .delete<void>(this.endpoints.itemUrl(resource, id))
       .pipe(this.convertirErreurs<void>());
+  }
+
+  obtenirMaitreDetail(
+    resource: ApjMasterDetailResource,
+    id: string,
+  ): Observable<ReponseMaitreDetail> {
+    this.verifierRelationMaitreDetail(resource);
+    if (!id) throw new Error('Un identifiant maître/détail est requis.');
+    return this.http
+      .get<ReponseMaitreDetail>(this.urlRessourceMaitreDetail(resource, id))
+      .pipe(this.convertirErreurs<ReponseMaitreDetail>());
+  }
+
+  sauvegarderMaitreDetail(
+    resource: ApjMasterDetailResource,
+    id: string | null,
+    payload: PayloadMaitreDetail,
+  ): Observable<ReponseMaitreDetail> {
+    this.verifierRelationMaitreDetail(resource);
+    return this.http
+      .post<ReponseMaitreDetail>(this.urlActionMaitreDetail(resource, id), payload)
+      .pipe(this.convertirErreurs<ReponseMaitreDetail>());
+  }
+
+  private verifierRelationMaitreDetail(resource: ApjMasterDetailResource): void {
+    if (!resource.masterDetail) {
+      throw new Error(`Relation maître/détail absente pour "${resource.name}".`);
+    }
+  }
+
+  private urlRessourceMaitreDetail(resource: ApjMasterDetailResource, id: string): string {
+    return `${API_BASE_URL}/apj/${encodeURIComponent(resource.name)}/${encodeURIComponent(id)}`;
+  }
+
+  private urlActionMaitreDetail(resource: ApjMasterDetailResource, id: string | null): string {
+    if (id !== null && !id) {
+      throw new Error('Identifiant maître/détail invalide.');
+    }
+    const base = `${API_BASE_URL}/apj/${encodeURIComponent(resource.name)}`;
+    const parent = id === null ? base : `${base}/${encodeURIComponent(id)}`;
+    return `${parent}/actions/save-with-details`;
   }
 
   private convertirErreurs<T>(): OperatorFunction<T, T> {

@@ -124,6 +124,38 @@ export interface PageInsert {
   submitLabel?: string;
 }
 
+export interface MasterDetailMeta {
+  detailResource: string;
+  parentLinkField: string;
+  minRows?: number;
+  maxRows?: number;
+}
+
+export interface PageInsertMultiple {
+  title: string;
+  editTitle?: string;
+  parentForm: Formulaire;
+  detailTitle: string;
+  detailFields: readonly ChampVue[];
+  submitLabel?: string;
+}
+
+export interface LigneDetail extends Record<string, unknown> {
+  id?: string;
+}
+
+export interface PayloadMaitreDetail {
+  parent: Record<string, unknown>;
+  lignesAjoutees: readonly LigneDetail[];
+  lignesModifiees: readonly LigneDetail[];
+  lignesSupprimees: readonly string[];
+}
+
+export interface ReponseMaitreDetail {
+  parent: Record<string, unknown>;
+  details: readonly Record<string, unknown>[];
+}
+
 export type ApjCapability = 'list' | 'read' | 'create' | 'update' | 'delete';
 
 export interface ResourceMeta<T extends object = Record<string, unknown>> {
@@ -131,10 +163,12 @@ export interface ResourceMeta<T extends object = Record<string, unknown>> {
   label: string;
   endpoint: string;
   capabilities?: Partial<Record<ApjCapability, boolean>>;
+  masterDetail?: MasterDetailMeta;
   fields: readonly ChampMeta[];
   pages: {
     recherche?: PageRecherche<T>;
     consulte?: PageConsulte<T>;
     insert?: PageInsert;
+    insertMultiple?: PageInsertMultiple;
   };
 }

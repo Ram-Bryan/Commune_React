@@ -428,11 +428,11 @@ La liste blanche existe des deux côtés. Le serveur reste la vraie sécurité.
 - [ ] Ajouter une action explicite :
   - [ ] `POST /api/v1/apj/{resource}/{id}/actions/save-with-details` ;
   - [ ] ou route claire équivalente pour la création.
-- [ ] Définir un payload métier simple, par exemple :
-  - [ ] `parent` ;
-  - [ ] `lignesAjoutees` ;
-  - [ ] `lignesModifiees` ;
-  - [ ] `lignesSupprimees`.
+- [x] Définir le payload métier consommé par Angular :
+  - [x] `parent` ;
+  - [x] `lignesAjoutees` (sans identifiant pour les nouvelles lignes) ;
+  - [x] `lignesModifiees` (avec identifiant) ;
+  - [x] `lignesSupprimees` (liste d’identifiants).
 - [ ] Remplir les objets `ClassMere` et `ClassFille` depuis ce payload :
   - [ ] seulement les champs autorisés ;
   - [ ] lier les enfants au parent avec `colonneMere` côté serveur ;

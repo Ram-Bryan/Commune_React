@@ -419,13 +419,14 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
 - [ ] Ne pas supprimer tout de suite les routes communes existantes :
   - [x] les garder le temps de la migration ;
   - [ ] retirer les anciennes routes après validation.
-- [ ] Vérifier la même liste blanche côté serveur :
-  - [ ] une route cachée côté Angular n’est pas une sécurité ;
-  - [ ] le serveur refuse toute ressource non enregistrée.
+- [x] Vérifier la liste blanche côté serveur :
+  - [x] une route cachée côté Angular n’est pas une sécurité ;
+  - [x] les ressources serveur sont exposées par des mappings explicites dans `web.xml` ;
+  - [x] les lookups ont un registre serveur dédié et rejettent les ressources non déclarées.
 
 ### Résultat attendu
 
-Les routes génériques frontend et la liste blanche APJ côté Angular sont en place pour Commune et Fokontany. La validation de la liste blanche côté serveur reste à faire : une route masquée ou bloquée par Angular ne constitue pas une sécurité.
+Les routes génériques frontend sont en place pour les ressources actuelles. Côté serveur, il n’existe pas de route CRUD dynamique par nom de ressource : les endpoints CRUD sont explicitement mappés et les lookups utilisent une liste blanche. Si un `ApjServlet` dynamique est ajouté, il devra avoir son propre registre serveur (voir `todo-serveur.md`, étape 9).
 
 ---
 
@@ -434,40 +435,36 @@ Les routes génériques frontend et la liste blanche APJ côté Angular sont en 
 ### À faire
 
 - [ ] Décrire la relation dans `ResourceMeta` :
-  - [ ] type `masterDetail` ;
-  - [ ] ressource enfant ;
-  - [ ] champ de liaison vers le parent ;
-  - [ ] champs affichés dans les lignes enfants ;
-  - [ ] nombre minimum ou maximum de lignes si besoin.
+  - [x] type `masterDetail` ;
+  - [x] ressource enfant ;
+  - [x] champ de liaison vers le parent ;
+  - [x] champs affichés dans les lignes enfants ;
+  - [x] nombre minimum ou maximum de lignes si besoin.
 - [ ] Créer les modèles :
-  - [ ] `PageInsertMultiple` ;
-  - [ ] `LigneDetail` ;
-  - [ ] `PayloadMaîtreDetail`.
+  - [x] `PageInsertMultiple` ;
+  - [x] `LigneDetail` ;
+  - [x] `PayloadMaîtreDetail`.
 - [ ] Créer le composant générique `ApjPageInsertMultipleComponent` :
-  - [ ] formulaire du parent ;
-  - [ ] tableau des lignes enfants ;
-  - [ ] bouton Ajouter une ligne ;
-  - [ ] bouton Supprimer une ligne ;
-  - [ ] validation du parent ;
-  - [ ] validation des lignes enfants ;
-  - [ ] state loading et erreurs.
-- [ ] Construire les lignes avec `FormArray` et `FormGroup`.
-- [ ] Garder les identifiants temporaires des nouvelles lignes.
-- [ ] Préparer le payload de sauvegarde :
-  - [ ] parent ;
-  - [ ] lignes ajoutées ;
-  - [ ] lignes modifiées ;
-  - [ ] lignes supprimées.
-- [ ] Appeler l’action explicite côté serveur :
-  - [ ] `save-with-details` ;
+  - [x] formulaire du parent ;
+  - [x] tableau des lignes enfants ;
+  - [x] bouton Ajouter une ligne ;
+  - [x] bouton Supprimer une ligne ;
+  - [x] validation du parent ;
+  - [x] validation des lignes enfants ;
+  - [x] state loading et erreurs.
+- [x] Construire les lignes avec `FormArray` et `FormRecord`.
+- [x] Garder des clés temporaires stables pour les nouvelles lignes sans les envoyer au serveur.
+- [x] Préparer un payload métier séparant parent, lignes ajoutées, modifiées et supprimées.
+- [x] Préparer l’appel frontend à l’action explicite :
+  - [x] `save-with-details` ;
   - [ ] voir `todo-serveur.md`.
 - [ ] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
-  - [ ] convertir le formulaire en payload métier clair.
+  - [x] convertir le formulaire en payload métier clair.
 - [ ] Ajouter un premier écran pilote maître / détail quand le backend est prêt.
 
 ### Résultat attendu
 
-Le core sait éditer un objet principal avec plusieurs lignes enfants. La sauvegarde est atomique côté serveur et les erreurs reviennent au bon niveau.
+Le core frontend sait construire et valider le formulaire maître/détail, puis envoyer un payload métier. L’endpoint serveur transactionnel et le premier écran pilote restent à faire (voir l’étape 10 de `todo-serveur.md`).
 
 ---
 
@@ -495,7 +492,7 @@ Le core sait éditer un objet principal avec plusieurs lignes enfants. La sauveg
   - [ ] action Supprimer avec confirmation ;
   - [ ] lookup avec résultat et erreur ;
   - [x] guard de route avec ressource autorisée ou refusée ;
-  - [ ] ajout et suppression d’une ligne enfant.
+  - [x] ajout, suppression, modification et validation des lignes enfants.
 - [ ] Ajouter des tests pour `ApjActionService` :
   - [ ] succès ;
   - [ ] confirmation annulée ;

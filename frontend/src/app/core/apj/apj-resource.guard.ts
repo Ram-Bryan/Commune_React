@@ -25,7 +25,7 @@ export const apjResourceGuard: CanActivateFn = (route) => {
       queryParams: { cause: 'ressource-inconnue', resource: resourceName },
     });
   }
-  if (!capaciteDisponible(resource, action)) {
+  if (!capaciteDisponible(resource, action, metadata)) {
     return router.createUrlTree(['/apj/erreur'], {
       queryParams: { cause: 'action-interdite', resource: resourceName, action },
     });
@@ -45,6 +45,7 @@ export const apjResourceGuard: CanActivateFn = (route) => {
 function capaciteDisponible(
   resource: ApjResourceDefinition | undefined,
   capability: ApjCapability,
+  metadata: ApjMetaService,
 ): boolean {
   if (!resource || resource.capabilities?.[capability] !== true) return false;
   switch (capability) {
@@ -54,6 +55,10 @@ function capaciteDisponible(
       return !!resource.pages.consulte;
     case 'create':
     case 'update':
+      if (resource.pages.insertMultiple) {
+        const detailName = resource.masterDetail?.detailResource;
+        return !!detailName && !!metadata.trouver<never>(detailName);
+      }
       return !!resource.pages.insert;
     case 'delete':
       return true;
