@@ -342,7 +342,7 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 
 ### À faire
 
-- [ ] Ajouter dans la description d’un champ un modèle de lookup :
+- [x] Ajouter dans la description d’un champ un modèle de lookup :
   - [x] ressource source ;
   - [x] champ valeur ;
   - [x] champ libellé ;
@@ -370,8 +370,9 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
   - [x] la ressource lookup doit être dans la liste blanche ;
   - [x] seuls les champs déclarés rechercheables sont utilisés ;
   - [x] pas de SQL libre venant du navigateur.
-- [ ] Utiliser un lookup dans au moins un formulaire réel :
+- [x] Utiliser un lookup dans au moins un formulaire réel :
   - [x] `idcommune` pour Fokotany ;
+  - [x] personnes, communes et types d’actes pour le pilote maître/détail `Acte` ;
   - [ ] `idfokontany` pour Logement.
 
 > Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts pour `communes` et

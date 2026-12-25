@@ -8,12 +8,17 @@ import { APJ_RESOURCE_REGISTRY } from './core/apj/services';
 import { routes } from './app.routes';
 import { communeMeta } from './features/commune/commune.meta';
 import { fokontanyMeta } from './features/commune/fokontany.meta';
+import { acteMeta } from './features/commune/acte.meta';
+import { actePersonneMeta } from './features/commune/acte-personne.meta';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([mockApiInterceptor, csrfInterceptor])),
-    { provide: APJ_RESOURCE_REGISTRY, useValue: [communeMeta, fokontanyMeta] },
+    {
+      provide: APJ_RESOURCE_REGISTRY,
+      useValue: [communeMeta, fokontanyMeta, acteMeta, actePersonneMeta],
+    },
   ],
 };

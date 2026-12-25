@@ -306,6 +306,52 @@ describe('APJ core', () => {
     }
   });
 
+  it('charge les lookups personnes et types d’actes depuis la liste blanche', () => {
+    const service = TestBed.inject(ApjLookupService);
+    let personnes: readonly { value: string; label: string }[] = [];
+    let types: readonly { value: string; label: string }[] = [];
+
+    vi.useFakeTimers();
+    try {
+      service.rechercher(
+        {
+          resource: 'personnes',
+          valueField: 'id',
+          labelField: 'nomcomplet',
+          searchFields: ['nomcomplet'],
+          minChars: 2,
+          debounceMs: 0,
+        },
+        'Rak',
+      ).subscribe((items) => (personnes = items));
+      vi.advanceTimersByTime(1);
+      http
+        .expectOne('/api/v1/apj/lookups/personnes?q=Rak&limit=20')
+        .flush({ items: [{ value: 'PER001', label: 'Rakoto Jean' }] });
+
+      service.rechercher(
+        {
+          resource: 'types-actes',
+          valueField: 'id',
+          labelField: 'nom',
+          searchFields: ['nom'],
+          minChars: 2,
+          debounceMs: 0,
+        },
+        'Naissance',
+      ).subscribe((items) => (types = items));
+      vi.advanceTimersByTime(1);
+      http
+        .expectOne('/api/v1/apj/lookups/types-actes?q=Naissance&limit=20')
+        .flush({ items: [{ value: 'NAISSANCE', label: 'Acte de naissance' }] });
+
+      expect(personnes).toEqual([{ value: 'PER001', label: 'Rakoto Jean' }]);
+      expect(types).toEqual([{ value: 'NAISSANCE', label: 'Acte de naissance' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('annule la recherche remplacée, sélectionne un résultat et affiche les erreurs', () => {
     vi.useFakeTimers();
     try {

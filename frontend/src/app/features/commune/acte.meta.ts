@@ -1,0 +1,133 @@
+import { ResourceMeta } from '../../core/apj/models';
+import { ActeDto } from './commune-api.models';
+
+export const acteMeta: ResourceMeta<ActeDto> = {
+  name: 'actes',
+  label: 'Acte',
+  endpoint: '/apj/actes',
+  capabilities: {
+    list: true,
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
+  masterDetail: {
+    detailResource: 'acte-personne',
+    parentLinkField: 'idacte',
+    minRows: 1,
+  },
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    {
+      name: 'idtypeacte',
+      label: "Type d'acte",
+      type: 'select',
+      lookup: {
+        resource: 'types-actes',
+        valueField: 'id',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        minChars: 2,
+        limit: 20,
+      },
+      validations: [{ type: 'required', message: "Le type d'acte est obligatoire." }],
+    },
+    {
+      name: 'idcommune',
+      label: 'Commune',
+      type: 'select',
+      lookup: {
+        resource: 'communes',
+        valueField: 'id',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        minChars: 2,
+        limit: 20,
+      },
+      validations: [{ type: 'required', message: 'La commune est obligatoire.' }],
+    },
+    {
+      name: 'iddemandeur',
+      label: 'Demandeur',
+      type: 'select',
+      lookup: {
+        resource: 'personnes',
+        valueField: 'id',
+        labelField: 'nomcomplet',
+        searchFields: ['nomcomplet'],
+        minChars: 2,
+        limit: 20,
+      },
+      validations: [{ type: 'required', message: 'Le demandeur est obligatoire.' }],
+    },
+    {
+      name: 'dateacte',
+      label: "Date de l'acte",
+      type: 'date',
+      validations: [{ type: 'required', message: "La date de l'acte est obligatoire." }],
+    },
+    { name: 'dateevenement', label: "Date de l'événement", type: 'date' },
+    { name: 'idlogement', label: 'Logement', type: 'text' },
+    { name: 'designation', label: 'Désignation', type: 'textarea' },
+    { name: 'montant', label: 'Montant', type: 'number' },
+    { name: 'typeactelib', label: "Type d'acte", type: 'text' },
+    { name: 'communelib', label: 'Commune', type: 'text' },
+    { name: 'demandeurlib', label: 'Demandeur', type: 'text' },
+    { name: 'etatlib', label: 'État', type: 'text' },
+  ],
+  pages: {
+    recherche: {
+      title: 'Actes',
+      criteria: [{ name: 'idtypeacte' }, { name: 'idcommune' }],
+      columns: [
+        { key: 'id', sortable: true },
+        { key: 'typeactelib', label: "Type d'acte", sortable: false },
+        { key: 'dateacte', label: 'Date', sortable: true },
+        { key: 'communelib', label: 'Commune', sortable: false },
+      ],
+      links: [
+        { label: 'Consulter', href: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}` },
+        { label: 'Modifier', href: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}/modifier` },
+      ],
+      createHref: '/apj/actes/nouvelle',
+      createLabel: 'Nouvel acte',
+    },
+    consulte: {
+      title: (acte) => acte.typeactelib ?? acte.idtypeacte,
+      fields: [
+        { name: 'id', order: 1 },
+        { name: 'idtypeacte', label: "Type d'acte", order: 2 },
+        { name: 'dateacte', label: 'Date', order: 3 },
+        { name: 'communelib', label: 'Commune', order: 4 },
+        { name: 'demandeurlib', label: 'Demandeur', order: 5 },
+        { name: 'designation', order: 6 },
+      ],
+      returnHref: '/apj/actes',
+      editHref: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}/modifier`,
+    },
+    insertMultiple: {
+      title: 'Nouvel acte',
+      editTitle: "Modifier l'acte",
+      parentForm: {
+        fields: [
+          { name: 'id', visible: false, submit: false },
+          { name: 'idtypeacte', required: true, order: 1 },
+          { name: 'idcommune', required: true, order: 2 },
+          { name: 'iddemandeur', required: true, order: 3 },
+          { name: 'dateacte', required: true, order: 4 },
+          { name: 'dateevenement', order: 5 },
+          { name: 'idlogement', order: 6 },
+          { name: 'designation', order: 7 },
+        ],
+      },
+      detailTitle: 'Personnes concernées',
+      detailFields: [
+        { name: 'id', visible: false, submit: false },
+        { name: 'idacte', visible: false, submit: false },
+        { name: 'idpersonne', required: true },
+      ],
+      submitLabel: 'Enregistrer l’acte',
+    },
+  },
+};

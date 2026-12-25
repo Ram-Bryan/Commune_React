@@ -359,7 +359,7 @@ Le serveur accepte le tri, les filtres date/nombre et la taille de page pour tou
 
 - [x] Ajouter la route :
   - [x] `GET /api/v1/apj/lookups/{resource}?q=...&limit=20`.
-- [x] Vérifier que la ressource lookup est dans la liste blanche (`communes`, `fokontany`).
+- [x] Vérifier que la ressource lookup est dans la liste blanche (`communes`, `fokontany`, `personnes`, `types-actes`).
 - [x] Limiter les résultats :
   - [x] `limit` par défaut et maximum serveur.
 - [x] Chercher seulement dans les champs déclarés rechercheables par le serveur (`nom`).

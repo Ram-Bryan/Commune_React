@@ -4,6 +4,8 @@ import bean.ClassMAPTable;
 import bean.ResultatEtSomme;
 import commune.Commune;
 import commune.Fokontany;
+import commune.PersonneLib;
+import commune.TypeActe;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import user.AuthException;
@@ -85,6 +87,71 @@ public class LookupServlet extends HttpServlet {
             @Override
             public String libelle(ClassMAPTable resultat) {
                 return ((Fokontany) resultat).getNom();
+            }
+
+            @Override
+            public String colonneLibelle() {
+                return "nom";
+            }
+
+            @Override
+            public String colonneValeur() {
+                return "id";
+            }
+        });
+        ressources.put("personnes", new LookupDefinition() {
+            @Override
+            public ClassMAPTable construireFiltre(String terme) throws Exception {
+                PersonneLib filtre = new PersonneLib();
+                filtre.setNomcomplet(echapperValeurRecherche(terme));
+                return filtre;
+            }
+
+            @Override
+            public String valeur(ClassMAPTable resultat) {
+                return ((PersonneLib) resultat).getId();
+            }
+
+            @Override
+            public String libelle(ClassMAPTable resultat) {
+                PersonneLib personne = (PersonneLib) resultat;
+                String nomcomplet = personne.getNomcomplet();
+                if (nomcomplet != null && !nomcomplet.trim().isEmpty()) {
+                    return nomcomplet.trim();
+                }
+                String prenom = personne.getPrenom();
+                String nom = personne.getNom();
+                if (prenom == null || prenom.trim().isEmpty()) return nom;
+                if (nom == null || nom.trim().isEmpty()) return prenom;
+                return prenom.trim() + " " + nom.trim();
+            }
+
+            @Override
+            public String colonneLibelle() {
+                return "nomcomplet";
+            }
+
+            @Override
+            public String colonneValeur() {
+                return "id";
+            }
+        });
+        ressources.put("types-actes", new LookupDefinition() {
+            @Override
+            public ClassMAPTable construireFiltre(String terme) throws Exception {
+                TypeActe filtre = new TypeActe();
+                filtre.setNom(echapperValeurRecherche(terme));
+                return filtre;
+            }
+
+            @Override
+            public String valeur(ClassMAPTable resultat) {
+                return ((TypeActe) resultat).getId();
+            }
+
+            @Override
+            public String libelle(ClassMAPTable resultat) {
+                return ((TypeActe) resultat).getNom();
             }
 
             @Override

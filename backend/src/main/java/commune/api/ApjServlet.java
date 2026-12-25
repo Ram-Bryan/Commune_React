@@ -16,6 +16,7 @@ import commune.FokontanyLib;
 import commune.Acte;
 import commune.ActePersonne;
 import commune.ActePersonneLib;
+import commune.ActeLib;
 import bean.ClassFille;
 import bean.ClassMere;
 import user.AuthException;
@@ -150,7 +151,7 @@ public class ApjServlet extends HttpServlet {
                 },
                 new FiltreFactory() {
                     public ClassMAPTable creer() throws Exception {
-                        return new Acte();
+                        return new ActeLib();
                     }
                 },
                 new ChampWriter() {
@@ -748,6 +749,13 @@ public class ApjServlet extends HttpServlet {
             json.addProperty("idlogement", acte.getIdlogement());
             json.addProperty("designation", acte.getDesignation());
             json.addProperty("montant", acte.getMontant());
+            if (modele instanceof ActeLib) {
+                ActeLib detail = (ActeLib) modele;
+                json.addProperty("typeactelib", detail.getTypeactelib());
+                json.addProperty("communelib", detail.getCommunelib());
+                json.addProperty("demandeurlib", detail.getDemandeurlib());
+                json.addProperty("etatlib", detail.getEtatlib());
+            }
         }
         return json;
     }
