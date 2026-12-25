@@ -17,6 +17,8 @@ import commune.Acte;
 import commune.ActePersonne;
 import commune.ActePersonneLib;
 import commune.ActeLib;
+import commune.Logement;
+import commune.LogementLib;
 import bean.ClassFille;
 import bean.ClassMere;
 import user.AuthException;
@@ -28,7 +30,10 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Reader;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import com.google.gson.JsonNull;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -142,6 +147,44 @@ public class ApjServlet extends HttpServlet {
                 },
                 new String[]{"idcommune", "nom"},
                 new String[]{"nom", "idcommune"}));
+
+        ressources.put("logements", new ResourceDefinition(
+                new ModeleFactory() {
+                    public ClassMAPTable creer() throws Exception {
+                        return new Logement();
+                    }
+                },
+                new FiltreFactory() {
+                    public ClassMAPTable creer() throws Exception {
+                        return new LogementLib();
+                    }
+                },
+                new ChampWriter() {
+                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
+                        String idfokontany = body.chaineObligatoire("idfokontany");
+                        String nom = body.chaineNullable("nom");
+                        Double longitude = body.decimalNullable("longitude");
+                        Double latitude = body.decimalNullable("latitude");
+                        body.verifier();
+                        if (idfokontany.length() > 255) {
+                            throw ApiException.champInvalide(
+                                    "idfokontany",
+                                    "L'identifiant de fokontany est trop long.");
+                        }
+                        if (nom != null && nom.length() > 255) {
+                            throw ApiException.champInvalide(
+                                    "nom",
+                                    "Le nom ne doit pas dépasser 255 caractères.");
+                        }
+                        Logement logement = (Logement) cible;
+                        logement.setIdfokontany(idfokontany.trim());
+                        logement.setNom(nom == null ? null : nom.trim());
+                        logement.setLongitude(longitude);
+                        logement.setLatitude(latitude);
+                    }
+                },
+                new String[]{"idfokontany", "nom", "longitude", "latitude"},
+                new String[]{"nom", "idfokontany"}));
 
         ressources.put("actes", new ResourceDefinition(
                 new ModeleFactory() {
@@ -266,6 +309,98 @@ public class ApjServlet extends HttpServlet {
         }
     }
 
+    private ApjRestService.PageResult rechercherLogements(String nom, String idfokontany,
+            int page, int pageSize, UserEJBBean utilisateur) throws Exception {
+        ApjRestService service = new ApjRestService(utilisateur);
+        return service.dansTransaction(connection -> {
+            java.util.List<ClassMAPTable> rows = new java.util.ArrayList<ClassMAPTable>();
+            StringBuilder where = new StringBuilder(" WHERE 1=1");
+            java.util.List<Object> parameters = new java.util.ArrayList<Object>();
+            if (nom != null && !nom.trim().isEmpty()) {
+                where.append(" AND LOWER(nom) LIKE LOWER(?)");
+                parameters.add("%" + nom.trim().replace("'", "''") + "%");
+            }
+            if (idfokontany != null && !idfokontany.trim().isEmpty()) {
+                where.append(" AND idfokontany = ?");
+                parameters.add(idfokontany.trim());
+            }
+
+            try (PreparedStatement countStatement = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM logement_lib" + where)) {
+                for (int i = 0; i < parameters.size(); i++) {
+                    countStatement.setObject(i + 1, parameters.get(i));
+                }
+                try (ResultSet countResult = countStatement.executeQuery()) {
+                    countResult.next();
+                    int total = countResult.getInt(1);
+                    int debut = (page - 1) * pageSize + 1;
+                    int fin = debut + pageSize - 1;
+                    String sql =
+                            "SELECT * FROM ("
+                                    + "SELECT l.*, ROWNUM rn FROM ("
+                                    + "SELECT id, idfokontany, nom, longitude, latitude, "
+                                    + "fokontanylib, idcommune, communelib, nombrepersonnes "
+                                    + "FROM logement_lib" + where
+                                    + " ORDER BY id DESC"
+                                    + ") l WHERE ROWNUM <= ?"
+                                    + ") WHERE rn >= ?";
+                    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                        int index = 1;
+                        for (Object parameter : parameters) {
+                            statement.setObject(index++, parameter);
+                        }
+                        statement.setInt(index++, fin);
+                        statement.setInt(index, debut);
+                        try (ResultSet result = statement.executeQuery()) {
+                            while (result.next()) {
+                                LogementLib logement = new LogementLib();
+                                logement.setId(result.getString("id"));
+                                logement.setIdfokontany(result.getString("idfokontany"));
+                                logement.setNom(result.getString("nom"));
+                                double longitude = result.getDouble("longitude");
+                                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
+                                double latitude = result.getDouble("latitude");
+                                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
+                                logement.setFokontanylib(result.getString("fokontanylib"));
+                                logement.setIdcommune(result.getString("idcommune"));
+                                logement.setCommunelib(result.getString("communelib"));
+                                logement.setNombrepersonnes(result.getInt("nombrepersonnes"));
+                                rows.add(logement);
+                            }
+                        }
+                    }
+                    return new ApjRestService.PageResult(rows, total);
+                }
+            }
+        });
+    }
+
+    private static Logement lireLogementDirect(Connection connection, String id)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, idfokontany, nom, longitude, latitude "
+                        + "FROM logement WHERE id = ?")) {
+            statement.setString(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) return null;
+                Logement logement;
+                try {
+                    logement = new Logement();
+                } catch (Exception e) {
+                    throw new SQLException("Impossible de créer le modèle Logement.", e);
+                }
+                logement.setId(result.getString("id"));
+                logement.setIdfokontany(result.getString("idfokontany"));
+                logement.setNom(result.getString("nom"));
+                double longitude = result.getDouble("longitude");
+                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
+                double latitude = result.getDouble("latitude");
+                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
+                return logement;
+            }
+        }
+    }
+
     private void executer(HttpServletRequest req, HttpServletResponse resp, Action action) {
         try {
             req.setCharacterEncoding("UTF-8");
@@ -331,6 +466,24 @@ public class ApjServlet extends HttpServlet {
         int pageSize = lirePageSize(req.getParameter("pageSize"));
         ClassMAPTable filtre = resource.filtre.creer();
 
+        if (filtre instanceof LogementLib) {
+            String nom = req.getParameter("nom");
+            String idfokontany = req.getParameter("idfokontany");
+            ApjRestService.PageResult generic = rechercherLogements(
+                    nom, idfokontany, page, pageSize, utilisateur);
+            JsonArray rows = new JsonArray();
+            for (ClassMAPTable row : generic.getRows()) {
+                rows.add(versJson(row));
+            }
+            JsonObject body = new JsonObject();
+            body.add("rows", rows);
+            body.addProperty("page", page);
+            body.addProperty("pageSize", pageSize);
+            body.addProperty("total", generic.getTotal());
+            ecrireJson(resp, HttpServletResponse.SC_OK, body);
+            return;
+        }
+
         for (String champ : resource.champsFiltrage) {
             String valeur = req.getParameter(champ);
             if (valeur != null) {
@@ -370,6 +523,30 @@ public class ApjServlet extends HttpServlet {
     private void obtenir(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, ResourceDefinition resource, String id)
             throws Exception {
+        if (resource.modele.creer() instanceof Logement) {
+            ApjRestService service = new ApjRestService(utilisateur);
+            LogementLib logement = service.dansTransaction(connection -> {
+                Logement base = lireLogementDirect(connection, id);
+                if (base == null) return null;
+                LogementLib detail;
+                try {
+                    detail = new LogementLib();
+                } catch (Exception e) {
+                    throw new SQLException("Impossible de charger LogementLib.", e);
+                }
+                detail.setId(base.getId());
+                detail.setIdfokontany(base.getIdfokontany());
+                detail.setNom(base.getNom());
+                detail.setLongitude(base.getLongitude());
+                detail.setLatitude(base.getLatitude());
+                return detail;
+            });
+            if (logement == null) {
+                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+            }
+            ecrireJson(resp, HttpServletResponse.SC_OK, versJson(logement));
+            return;
+        }
         ApjRestService service = new ApjRestService(utilisateur);
         ClassMAPTable objet = service.dansTransaction(
                 connection -> service.obtenir(resource.filtre.creer(), id, connection));
@@ -541,6 +718,15 @@ public class ApjServlet extends HttpServlet {
             if (ApjRestService.estViolationIntegrite(e)) {
                 throw ApiException.conflit("Impossible de créer la ressource.");
             }
+            String message = e.getMessage();
+            if (message != null && message.toLowerCase().contains("longitude")) {
+                throw ApiException.champInvalide(
+                        "longitude", "La longitude doit être comprise entre -180 et 180.");
+            }
+            if (message != null && message.toLowerCase().contains("latitude")) {
+                throw ApiException.champInvalide(
+                        "latitude", "La latitude doit être comprise entre -90 et 90.");
+            }
             throw e;
         }
     }
@@ -552,6 +738,39 @@ public class ApjServlet extends HttpServlet {
         RequeteJson body = new RequeteJson(
                 payload, resource.champsEcriture.toArray(new String[0]));
         ApjRestService service = new ApjRestService(utilisateur);
+        if (resource.modele.creer() instanceof Logement) {
+            try {
+                ClassMAPTable resultat = service.dansTransaction(connection -> {
+                    Logement existant = lireLogementDirect(connection, id);
+                    if (existant == null) return null;
+                    resource.ecriture.appliquer(existant, body);
+                    body.verifier();
+                    existant.updateObject("0", connection);
+                    return (ClassMAPTable) existant;
+                });
+                if (resultat == null) {
+                    throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+                }
+                ecrireJson(resp, HttpServletResponse.SC_OK, versJson(resultat));
+            } catch (ValidationException e) {
+                throw validation(e);
+            } catch (ApiException e) {
+                throw e;
+            } catch (Exception e) {
+                if (ApjRestService.estValidation(e)) throw validation(e);
+                String message = e.getMessage();
+                if (message != null && message.toLowerCase().contains("longitude")) {
+                    throw ApiException.champInvalide(
+                            "longitude", "La longitude doit être comprise entre -180 et 180.");
+                }
+                if (message != null && message.toLowerCase().contains("latitude")) {
+                    throw ApiException.champInvalide(
+                            "latitude", "La latitude doit être comprise entre -90 et 90.");
+                }
+                throw e;
+            }
+            return;
+        }
         try {
             ClassMAPTable resultat = service.dansTransaction(connection -> {
                 ClassMAPTable existant = service.obtenir(resource.modele.creer(), id, connection);
@@ -584,6 +803,23 @@ public class ApjServlet extends HttpServlet {
     private void supprimer(HttpServletResponse resp, UserEJBBean utilisateur,
             ResourceDefinition resource, String id) throws Exception {
         ApjRestService service = new ApjRestService(utilisateur);
+        if (resource.modele.creer() instanceof Logement) {
+            boolean supprime = service.dansTransaction(connection -> {
+                Logement existant = lireLogementDirect(connection, id);
+                if (existant == null) return Boolean.FALSE;
+                existant.controlerDelete(connection);
+                try (PreparedStatement statement =
+                        connection.prepareStatement("DELETE FROM logement WHERE id = ?")) {
+                    statement.setString(1, id);
+                    return Boolean.valueOf(statement.executeUpdate() == 1);
+                }
+            });
+            if (!supprime) {
+                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+            }
+            resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
         try {
             boolean supprime = service.dansTransaction(connection -> {
                 ClassMAPTable existant = service.obtenir(resource.modele.creer(), id, connection);
@@ -735,6 +971,28 @@ public class ApjServlet extends HttpServlet {
                 FokontanyLib detail = (FokontanyLib) modele;
                 json.addProperty("communelib", detail.getCommunelib());
                 json.addProperty("nombrelogements", detail.getNombrelogements());
+            }
+        }
+        if (modele instanceof Logement) {
+            Logement logement = (Logement) modele;
+            json.addProperty("idfokontany", logement.getIdfokontany());
+            json.addProperty("nom", logement.getNom());
+            if (logement.getLongitude() == null) {
+                json.add("longitude", JsonNull.INSTANCE);
+            } else {
+                json.addProperty("longitude", logement.getLongitude());
+            }
+            if (logement.getLatitude() == null) {
+                json.add("latitude", JsonNull.INSTANCE);
+            } else {
+                json.addProperty("latitude", logement.getLatitude());
+            }
+            if (modele instanceof LogementLib) {
+                LogementLib detail = (LogementLib) modele;
+                json.addProperty("fokontanylib", detail.getFokontanylib());
+                json.addProperty("idcommune", detail.getIdcommune());
+                json.addProperty("communelib", detail.getCommunelib());
+                json.addProperty("nombrepersonnes", detail.getNombrepersonnes());
             }
         }
         if (modele instanceof Acte) {

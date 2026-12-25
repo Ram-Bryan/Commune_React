@@ -10,6 +10,7 @@ import { communeMeta } from './features/commune/commune.meta';
 import { fokontanyMeta } from './features/commune/fokontany.meta';
 import { acteMeta } from './features/commune/acte.meta';
 import { actePersonneMeta } from './features/commune/acte-personne.meta';
+import { logementMeta } from './features/commune/logement.meta';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -18,7 +19,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([mockApiInterceptor, csrfInterceptor])),
     {
       provide: APJ_RESOURCE_REGISTRY,
-      useValue: [communeMeta, fokontanyMeta, acteMeta, actePersonneMeta],
+      useValue: [communeMeta, fokontanyMeta, acteMeta, actePersonneMeta, logementMeta],
     },
   ],
 };

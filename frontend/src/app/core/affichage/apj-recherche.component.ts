@@ -56,8 +56,10 @@ import { ChampAffichage } from './affichage.models';
       select {
         font: inherit;
         padding: 0.55rem 0.7rem;
-        border: 1px solid #cbd5e1;
-        border-radius: 0.4rem;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 4px;
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
       .apj-actions {
         display: flex;
@@ -66,12 +68,16 @@ import { ChampAffichage } from './affichage.models';
       button {
         font: inherit;
         padding: 0.55rem 0.8rem;
-        border: 0;
-        border-radius: 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: var(--forest, #003b1b);
+        color: #fff;
         cursor: pointer;
       }
       .secondary {
-        background: #e2e8f0;
+        border-color: var(--line, #c0c9be);
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
     `,
   ],

@@ -60,10 +60,11 @@ import { ActionMeta } from '../apj/models';
     `
       :host {
         display: block;
-        max-width: 72rem;
-        margin: 0 auto;
-        padding: 2rem 1.25rem;
-        color: #172033;
+        max-width: none;
+        margin: 0;
+        padding: 28px 28px 46px;
+        color: var(--ink, #191c19);
+        background: var(--paper, #f8faf4);
       }
       .page-heading {
         display: flex;
@@ -73,7 +74,7 @@ import { ActionMeta } from '../apj/models';
       }
       .eyebrow {
         margin: 0 0 0.35rem;
-        color: #64748b;
+        color: var(--forest, #003b1b);
         font-size: 0.8rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
@@ -84,27 +85,27 @@ import { ActionMeta } from '../apj/models';
       }
       .description {
         margin: 0.45rem 0 0;
-        color: #64748b;
+        color: var(--muted, #404941);
       }
       .page-card {
         margin: 1rem 0;
-        padding: 1.25rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.65rem;
-        background: #fff;
+        padding: 22px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 7px;
+        background: var(--surface, #fff);
       }
       h2 {
         margin: 0 0 1rem;
         font-size: 1.1rem;
       }
       .count {
-        color: #64748b;
+        color: var(--muted, #404941);
         font-weight: 400;
       }
       .create-link {
         padding: 0.65rem 0.9rem;
-        border-radius: 0.4rem;
-        background: #1d4ed8;
+        border-radius: 5px;
+        background: var(--forest, #003b1b);
         color: white;
         text-decoration: none;
       }

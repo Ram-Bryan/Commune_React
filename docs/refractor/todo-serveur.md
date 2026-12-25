@@ -127,7 +127,7 @@ Le contrat HTTP est fixé avant d’écrire le servlet. Le frontend et le backen
   - [ ] construire le registre nom d’URL → classe.
 - [ ] Construire le registre à partir de `apj.resources` :
   - [ ] `*` : scan automatique de tout le paquet `commune` ;
-  - [ ] liste explicite plus tard : `apj.resources=communes,fokotany,logements` ;
+  - [x] liste explicite en place : `apj.resources=communes,fokontany,actes,logements` ;
   - [ ] le changement de configuration ne doit pas demander de changer le code.
 - [ ] Afficher dans les logs la liste des ressources exposées au démarrage.
 - [ ] Prévoir un petit « handler » spécifique seulement si une ressource a un comportement particulier.

@@ -17,6 +17,10 @@ export const communeFields = [
     helpText: 'Nom officiel de la commune.',
     validations: [
       {
+        type: 'required',
+        message: 'Le nom de la commune est obligatoire.',
+      },
+      {
         type: 'maxLength',
         valeur: 255,
         message: 'Le nom ne doit pas dépasser 255 caractères.',

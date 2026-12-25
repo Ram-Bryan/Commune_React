@@ -6,6 +6,8 @@ import commune.Commune;
 import commune.Fokontany;
 import commune.PersonneLib;
 import commune.TypeActe;
+import commune.LogementLib;
+import commune.Logement;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import user.AuthException;
@@ -16,6 +18,9 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -87,6 +92,38 @@ public class LookupServlet extends HttpServlet {
             @Override
             public String libelle(ClassMAPTable resultat) {
                 return ((Fokontany) resultat).getNom();
+            }
+
+            @Override
+            public String colonneLibelle() {
+                return "nom";
+            }
+
+            @Override
+            public String colonneValeur() {
+                return "id";
+            }
+        });
+        ressources.put("logements", new LookupDefinition() {
+            @Override
+            public ClassMAPTable construireFiltre(String terme) throws Exception {
+                Logement filtre = new Logement();
+                filtre.setNom(echapperValeurRecherche(terme));
+                return filtre;
+            }
+
+            @Override
+            public String valeur(ClassMAPTable resultat) {
+                return ((Logement) resultat).getId();
+            }
+
+            @Override
+            public String libelle(ClassMAPTable resultat) {
+                Logement logement = (Logement) resultat;
+                if (logement.getNom() != null && !logement.getNom().trim().isEmpty()) {
+                    return logement.getNom().trim();
+                }
+                return logement.getId();
             }
 
             @Override
@@ -195,6 +232,14 @@ public class LookupServlet extends HttpServlet {
             String terme = lireTerme(req);
             int limite = lireLimite(req);
 
+            if ("logements".equals(resourceName(req))) {
+                ApjRestService service = new ApjRestService(utilisateur);
+                JsonObject resultat = service.dansTransaction(connection ->
+                        rechercherLogements(connection, terme, limite));
+                AbstractCrudServlet.ecrireJson(resp, HttpServletResponse.SC_OK, resultat);
+                return;
+            }
+
             ApjRestService service = new ApjRestService(utilisateur);
             JsonObject resultat = service.dansTransaction(connection -> {
                 ClassMAPTable filtre = definition.construireFiltre(terme);
@@ -230,6 +275,45 @@ public class LookupServlet extends HttpServlet {
             throw ApiException.introuvable("Ressource de lookup inconnue.");
         }
         return definition;
+    }
+
+    private static String resourceName(HttpServletRequest req) {
+        String path = req.getPathInfo();
+        if (path == null || !path.startsWith("/") || path.length() < 2) return "";
+        return path.substring(1);
+    }
+
+    private static JsonObject rechercherLogements(Connection connection, String terme,
+            int limite) throws SQLException {
+        JsonObject json = new JsonObject();
+        JsonArray items = new JsonArray();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, nom FROM ("
+                        + "SELECT id, nom FROM logement "
+                        + "WHERE LOWER(nom) LIKE LOWER(?) "
+                        + "AND ROWNUM <= ? "
+                        + "ORDER BY nom ASC, id ASC"
+                        + ")")) {
+            statement.setString(1, "%" + echapperSqlLike(terme) + "%");
+            statement.setInt(2, limite);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    JsonObject item = new JsonObject();
+                    item.addProperty("value", result.getString("id"));
+                    item.addProperty("label",
+                            result.getString("nom") == null
+                                    ? result.getString("id")
+                                    : result.getString("nom"));
+                    items.add(item);
+                }
+            }
+        }
+        json.add("items", items);
+        return json;
+    }
+
+    private static String echapperSqlLike(String valeur) {
+        return valeur.replace("'", "''").replace("_", "\\_").replace("%", "\\%");
     }
 
     private static String lireTerme(HttpServletRequest req) throws ApiException {

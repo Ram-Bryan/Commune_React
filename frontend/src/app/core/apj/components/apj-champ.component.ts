@@ -10,7 +10,7 @@ import { ChampMeta, ChampVue, conditionChampVraie } from '../models';
         <input type="hidden" [value]="texteValeur" (input)="emettreValeur($event)" />
       } @else {
         <label class="field">
-          <span>{{ vue?.label ?? champ.label }}</span>
+          <span>{{ vue?.label ?? champ.label }}@if (obligatoire) { <span class="required">*</span> }</span>
           @if (champ.type === 'select') {
             <select
               [value]="texteValeur"
@@ -50,6 +50,18 @@ import { ChampMeta, ChampVue, conditionChampVraie } from '../models';
               [disabled]="desactive"
               (change)="emettreFichier($event)"
             />
+          } @else if (champ.type === 'date') {
+            <input
+              type="text"
+              inputmode="numeric"
+              [value]="texteValeurDate"
+              [placeholder]="champ.placeholder ?? 'jj/mm/aaaa'"
+              [required]="obligatoire"
+              [attr.pattern]="pattern ?? '[0-9]{2}/[0-9]{2}/[0-9]{4}'"
+              [disabled]="desactive"
+              [readOnly]="lectureSeule"
+              (input)="emettreDate($event)"
+            />
           } @else {
             <input
               [type]="champ.type"
@@ -84,11 +96,17 @@ import { ChampMeta, ChampVue, conditionChampVraie } from '../models';
       textarea {
         font: inherit;
         padding: 0.55rem 0.7rem;
-        border: 1px solid #cbd5e1;
-        border-radius: 0.4rem;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 4px;
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
       input[type='checkbox'] {
         justify-self: start;
+      }
+      .required {
+        margin-left: 0.25rem;
+        color: #a63c35;
       }
     `,
   ],
@@ -150,6 +168,14 @@ export class ApjChampComponent {
       : '';
   }
 
+  get texteValeurDate(): string {
+    if (this.champ.type !== 'date' || typeof this.valeur !== 'string') {
+      return this.texteValeur;
+    }
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(this.valeur);
+    return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : this.valeur;
+  }
+
   emettreValeur(event: Event): void {
     const target = event.target;
     if (
@@ -178,6 +204,13 @@ export class ApjChampComponent {
       throw new TypeError('Événement de fichier invalide.');
     }
     this.valeurChange.emit(event.target.files?.item(0) ?? null);
+  }
+
+  emettreDate(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) {
+      throw new TypeError('Événement de date invalide.');
+    }
+    this.valeurChange.emit(event.target.value);
   }
 
   private valeurNumerique(type: 'min' | 'max' | 'minLength' | 'maxLength'): number | null {

@@ -20,7 +20,13 @@ import {
 } from '../models';
 import { ApjChampComponent } from './apj-champ.component';
 import { ApjLookupComponent } from './apj-lookup.component';
-import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-validation';
+import {
+  dateVersAffichage,
+  dateVersIso,
+  erreursChamp,
+  validateursChamp,
+  valeurInitialeChamp,
+} from './apj-form-validation';
 
 type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
 
@@ -41,100 +47,105 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
       </header>
 
       <section class="page-card" formGroupName="parent">
-        <h2>{{ resource.label }}</h2>
-        @for (champVue of champsParent; track champVue.name) {
-          @if (metaParent(champVue.name); as meta) {
-            @if (champVisible(champVue, parentForm.getRawValue())) {
-              <div class="form-field">
-                @if (meta.lookup; as lookup) {
-                  <apj-lookup
-                    [lookup]="lookup"
-                    [label]="champVue.label ?? meta.label"
-                    [placeholder]="meta.placeholder ?? 'Rechercher…'"
-                    [valeur]="control(parentForm, champVue.name)?.value ?? null"
-                    [initialLabel]="libelleInitial(lookup.initialLabelField, parentForm.getRawValue())"
-                    [required]="obligatoire(meta, champVue)"
-                    [disabled]="champVue.disabled ?? false"
-                    [readOnly]="champVue.readonly ?? false"
-                    (valeurChange)="changer(parentForm, champVue.name, $event)"
-                  />
-                } @else {
-                  <apj-champ
-                    [champ]="meta"
-                    [vue]="champVue"
-                    [valeur]="control(parentForm, champVue.name)?.value ?? null"
-                    [valeurs]="parentForm.getRawValue()"
-                    (valeurChange)="changer(parentForm, champVue.name, $event)"
-                  />
-                }
-                @if (erreurs(parentForm, champVue.name).length) {
-                  <ul class="field-errors" role="alert">
-                    @for (message of erreurs(parentForm, champVue.name); track message) {
-                      <li>{{ message }}</li>
-                    }
-                  </ul>
-                }
-              </div>
+        <h2>Informations générales</h2>
+        <div class="form-grid">
+          @for (champVue of champsParent; track champVue.name) {
+            @if (metaParent(champVue.name); as meta) {
+              @if (champVisible(champVue, parentForm.getRawValue())) {
+                <div class="form-field">
+                  @if (meta.lookup; as lookup) {
+                    <apj-lookup
+                      [lookup]="lookup"
+                      [label]="champVue.label ?? meta.label"
+                      [placeholder]="meta.placeholder ?? 'Rechercher…'"
+                      [valeur]="control(parentForm, champVue.name)?.value ?? null"
+                      [initialLabel]="libelleInitial(lookup.initialLabelField, parentForm.getRawValue())"
+                      [required]="obligatoire(meta, champVue)"
+                      [disabled]="champVue.disabled ?? false"
+                      [readOnly]="champVue.readonly ?? false"
+                      (valeurChange)="changer(parentForm, champVue.name, $event)"
+                    />
+                  } @else {
+                    <apj-champ
+                      [champ]="meta"
+                      [vue]="champVue"
+                      [valeur]="control(parentForm, champVue.name)?.value ?? null"
+                      [valeurs]="parentForm.getRawValue()"
+                      (valeurChange)="changer(parentForm, champVue.name, $event)"
+                    />
+                  }
+                  @if (erreurs(parentForm, champVue.name).length) {
+                    <ul class="field-errors" role="alert">
+                      @for (message of erreurs(parentForm, champVue.name); track message) {
+                        <li>{{ message }}</li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
             }
           }
-        }
+        </div>
       </section>
 
       <section class="page-card">
         <header class="detail-heading">
           <h2>{{ page.detailTitle }}</h2>
           <button type="button" [disabled]="!peutAjouter" (click)="ajouterLigne()">
-            Ajouter une ligne
+            <span aria-hidden="true">+</span> Ajouter une ligne
           </button>
         </header>
         <div formArrayName="details">
           @for (ligne of details.controls; track cleLigne(ligne); let index = $index) {
             <fieldset [formGroupName]="index">
-              <legend>{{ page.detailTitle }} {{ index + 1 }}</legend>
-              @for (champVue of page.detailFields; track champVue.name) {
-                @if (metaDetail(champVue.name); as meta) {
-                  @if (champVisible(champVue, ligne.getRawValue())) {
-                    <div class="form-field">
-                      @if (meta.lookup; as lookup) {
-                        <apj-lookup
-                          [lookup]="lookup"
-                          [label]="champVue.label ?? meta.label"
-                          [placeholder]="meta.placeholder ?? 'Rechercher…'"
-                          [valeur]="control(ligne, champVue.name)?.value ?? null"
-                          [initialLabel]="libelleInitial(lookup.initialLabelField, ligne.getRawValue())"
-                          [required]="obligatoire(meta, champVue)"
-                          [disabled]="champVue.disabled ?? false"
-                          [readOnly]="champVue.readonly ?? false"
-                          (valeurChange)="changer(ligne, champVue.name, $event)"
-                        />
-                      } @else {
-                        <apj-champ
-                          [champ]="meta"
-                          [vue]="champVue"
-                          [valeur]="control(ligne, champVue.name)?.value ?? null"
-                          [valeurs]="ligne.getRawValue()"
-                          (valeurChange)="changer(ligne, champVue.name, $event)"
-                        />
-                      }
-                      @if (erreurs(ligne, champVue.name).length) {
-                        <ul class="field-errors" role="alert">
-                          @for (message of erreurs(ligne, champVue.name); track message) {
-                            <li>{{ message }}</li>
-                          }
-                        </ul>
-                      }
-                    </div>
+              <legend>{{ detailLineTitle }} {{ index + 1 }}</legend>
+              <div class="detail-row">
+                @for (champVue of page.detailFields; track champVue.name) {
+                  @if (metaDetail(champVue.name); as meta) {
+                    @if (champVisible(champVue, ligne.getRawValue()) && champVue.visible !== false) {
+                      <div class="detail-field">
+                        @if (meta.lookup; as lookup) {
+                          <apj-lookup
+                            [lookup]="lookup"
+                            [label]="champVue.label ?? meta.label"
+                            [placeholder]="meta.placeholder ?? 'Rechercher par nom ou identifiant…'"
+                            [valeur]="control(ligne, champVue.name)?.value ?? null"
+                            [initialLabel]="libelleInitial(lookup.initialLabelField, ligne.getRawValue())"
+                            [required]="obligatoire(meta, champVue)"
+                            [disabled]="champVue.disabled ?? false"
+                            [readOnly]="champVue.readonly ?? false"
+                            (valeurChange)="changer(ligne, champVue.name, $event)"
+                          />
+                        } @else {
+                          <apj-champ
+                            [champ]="meta"
+                            [vue]="champVue"
+                            [valeur]="control(ligne, champVue.name)?.value ?? null"
+                            [valeurs]="ligne.getRawValue()"
+                            (valeurChange)="changer(ligne, champVue.name, $event)"
+                          />
+                        }
+                        @if (erreurs(ligne, champVue.name).length) {
+                          <ul class="field-errors" role="alert">
+                            @for (message of erreurs(ligne, champVue.name); track message) {
+                              <li>{{ message }}</li>
+                            }
+                          </ul>
+                        }
+                      </div>
+                    }
                   }
                 }
-              }
-              <button
-                type="button"
-                class="secondary"
-                [disabled]="!peutSupprimer"
-                (click)="supprimerLigne(index)"
-              >
-                Supprimer cette ligne
-              </button>
+                <button
+                  type="button"
+                  class="delete-detail"
+                  [attr.aria-label]="'Supprimer la personne concernée ' + (index + 1)"
+                  [disabled]="!peutSupprimer"
+                  (click)="supprimerLigne(index)"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
             </fieldset>
           }
         </div>
@@ -152,16 +163,29 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
     `
       :host {
         display: block;
-        max-width: 72rem;
-        margin: 0 auto;
-        padding: 2rem 1.25rem;
+        max-width: none;
+        margin: 0;
+        padding: 28px 28px 46px;
+        color: var(--ink, #191c19);
+        background: var(--paper, #f8faf4);
+      }
+      .heading {
+        display: flex;
+        align-items: flex-end;
+        margin: 0 0 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 32px;
+        line-height: 1.2;
+        letter-spacing: 0;
       }
       .page-card {
         margin: 1rem 0;
-        padding: 1.25rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.65rem;
-        background: #fff;
+        padding: 26px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 7px;
+        background: var(--surface, #fff);
       }
       .detail-heading,
       .actions {
@@ -172,29 +196,81 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
       .detail-heading {
         justify-content: space-between;
       }
+      .detail-heading > button {
+        border-color: #b8cdbb;
+        background: #fff;
+        color: var(--forest, #003b1b);
+        box-shadow: 0 1px 2px rgba(25, 28, 25, 0.04);
+      }
+      .detail-heading > button span {
+        margin-right: 0.35rem;
+        font-size: 16px;
+      }
       fieldset {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-        gap: 1rem;
         margin: 1rem 0;
-        padding: 1rem;
-        border: 1px solid #cbd5e1;
-        border-radius: 0.4rem;
+        padding: 16px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 7px;
+        background: var(--surface, #fff);
       }
       legend {
         padding: 0 0.4rem;
+        color: var(--ink, #191c19);
+        font-size: 14px;
+        font-weight: 700;
       }
       .form-field {
         min-width: 0;
       }
+      .detail-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 40px;
+        align-items: end;
+        gap: 12px;
+      }
+      .detail-field {
+        min-width: 0;
+      }
+      .delete-detail {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 1px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border: 1px solid #d6bdb8;
+        border-radius: 5px;
+        background: #fff8f6;
+        color: #a63c35;
+        font-size: 18px;
+      }
+      .delete-detail:not(:disabled):hover {
+        border-color: #a63c35;
+        background: #fff1ee;
+      }
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 16px;
+        max-width: 900px;
+      }
       .actions {
         justify-content: flex-end;
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        margin-top: 8px;
+        padding: 18px 0 4px;
+        border-top: 1px solid var(--line, #c0c9be);
+        background: var(--paper, #f8faf4);
       }
       button {
         font: inherit;
         padding: 0.6rem 0.9rem;
-        border: 0;
-        border-radius: 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: var(--forest, #003b1b);
+        color: #fff;
         cursor: pointer;
       }
       button:disabled {
@@ -202,11 +278,25 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
         opacity: 0.6;
       }
       .secondary {
-        background: #e2e8f0;
+        border-color: var(--line, #c0c9be);
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
       .field-errors,
       .error {
         color: #991b1b;
+      }
+      @media (max-width: 760px) {
+        .form-grid,
+        fieldset {
+          grid-template-columns: 1fr;
+        }
+        .detail-row {
+          grid-template-columns: minmax(0, 1fr) 40px;
+        }
+        .actions {
+          position: static;
+        }
       }
     `,
   ],
@@ -257,6 +347,13 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
 
   get peutSupprimer(): boolean {
     return this.details.length > (this.resource.masterDetail?.minRows ?? 0);
+  }
+
+  get detailLineTitle(): string {
+    const title = this.page.detailTitle.trim();
+    if (/personnes concernées/i.test(title)) return 'Personne concernée';
+    if (/s$/i.test(title)) return title.slice(0, -1);
+    return title;
   }
 
   get messageErreur(): string {
@@ -416,10 +513,13 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       const initial = Object.hasOwn(values, champ.name)
         ? values[champ.name]
         : valeurInitialeChamp(meta);
+      const initialAffiche = meta.type === 'date'
+        ? dateVersAffichage(initial)
+        : initial;
       form.addControl(
         champ.name,
         new FormControl<unknown>(
-          { value: initial, disabled: !!champ.disabled || !!champ.readonly },
+          { value: initialAffiche, disabled: !!champ.disabled || !!champ.readonly },
           { validators: validateursChamp(meta, champ) },
         ),
       );
@@ -432,6 +532,11 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     for (const ligne of this.details.controls) {
       const current = ligne.getRawValue();
       const values = { ...current };
+      for (const champ of this.page.detailFields) {
+        if (metaDu(this.detailResource, champ.name).type === 'date') {
+          values[champ.name] = dateVersIso(values[champ.name]);
+        }
+      }
       delete values[this.resource.masterDetail!.parentLinkField];
       const id = current['id'];
       if (typeof id !== 'string' || !id) {
@@ -442,8 +547,14 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
         lignesModifiees.push({ ...values, id });
       }
     }
+    const parent = { ...this.parentForm.getRawValue() };
+    for (const champ of this.champsParent) {
+      if (metaDu(this.resource, champ.name).type === 'date') {
+        parent[champ.name] = dateVersIso(parent[champ.name]);
+      }
+    }
     return {
-      parent: this.parentForm.getRawValue(),
+      parent,
       lignesAjoutees,
       lignesModifiees,
       lignesSupprimees: [...this.deletedIds],

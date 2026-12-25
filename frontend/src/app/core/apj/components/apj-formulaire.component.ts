@@ -9,7 +9,13 @@ import { ApiProblem } from '../../api/api.models';
 import { ChampMeta, ChampVue, ResourceMeta } from '../models';
 import { ApjChampComponent } from './apj-champ.component';
 import { ApjLookupComponent } from './apj-lookup.component';
-import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-validation';
+import {
+  dateVersIso,
+  erreursChamp,
+  validateursChamp,
+  valeurInitialeChamp,
+  dateVersAffichage,
+} from './apj-form-validation';
 
 @Component({
   selector: 'apj-formulaire',
@@ -19,6 +25,7 @@ import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-
     <form class="apj-form" [formGroup]="form" (ngSubmit)="soumettre()">
       @for (champVue of champs; track champVue.name) {
         @if (meta(champVue.name); as champMeta) {
+          @if (champVue.visible !== false) {
           <div class="form-field">
             @if (champMeta.lookup; as lookup) {
               <apj-lookup
@@ -49,6 +56,7 @@ import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-
               </ul>
             }
           </div>
+          }
         }
       }
       <div class="actions">
@@ -63,32 +71,62 @@ import { erreursChamp, validateursChamp, valeurInitialeChamp } from './apj-form-
     `
       .apj-form {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-        gap: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 16px;
+        max-width: 900px;
       }
       .form-field {
         min-width: 0;
       }
+      .form-field label,
+      .form-field > label {
+        color: var(--ink, #191c19);
+        font-size: 13px;
+        font-weight: 700;
+        display: grid;
+        gap: 6px;
+      }
       .actions {
         grid-column: 1/-1;
         display: flex;
+        justify-content: flex-end;
         gap: 0.6rem;
+        margin-top: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line, #c0c9be);
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        background: var(--surface, #fff);
+        padding-bottom: 4px;
       }
       button {
         font: inherit;
         padding: 0.6rem 0.9rem;
-        border: 0;
-        border-radius: 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: var(--forest, #003b1b);
+        color: #fff;
         cursor: pointer;
       }
       .secondary {
-        background: #e2e8f0;
+        border-color: var(--line, #c0c9be);
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
       .field-errors {
         margin: 0.35rem 0 0;
         padding-left: 1.2rem;
         color: #991b1b;
         font-size: 0.9rem;
+      }
+      @media (max-width: 760px) {
+        .apj-form {
+          grid-template-columns: 1fr;
+        }
+        .actions {
+          position: static;
+        }
       }
     `,
   ],
@@ -116,11 +154,14 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
       const initial = Object.hasOwn(this.valeurs, champVue.name)
         ? this.valeurs[champVue.name]
         : valeurInitialeChamp(meta);
+      const initialAffiche = meta.type === 'date'
+        ? dateVersAffichage(initial)
+        : initial;
       const validators = validateursChamp(meta, champVue);
       const control = this.form.controls[champVue.name];
       if (control) {
         control.setValidators(validators);
-        control.setValue(initial, { emitEvent: false });
+        control.setValue(initialAffiche, { emitEvent: false });
         if (champVue.disabled || champVue.readonly) control.disable({ emitEvent: false });
         else control.enable({ emitEvent: false });
         control.updateValueAndValidity({ emitEvent: false });
@@ -128,7 +169,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
         this.form.addControl(
           champVue.name,
           new FormControl<unknown>(
-            { value: initial, disabled: !!champVue.disabled || !!champVue.readonly },
+          { value: initialAffiche, disabled: !!champVue.disabled || !!champVue.readonly },
             { validators },
           ),
         );
@@ -183,6 +224,9 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     if (this.form.invalid) return;
     const values = this.form.getRawValue();
     for (const champ of this.champs) {
+      if (this.meta(champ.name).type === 'date') {
+        values[champ.name] = dateVersIso(values[champ.name]);
+      }
       if (
         champ.submit === false ||
         (this.meta(champ.name).type === 'hidden' && values[champ.name] === '')

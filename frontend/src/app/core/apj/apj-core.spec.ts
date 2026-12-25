@@ -15,6 +15,8 @@ import { APJ_RESOURCE_REGISTRY } from './services';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
 import { acteMeta } from '../../features/commune/acte.meta';
 import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
+import { logementMeta } from '../../features/commune/logement.meta';
+import { communeMeta } from '../../features/commune/commune.meta';
 import { apjResourceGuard } from './apj-resource.guard';
 
 interface TestRow {
@@ -217,7 +219,7 @@ describe('APJ core', () => {
     component.ngOnChanges();
 
     expect(component.form.controls['population'].value).toBe(1200);
-    expect(component.form.controls['dateCreation'].value).toBe('2024-01-02');
+    expect(component.form.controls['dateCreation'].value).toBe('02/01/2024');
     expect(component.form.controls['active'].value).toBe(true);
 
     let payload: Record<string, unknown> | undefined;
@@ -535,6 +537,32 @@ describe('APJ core', () => {
     ).toBe('personnes');
     expect(personne.fields.find((champ) => champ.name === 'idpersonne')?.lookup?.resource)
       .toBe('personnes');
+  });
+
+  it('déclare Commune comme ressource simple avec Nom obligatoire', () => {
+    const nom = communeMeta.fields.find((champ) => champ.name === 'nom');
+    expect(nom?.validations).toContainEqual({
+      type: 'required',
+      message: 'Le nom de la commune est obligatoire.',
+    });
+    expect(communeMeta.pages.insert?.form.fields).toContainEqual(
+      expect.objectContaining({ name: 'nom', required: true }),
+    );
+  });
+
+  it('déclare Logement avec un lookup Fokontany et des coordonnées nullables', () => {
+    expect(logementMeta.endpoint).toBe('/apj/logements');
+    expect(
+      logementMeta.fields.find((champ) => champ.name === 'idfokontany')?.lookup?.resource,
+    ).toBe('fokontany');
+    expect(
+      logementMeta.fields.find((champ) => champ.name === 'longitude')?.validations,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'min', valeur: -180 }),
+        expect.objectContaining({ type: 'max', valeur: 180 }),
+      ]),
+    );
   });
 
   it('refuse une ressource inconnue, une capacité désactivée et un identifiant invalide', () => {

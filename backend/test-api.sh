@@ -141,4 +141,57 @@ if not isinstance(details, list) or not details:
     raise SystemExit("Création maître/détail sans ligne")
 PY
 
+logement_created="$(
+  curl -sS -b "$COOKIE" \
+    -H 'Content-Type: application/json' \
+    -H "X-CSRF-Token: $csrf" \
+    -d '{
+      "idfokontany":"FOK001",
+      "nom":"Logement test API temporaire",
+      "longitude":null,
+      "latitude":null
+    }' \
+    "$BASE_URL/api/v1/apj/logements"
+)"
+logement_id="$(python3 - "$logement_created" <<'PY'
+import json
+import sys
+print(json.loads(sys.argv[1]).get("id", ""))
+PY
+)"
+[[ -n "$logement_id" ]] ||
+  fail "Création Logement avec coordonnées nulles impossible"
+
+python3 - "$logement_created" <<'PY'
+import json
+import sys
+value = json.loads(sys.argv[1])
+if value.get("longitude") is not None or value.get("latitude") is not None:
+    raise SystemExit("Les coordonnées Logement doivent rester nulles")
+PY
+
+logement_invalid_status="$(
+  curl -sS -o /dev/null -w '%{http_code}' -b "$COOKIE" \
+    -X PUT \
+    -H 'Content-Type: application/json' \
+    -H "X-CSRF-Token: $csrf" \
+    -d '{
+      "idfokontany":"FOK001",
+      "nom":"Logement test API invalide",
+      "longitude":181,
+      "latitude":-18.9
+    }' \
+    "$BASE_URL/api/v1/apj/logements/$logement_id"
+)"
+[[ "$logement_invalid_status" == "400" ]] ||
+  fail "Longitude hors limites doit retourner 400, reçu $logement_invalid_status"
+
+logement_delete_status="$(
+  curl -sS -o /dev/null -w '%{http_code}' -b "$COOKIE" -X DELETE \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/logements/$logement_id"
+)"
+[[ "$logement_delete_status" == "204" ]] ||
+  fail "Suppression Logement doit retourner 204, reçu $logement_delete_status"
+
 echo "API smoke tests: OK"

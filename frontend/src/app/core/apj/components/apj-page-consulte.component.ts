@@ -48,16 +48,18 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
     `
       :host {
         display: block;
-        max-width: 72rem;
-        margin: 0 auto;
-        padding: 2rem 1.25rem;
+        max-width: none;
+        margin: 0;
+        padding: 28px 28px 46px;
+        color: var(--ink, #191c19);
+        background: var(--paper, #f8faf4);
       }
       .page-card {
         margin: 1rem 0;
-        padding: 1.25rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.65rem;
-        background: #fff;
+        padding: 22px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 7px;
+        background: var(--surface, #fff);
       }
       .error {
         color: #991b1b;

@@ -1,0 +1,110 @@
+import { ResourceMeta } from '../../core/apj/models';
+import { LogementDto } from './commune-api.models';
+
+export const logementMeta: ResourceMeta<LogementDto> = {
+  name: 'logements',
+  label: 'Logement',
+  endpoint: '/apj/logements',
+  capabilities: {
+    list: true,
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+  },
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    {
+      name: 'idfokontany',
+      label: 'Fokontany',
+      type: 'select',
+      lookup: {
+        resource: 'fokontany',
+        valueField: 'id',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        minChars: 2,
+        limit: 20,
+      },
+      validations: [{ type: 'required', message: 'Le fokontany est obligatoire.' }],
+    },
+    { name: 'nom', label: 'Nom / adresse', type: 'text' },
+    {
+      name: 'longitude',
+      label: 'Longitude',
+      type: 'number',
+      validations: [
+        { type: 'min', valeur: -180, message: 'La longitude doit être supérieure ou égale à -180.' },
+        { type: 'max', valeur: 180, message: 'La longitude doit être inférieure ou égale à 180.' },
+      ],
+    },
+    {
+      name: 'latitude',
+      label: 'Latitude',
+      type: 'number',
+      validations: [
+        { type: 'min', valeur: -90, message: 'La latitude doit être supérieure ou égale à -90.' },
+        { type: 'max', valeur: 90, message: 'La latitude doit être inférieure ou égale à 90.' },
+      ],
+    },
+    { name: 'fokontanylib', label: 'Fokontany', type: 'text' },
+    { name: 'communelib', label: 'Commune', type: 'text' },
+    { name: 'nombrepersonnes', label: 'Occupants actuels', type: 'number' },
+  ],
+  pages: {
+    recherche: {
+      title: 'Logements',
+      criteria: [{ name: 'nom' }, { name: 'idfokontany' }],
+      columns: [
+        { key: 'id', sortable: true },
+        { key: 'nom', label: 'Nom / adresse', sortable: true },
+        { key: 'fokontanylib', label: 'Fokontany', sortable: false },
+        { key: 'nombrepersonnes', label: 'Occupants', sortable: false },
+      ],
+      links: [
+        { label: 'Consulter', href: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}` },
+        { label: 'Modifier', href: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}/modifier` },
+      ],
+      createHref: '/apj/logements/nouvelle',
+      createLabel: 'Nouveau logement',
+    },
+    consulte: {
+      title: (logement) => logement.nom ?? `Logement ${logement.id}`,
+      fields: [
+        { name: 'id', order: 1 },
+        { name: 'fokontanylib', label: 'Fokontany', order: 2 },
+        { name: 'nom', label: 'Nom / adresse', order: 3 },
+        { name: 'longitude', order: 4 },
+        { name: 'latitude', order: 5 },
+        { name: 'nombrepersonnes', label: 'Occupants actuels', order: 6 },
+      ],
+      returnHref: '/apj/logements',
+      editHref: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}/modifier`,
+      actions: [
+        {
+          id: 'supprimer',
+          label: 'Supprimer',
+          endpoint: '/apj/logements/{id}',
+          method: 'DELETE',
+          confirmation: 'Supprimer définitivement ce logement ?',
+          tone: 'danger',
+        },
+      ],
+    },
+    insert: {
+      title: 'Nouveau logement',
+      editTitle: 'Modifier le logement',
+      form: {
+        fields: [
+          { name: 'id', visible: false, submit: false },
+          { name: 'fokontanylib', visible: false, submit: false },
+          { name: 'idfokontany', required: true, order: 1 },
+          { name: 'nom', order: 2 },
+          { name: 'longitude', order: 3 },
+          { name: 'latitude', order: 4 },
+        ],
+      },
+      submitLabel: 'Enregistrer le logement',
+    },
+  },
+};

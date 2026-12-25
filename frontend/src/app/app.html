@@ -1,18 +1,79 @@
 @if (auth.utilisateur(); as utilisateur) {
-  <header class="app-toolbar">
-    <strong>Commune</strong>
-    <nav aria-label="Navigation principale">
-      <a routerLink="/apj/commune">Communes</a>
-      <a routerLink="/apj/fokontany">Fokontany</a>
-      <a routerLink="/apj/actes">Actes</a>
-    </nav>
-    <span>{{ utilisateur.nomuser ?? utilisateur.loginuser }}</span>
-    @if (erreurDeconnexion()) {
-      <p role="alert">{{ erreurDeconnexion() }}</p>
-    }
-    <button type="button" [disabled]="deconnexionEnCours()" (click)="deconnecter()">
-      {{ deconnexionEnCours() ? 'Déconnexion…' : 'Se déconnecter' }}
-    </button>
-  </header>
+  <div class="commune-app" [class.commune-navigation-open]="menuMobileOuvert()">
+    <aside class="app-sidebar" aria-label="Navigation Commune">
+      <header class="commune-sidebar-header">
+        <a class="commune-sidebar-brand" routerLink="/apj/commune">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span><strong>Arbiochem</strong><small>Gestion communale</small></span>
+        </a>
+        <button
+          type="button"
+          class="commune-mobile-menu-toggle"
+          [attr.aria-expanded]="menuMobileOuvert()"
+          aria-controls="communeNavigation"
+          [attr.aria-label]="menuMobileOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'"
+          (click)="basculerMenuMobile()"
+        >
+          {{ menuMobileOuvert() ? 'Fermer' : 'Menu' }}
+        </button>
+      </header>
+      <nav id="communeNavigation" class="sidebar-submenu-panel" aria-label="Registres">
+        <section class="sidebar-menu-root">
+          <h2>Commune</h2>
+          <details class="menu-group" open>
+            <summary>Registres</summary>
+            <ul class="menu-tree">
+              <li><a routerLink="/apj/commune" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }">Communes</a></li>
+              <li><a routerLink="/apj/fokontany" routerLinkActive="active">Fokontany</a></li>
+              <li><a routerLink="/apj/logements" routerLinkActive="active">Logements</a></li>
+            </ul>
+          </details>
+          <details class="menu-group" open>
+            <summary>Actes</summary>
+            <ul class="menu-tree">
+              <li><a routerLink="/apj/actes" routerLinkActive="active">Actes</a></li>
+            </ul>
+          </details>
+        </section>
+      </nav>
+    </aside>
+
+    <main class="app-main">
+      <header class="commune-utilitybar">
+        <nav class="commune-breadcrumb" aria-label="Fil d'Ariane">
+          <a routerLink="/apj/commune">Commune</a>
+          <span aria-hidden="true">›</span>
+          @if (breadcrumbAction) {
+            <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+            <span aria-hidden="true">›</span>
+            <strong>{{ breadcrumbAction }} {{ breadcrumbLabelSingulier }}</strong>
+          } @else {
+            <strong>{{ breadcrumbLabel }}</strong>
+          }
+        </nav>
+        <div class="commune-utility-actions">
+          <span class="user-context">{{ utilisateur.nomuser ?? utilisateur.loginuser }}</span>
+          @if (erreurDeconnexion()) {
+            <p class="deconnexion-erreur" role="alert">{{ erreurDeconnexion() }}</p>
+          }
+          <button
+            type="button"
+            class="button logout-button"
+            [disabled]="deconnexionEnCours()"
+            (click)="deconnecter()"
+          >
+            {{ deconnexionEnCours() ? 'Déconnexion…' : 'Se déconnecter' }}
+          </button>
+        </div>
+      </header>
+      <router-outlet />
+    </main>
+
+    <footer class="app-footer">
+      <span>Arbiochem Commune</span>
+      <span>APJ · Oracle</span>
+    </footer>
+  </div>
+} @else {
+  <router-outlet />
 }
-<router-outlet />

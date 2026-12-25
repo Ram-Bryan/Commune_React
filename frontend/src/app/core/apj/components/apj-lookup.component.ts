@@ -20,7 +20,7 @@ import { ApjLookupOption, ApjLookupService } from '../services';
   standalone: true,
   template: `
     <label class="field">
-      <span>{{ label }}</span>
+      <span>{{ label }}@if (required) { <span class="required">*</span> }</span>
       <input
         type="search"
         role="combobox"
@@ -68,15 +68,17 @@ import { ApjLookupOption, ApjLookupService } from '../services';
       button {
         font: inherit;
         padding: 0.55rem 0.7rem;
-        border: 1px solid #cbd5e1;
-        border-radius: 0.4rem;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 4px;
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
       }
       ul {
         list-style: none;
         margin: 0;
         padding: 0.25rem;
-        border: 1px solid #cbd5e1;
-        border-radius: 0.4rem;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 4px;
       }
       button {
         width: 100%;
@@ -90,6 +92,10 @@ import { ApjLookupOption, ApjLookupService } from '../services';
       }
       .error {
         color: #991b1b;
+      }
+      .required {
+        margin-left: 0.25rem;
+        color: #a63c35;
       }
     `,
   ],

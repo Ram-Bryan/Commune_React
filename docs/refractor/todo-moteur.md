@@ -373,11 +373,11 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 - [x] Utiliser un lookup dans au moins un formulaire réel :
   - [x] `idcommune` pour Fokotany ;
   - [x] personnes, communes et types d’actes pour le pilote maître/détail `Acte` ;
-  - [ ] `idfokontany` pour Logement.
+  - [x] `idfokontany` pour Logement.
 
 > Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts pour `communes` et
-> `fokontany`. Le champ `idcommune` est utilisé dans le formulaire Fokontany ; `idfokontany` reste
-> à intégrer dans le formulaire Logement. Les tests serveur sont prévus à l’étape 11 de
+> `fokontany`. Le champ `idcommune` est utilisé dans le formulaire Fokontany ; `idfokontany` est intégré
+> au formulaire Logement avec gestion des coordonnées nulles. Les tests serveur sont prévus à l’étape 11 de
 > `todo-serveur.md`.
 
 ### Résultat attendu

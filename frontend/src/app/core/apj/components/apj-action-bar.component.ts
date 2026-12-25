@@ -33,8 +33,10 @@ import { ApjActionService } from '../services';
       button {
         font: inherit;
         padding: 0.55rem 0.85rem;
-        border: 0;
-        border-radius: 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: var(--forest, #003b1b);
+        color: #fff;
         cursor: pointer;
       }
       .danger {

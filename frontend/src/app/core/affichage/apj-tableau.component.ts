@@ -114,7 +114,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       select {
         font: inherit;
         padding: 0.45rem;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--line, #c0c9be);
         border-radius: 0.4rem;
       }
       .table-scroll {
@@ -127,7 +127,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       th,
       td {
         padding: 0.7rem;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e8ece8;
         text-align: left;
       }
       th.align-center,
@@ -144,10 +144,15 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         background: transparent;
         font: inherit;
         font-weight: 600;
+        color: #41504a;
         cursor: pointer;
       }
       th {
         font-weight: 600;
+        background: #edf2eb;
+        color: #41504a;
+        font-size: 11px;
+        text-transform: uppercase;
       }
       .actions {
         display: flex;
@@ -155,7 +160,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       }
       .empty {
         text-align: center;
-        color: #64748b;
+        color: var(--muted, #404941);
       }
       .pagination {
         display: flex;
@@ -163,6 +168,15 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         align-items: center;
         gap: 0.6rem;
         padding-top: 1rem;
+      }
+      .pagination button {
+        padding: 7px 10px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 5px;
+        background: var(--surface, #fff);
+        color: var(--ink, #191c19);
+        font: inherit;
+        cursor: pointer;
       }
     `,
   ],

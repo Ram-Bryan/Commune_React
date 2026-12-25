@@ -47,16 +47,30 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
     `
       :host {
         display: block;
-        max-width: 72rem;
-        margin: 0 auto;
-        padding: 2rem 1.25rem;
+        max-width: none;
+        margin: 0;
+        padding: 28px 28px 46px;
+        color: var(--ink, #191c19);
+        background: var(--paper, #f8faf4);
+      }
+      .heading {
+        display: flex;
+        align-items: flex-end;
+        margin: 0 0 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 32px;
+        line-height: 1.2;
+        letter-spacing: 0;
       }
       .page-card {
-        margin: 1rem 0;
-        padding: 1.25rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.65rem;
-        background: #fff;
+        margin: 0;
+        width: min(900px, 100%);
+        padding: 18px 22px;
+        border: 1px solid var(--line, #c0c9be);
+        border-radius: 7px;
+        background: var(--surface, #fff);
       }
       .error {
         color: #991b1b;
