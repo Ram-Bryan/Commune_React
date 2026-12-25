@@ -462,10 +462,14 @@ Le serveur sait recevoir un parent et ses lignes enfants dans un JSON clair, et 
 
 ### À faire
 
-- [ ] Vérifier que le backend a un moyen simple de lancer les tests.
-- [ ] Ajouter des tests ciblés sur l’API :
-  - [ ] `401` sans `UserEJB` en session ;
-  - [ ] ressource inconnue refusée ;
+- [x] Vérifier que le backend a un moyen simple de lancer les tests.
+  - [x] Script `backend/test-api.sh` pour les smoke-tests API locaux.
+- [x] Ajouter les smoke-tests ciblés sur l’API :
+  - [x] `401` sans `UserEJB` en session ;
+  - [x] ressource inconnue refusée ;
+  - [x] création/modification/suppression temporaire d’une commune ;
+  - [x] ligne maître/détail étrangère refusée ;
+  - [x] création temporaire maître/détail validée ;
   - [ ] scan `apj.resources=*` ;
   - [ ] registre explicite `apj.resources=communes,fokotany` ;
   - [ ] liste paginée ;

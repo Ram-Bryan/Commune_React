@@ -13,6 +13,8 @@ import { ActionMeta, ChampVue, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
 import { APJ_RESOURCE_REGISTRY } from './services';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
+import { acteMeta } from '../../features/commune/acte.meta';
+import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
 import { apjResourceGuard } from './apj-resource.guard';
 
 interface TestRow {
@@ -128,7 +130,11 @@ describe('APJ core', () => {
         provideRouter([]),
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [guardedResource, masterDetailResource, detailResource],
+          useValue: [
+            guardedResource,
+            masterDetailResource,
+            detailResource,
+          ],
         },
       ],
     });
@@ -441,6 +447,94 @@ describe('APJ core', () => {
     request.flush({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
     expect(resultat).toEqual({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
     fixture.destroy();
+  });
+
+  it('parcourt la liste et la fiche Acte via les endpoints génériques', () => {
+    const service = TestBed.inject(ApjResourceService);
+    let liste: unknown;
+    let fiche: unknown;
+
+    service.rechercher(acteMeta, {}, 1, 25).subscribe((value) => (liste = value));
+    const requestListe = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/actes' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '25',
+    );
+    requestListe.flush({
+      rows: [{ id: 'ACT001', idtypeacte: 'NAISSANCE', dateacte: '2010-01-20' }],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+    });
+    expect(liste).toBeTruthy();
+
+    service.obtenir(acteMeta, 'ACT001').subscribe((value) => (fiche = value));
+    const requestFiche = http.expectOne('/api/v1/apj/actes/ACT001');
+    expect(requestFiche.request.method).toBe('GET');
+    requestFiche.flush({
+      id: 'ACT001',
+      idtypeacte: 'NAISSANCE',
+      idcommune: 'COM001',
+      iddemandeur: 'PER001',
+      dateacte: '2010-01-20',
+      dateevenement: '2010-01-10',
+      idlogement: 'LOG001',
+      designation: null,
+    });
+    expect(fiche).toMatchObject({ id: 'ACT001', idtypeacte: 'NAISSANCE' });
+
+    let reponseMultiple: unknown;
+    service
+      .sauvegarderMaitreDetail(acteMeta, null, {
+        parent: {
+          idtypeacte: 'AUTRE',
+          idcommune: 'COM001',
+          iddemandeur: 'PER001',
+          dateacte: '2026-12-25',
+        },
+        lignesAjoutees: [{ idpersonne: 'PER001' }],
+        lignesModifiees: [],
+        lignesSupprimees: [],
+      })
+      .subscribe((value) => (reponseMultiple = value));
+    const requestMultiple = http.expectOne(
+      '/api/v1/apj/actes/actions/save-with-details',
+    );
+    expect(requestMultiple.request.method).toBe('POST');
+    expect(requestMultiple.request.body).toMatchObject({
+      lignesAjoutees: [{ idpersonne: 'PER001' }],
+    });
+    requestMultiple.flush({
+      parent: { id: 'ACT000011', idtypeacte: 'AUTRE' },
+      details: [{ id: 'APE000012', idacte: 'ACT000011', idpersonne: 'PER001' }],
+    });
+    expect(reponseMultiple).toMatchObject({
+      parent: { id: 'ACT000011' },
+      details: [{ idpersonne: 'PER001' }],
+    });
+  });
+
+  it('déclare le pilote Acte comme maître/détail avec ses lookups', () => {
+    const acte = acteMeta;
+    const personne = actePersonneMeta;
+
+    expect(acte.masterDetail).toEqual({
+      detailResource: 'acte-personne',
+      parentLinkField: 'idacte',
+      minRows: 1,
+    });
+    expect(acte.pages.insertMultiple?.detailFields).toContainEqual(
+      expect.objectContaining({ name: 'idpersonne', required: true }),
+    );
+    expect(
+      acte.fields.find((champ) => champ.name === 'idtypeacte')?.lookup?.resource,
+    ).toBe('types-actes');
+    expect(
+      acte.fields.find((champ) => champ.name === 'iddemandeur')?.lookup?.resource,
+    ).toBe('personnes');
+    expect(personne.fields.find((champ) => champ.name === 'idpersonne')?.lookup?.resource)
+      .toBe('personnes');
   });
 
   it('refuse une ressource inconnue, une capacité désactivée et un identifiant invalide', () => {

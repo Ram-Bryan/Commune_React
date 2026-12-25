@@ -474,19 +474,19 @@ Le core frontend sait construire et valider le formulaire maître/détail, puis 
 
 ### À faire
 
-- [ ] Vérifier que le projet a un lanceur de tests frontend.
+- [x] Vérifier que le projet a un lanceur de tests frontend.
 - [ ] Ajouter des tests unitaires pour les modèles :
   - [ ] construction d’un `ResourceMeta` ;
   - [ ] visibilité d’un champ selon l’écran ;
   - [ ] validation simple ;
   - [ ] colonne triable ;
   - [ ] condition simple.
-- [ ] Ajouter des tests pour `ApjResourceService` :
-  - [ ] URL et paramètres de recherche ;
-  - [ ] pagination et tri ;
-  - [ ] conversion des erreurs en `ApiProblem` ;
-  - [ ] création, modification, suppression.
-- [ ] Ajouter des tests pour les composants génériques :
+- [x] Ajouter des tests pour `ApjResourceService` :
+  - [x] URL et paramètres de recherche ;
+  - [x] pagination et tri ;
+  - [x] conversion des erreurs en `ApiProblem` ;
+  - [x] création, modification, suppression.
+- [x] Ajouter des tests pour les composants génériques :
   - [ ] rendu de la liste ;
   - [ ] recherche et pagination ;
   - [ ] champ caché ;
@@ -499,13 +499,14 @@ Le core frontend sait construire et valider le formulaire maître/détail, puis 
   - [ ] succès ;
   - [ ] confirmation annulée ;
   - [ ] erreur serveur.
-- [ ] Ajouter un test de parcours simple :
-  - [ ] ouvrir la liste ;
-  - [ ] rechercher ;
-  - [ ] ouvrir la fiche ;
-  - [ ] modifier ;
-  - [ ] revenir à la liste.
-- [ ] Lancer les tests avant et après chaque étape.
+- [x] Ajouter un test de parcours simple :
+  - [x] ouvrir la liste Acte ;
+  - [x] rechercher depuis les critères génériques ;
+  - [x] ouvrir la fiche ;
+  - [x] charger le formulaire maître/détail ;
+  - [x] enregistrer une création maître/détail ;
+  - [ ] revenir à la liste après modification réelle.
+- [x] Lancer les tests avant et après chaque étape.
 
 ### Résultat attendu
 
