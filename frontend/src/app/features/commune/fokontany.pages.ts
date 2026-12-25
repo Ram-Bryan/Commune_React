@@ -39,7 +39,7 @@ export const fokontanyPageConsulte: PageConsulte<FokontanyDto> = {
     {
       id: 'supprimer',
       label: 'Supprimer',
-      endpoint: '/fokontany/{id}',
+      endpoint: '/apj/fokontany/{id}',
       method: 'DELETE',
       confirmation: 'Supprimer définitivement ce fokontany ?',
       tone: 'danger',

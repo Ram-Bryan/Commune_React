@@ -389,7 +389,7 @@ describe('APJ core', () => {
     TestBed.inject(ApjResourceService)
       .creer(fokontanyMeta, payload!)
       .subscribe((value) => (resultat = value));
-    const request = http.expectOne('/api/v1/fokontany');
+    const request = http.expectOne('/api/v1/apj/fokontany');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ idcommune: 'COM02', nom: 'Quartier' });
     request.flush({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });

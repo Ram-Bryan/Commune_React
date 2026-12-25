@@ -9,7 +9,7 @@ import {
 export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
   name: 'fokontany',
   label: 'Fokontany',
-  endpoint: '/fokontany',
+  endpoint: '/apj/fokontany',
   capabilities: {
     list: true,
     read: true,

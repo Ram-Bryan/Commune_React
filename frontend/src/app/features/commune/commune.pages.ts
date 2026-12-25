@@ -35,7 +35,7 @@ export const communePageConsulte: PageConsulte<CommuneDto> = {
     {
       id: 'supprimer',
       label: 'Supprimer',
-      endpoint: '/communes/{id}',
+      endpoint: '/apj/communes/{id}',
       method: 'DELETE',
       confirmation: 'Supprimer définitivement cette commune ?',
       tone: 'danger',

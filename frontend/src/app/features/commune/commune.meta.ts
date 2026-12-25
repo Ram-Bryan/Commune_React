@@ -28,7 +28,7 @@ export const communeFields = [
 export const communeMeta: ResourceMeta<CommuneDto> = {
   name: 'commune',
   label: 'Commune',
-  endpoint: '/communes',
+  endpoint: '/apj/communes',
   capabilities: {
     list: true,
     read: true,

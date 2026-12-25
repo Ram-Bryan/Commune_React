@@ -80,17 +80,17 @@ Ne pas confondre avec le `CommuneService` côté Angular.
 
 ### À faire
 
-- [ ] Décider du fichier de configuration :
+- [x] Décider du fichier de configuration :
   - [ ] réutiliser `backend/src/main/resources/apj.properties` ;
   - [ ] ou créer un fichier dédié `apj.resources.properties`.
-- [ ] Ajouter la propriété :
+- [x] Ajouter la propriété :
   - [ ] `apj.resources=*`.
-- [ ] Définir le préfixe d’API :
+- [x] Définir le préfixe d’API :
   - [ ] `/api/v1/apj/*`.
-- [ ] Définir les formats JSON communs :
+- [x] Définir les formats JSON communs :
   - [ ] liste paginée : `rows`, `page`, `pageSize`, `total` ;
   - [ ] erreur : `status`, `title`, `detail`, `errors`.
-- [ ] Définir les codes HTTP simples :
+- [x] Définir les codes HTTP simples :
   - [ ] `200` lecture / modification ;
   - [ ] `201` création ;
   - [ ] `400` données invalides ;
@@ -99,7 +99,7 @@ Ne pas confondre avec le `CommuneService` côté Angular.
   - [ ] `404` ressource ou id inconnu ;
   - [ ] `409` conflit (par exemple suppression bloquée par `controlerDelete`) ;
   - [ ] `500` erreur imprévue.
-- [ ] Définir comment un nom d’URL devient une classe du modèle :
+- [x] Définir comment un nom d’URL devient une classe du modèle :
   - [ ] règle claire et fixe, par exemple `communes` → `commune.Commune` ;
   - [ ] construire un registre au démarrage ;
   - [ ] ne jamais charger une classe à partir d’un nom fourni par le navigateur.
@@ -114,11 +114,11 @@ Le contrat HTTP est fixé avant d’écrire le servlet. Le frontend et le backen
 
 ### À faire
 
-- [ ] Créer `backend/src/main/java/commune/api/ApjServlet.java`.
-- [ ] Déclarer `ApjServlet` dans `backend/src/main/webapp/WEB-INF/web.xml` :
-  - [ ] `servlet-name` ;
-  - [ ] `servlet-class` ;
-  - [ ] `url-pattern` = `/api/v1/apj/*`.
+- [x] Créer `backend/src/main/java/commune/api/ApjServlet.java`.
+- [x] Déclarer `ApjServlet` dans `backend/src/main/webapp/WEB-INF/web.xml` :
+  - [x] `servlet-name` ;
+  - [x] `servlet-class` ;
+  - [x] `url-pattern` = `/api/v1/apj/*`.
 - [ ] Au démarrage (`init`), scanner le paquet `commune` :
   - [ ] garder seulement les classes qui étendent `ClassMAPTable` ;
   - [ ] ignorer les classes abstraites ;
@@ -143,10 +143,10 @@ Une seule route `/api/v1/apj/*` sert toutes les ressources autorisées. Ajouter 
 
 ### À faire
 
-- [ ] Dans `ApjServlet`, récupérer l’utilisateur une fois par requête :
-  - [ ] `UserEJB u = (UserEJB) request.getSession().getAttribute("u")`.
-- [ ] Si `u` est absent :
-  - [ ] répondre `401` avec `ApiProblem` ;
+- [x] Dans `ApjServlet`, récupérer l’utilisateur une fois par requête :
+  - [x] `UserEJBBean u = SessionApj.exiger(req)`.
+- [x] Si `u` est absent :
+  - [x] répondre `401` avec `ApiProblem` ;
   - [ ] ne pas continuer sans utilisateur.
 - [ ] En développement local seulement :
   - [ ] autoriser éventuellement un `new UserEJBBean()` de secours ;
@@ -169,19 +169,19 @@ Une seule route `/api/v1/apj/*` sert toutes les ressources autorisées. Ajouter 
 
 ### À faire
 
-- [ ] Définir les routes de base :
-  - [ ] `GET /api/v1/apj/{resource}` : liste paginée ;
-  - [ ] `GET /api/v1/apj/{resource}/{id}` : fiche ;
-  - [ ] `POST /api/v1/apj/{resource}` : création ;
-  - [ ] `PUT` ou `PATCH /api/v1/apj/{resource}/{id}` : modification ;
-  - [ ] `DELETE /api/v1/apj/{resource}/{id}` : suppression.
-- [ ] Pour chaque route :
-  - [ ] vérifier que `{resource}` est dans le registre autorisé ;
-  - [ ] créer l’objet du modèle avec son constructeur vide ;
-  - [ ] remplir seulement les champs autorisés depuis le JSON ;
-  - [ ] refuser les champs inconnus ou non modifiables ;
-  - [ ] pour modifier ou supprimer : charger d’abord l’objet par son id ;
-  - [ ] appeler `UserEJB` ;
+- [x] Définir les routes de base :
+  - [x] `GET /api/v1/apj/{resource}` : liste paginée ;
+  - [x] `GET /api/v1/apj/{resource}/{id}` : fiche ;
+  - [x] `POST /api/v1/apj/{resource}` : création ;
+  - [x] `PUT` ou `PATCH /api/v1/apj/{resource}/{id}` : modification ;
+  - [x] `DELETE /api/v1/apj/{resource}/{id}` : suppression.
+- [x] Pour chaque route :
+  - [x] vérifier que `{resource}` est dans le registre autorisé ;
+  - [x] créer l’objet du modèle avec son constructeur vide ;
+  - [x] remplir seulement les champs autorisés depuis le JSON ;
+  - [x] refuser les champs inconnus ou non modifiables ;
+  - [x] pour modifier ou supprimer : charger d’abord l’objet par son id ;
+  - [x] appeler `UserEJB` ;
   - [ ] convertir l’objet retourné en JSON simple.
 - [ ] Utiliser les méthodes existantes de `UserEJB` :
   - [ ] `u.createObject(objet)` ;
@@ -213,11 +213,11 @@ Le CRUD générique passe par les modèles et `UserEJB`. Le servlet ne contient 
 
 ### À faire
 
-- [ ] Créer un petit utilitaire commun pour écrire :
-  - [ ] un objet JSON ;
-  - [ ] une liste paginée `PageResult` ;
-  - [ ] une erreur `ApiProblem` ;
-  - [ ] la conversion exception → réponse HTTP.
+- [x] Créer un petit utilitaire commun pour écrire :
+  - [x] un objet JSON ;
+  - [x] une liste paginée `PageResult` ;
+  - [x] une erreur `ApiProblem` ;
+  - [x] la conversion exception → réponse HTTP.
 - [ ] Réutiliser `ApiProblem` et `ApiException` existants si possible :
   - [ ] les déplacer dans un package commun si besoin.
 - [ ] Format liste :

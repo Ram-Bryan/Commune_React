@@ -49,6 +49,15 @@
         <url-pattern>/api/v1/apj/lookups/*</url-pattern>
     </servlet-mapping>
 
+    <servlet>
+        <servlet-name>apjApiServlet</servlet-name>
+        <servlet-class>commune.api.ApjServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>apjApiServlet</servlet-name>
+        <url-pattern>/api/v1/apj/*</url-pattern>
+    </servlet-mapping>
+
     <absolute-ordering>
         <name>apjconfig</name>
     </absolute-ordering>
