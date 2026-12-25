@@ -32,6 +32,15 @@
     </servlet-mapping>
 
     <servlet>
+        <servlet-name>fokontanyApiServlet</servlet-name>
+        <servlet-class>commune.api.FokontanyServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>fokontanyApiServlet</servlet-name>
+        <url-pattern>/api/v1/fokontany/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
         <servlet-name>lookupApiServlet</servlet-name>
         <servlet-class>commune.api.LookupServlet</servlet-class>
     </servlet>

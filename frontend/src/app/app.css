@@ -20,6 +20,16 @@
   margin-right: auto;
 }
 
+.app-toolbar nav {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.app-toolbar a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
 .app-toolbar p {
   margin: 0;
   color: #991b1b;

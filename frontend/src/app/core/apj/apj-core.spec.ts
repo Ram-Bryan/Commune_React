@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
@@ -7,6 +8,7 @@ import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { ActionMeta, ChampVue, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
+import { fokontanyMeta } from '../../features/commune/fokontany.meta';
 
 interface TestRow {
   id: string;
@@ -285,5 +287,40 @@ describe('APJ core', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('préremplit le lookup commune en modification et soumet la nouvelle clé', () => {
+    const fixture = TestBed.createComponent(ApjFormulaireComponent);
+    fixture.componentRef.setInput('resource', fokontanyMeta);
+    fixture.componentRef.setInput('champs', fokontanyMeta.pages.insert!.form.fields);
+    fixture.componentRef.setInput('valeurs', {
+      id: 'FOK01',
+      idcommune: 'COM01',
+      communelib: 'Commune initiale',
+      nom: 'Quartier',
+    });
+    fixture.detectChanges(false);
+
+    const lookupDebug = fixture.debugElement.query(By.directive(ApjLookupComponent));
+    const lookup = lookupDebug.componentInstance as ApjLookupComponent;
+    expect(lookup.texte).toBe('Commune initiale');
+    lookup.selectionner({ value: 'COM02', label: 'Nouvelle commune' });
+    expect(fixture.componentInstance.form.controls['idcommune'].value).toBe('COM02');
+
+    let payload: Record<string, unknown> | undefined;
+    fixture.componentInstance.enregistrer.subscribe((value) => (payload = value));
+    fixture.componentInstance.soumettre();
+    expect(payload).toEqual({ idcommune: 'COM02', nom: 'Quartier' });
+
+    let resultat: { id: string; idcommune: string; nom: string } | undefined;
+    TestBed.inject(ApjResourceService)
+      .creer(fokontanyMeta, payload!)
+      .subscribe((value) => (resultat = value));
+    const request = http.expectOne('/api/v1/fokontany');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ idcommune: 'COM02', nom: 'Quartier' });
+    request.flush({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
+    expect(resultat).toEqual({ id: 'FOK01', idcommune: 'COM02', nom: 'Quartier' });
+    fixture.destroy();
   });
 });
