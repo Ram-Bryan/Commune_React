@@ -78,6 +78,17 @@ export const logementMeta: ResourceMeta<LogementDto> = {
         { name: 'latitude', order: 5 },
         { name: 'nombrepersonnes', label: 'Occupants actuels', order: 6 },
       ],
+      lists: [
+        {
+          title: 'Liste des occupants actuels',
+          emptyMessage: 'Aucun occupant actuel pour ce logement.',
+          items: (logement) =>
+            (logement.occupants ?? []).map((occupant) => ({
+              label: occupant.personne,
+              detail: occupant.idpersonne,
+            })),
+        },
+      ],
       returnHref: '/apj/logements',
       editHref: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}/modifier`,
       actions: [

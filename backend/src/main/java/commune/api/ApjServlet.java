@@ -87,6 +87,58 @@ public class ApjServlet extends HttpServlet {
         }
     }
 
+    private static LogementLib lireLogementLibDirect(Connection connection, String id)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, idfokontany, nom, longitude, latitude, fokontanylib, "
+                        + "idcommune, communelib, nombrepersonnes "
+                        + "FROM logement_lib WHERE id = ?")) {
+            statement.setString(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) return null;
+                LogementLib logement;
+                try {
+                    logement = new LogementLib();
+                } catch (Exception e) {
+                    throw new SQLException("Impossible de créer le modèle LogementLib.", e);
+                }
+                logement.setId(result.getString("id"));
+                logement.setIdfokontany(result.getString("idfokontany"));
+                logement.setNom(result.getString("nom"));
+                double longitude = result.getDouble("longitude");
+                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
+                double latitude = result.getDouble("latitude");
+                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
+                logement.setFokontanylib(result.getString("fokontanylib"));
+                logement.setIdcommune(result.getString("idcommune"));
+                logement.setCommunelib(result.getString("communelib"));
+                logement.setNombrepersonnes(result.getInt("nombrepersonnes"));
+                return logement;
+            }
+        }
+    }
+
+    private static JsonArray lireOccupantsActuels(Connection connection, String idlogement)
+            throws SQLException {
+        JsonArray occupants = new JsonArray();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT idpersonne, nom, prenom, personne FROM residence_actuelle "
+                        + "WHERE idlogement = ? ORDER BY LOWER(nom), LOWER(prenom), idpersonne")) {
+            statement.setString(1, idlogement);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    JsonObject occupant = new JsonObject();
+                    occupant.addProperty("idpersonne", result.getString("idpersonne"));
+                    occupant.addProperty("nom", result.getString("nom"));
+                    occupant.addProperty("prenom", result.getString("prenom"));
+                    occupant.addProperty("personne", result.getString("personne"));
+                    occupants.add(occupant);
+                }
+            }
+        }
+        return occupants;
+    }
+
     private static Map<String, ResourceDefinition> creerRessources() {
         Map<String, ResourceDefinition> ressources =
                 new LinkedHashMap<String, ResourceDefinition>();
@@ -525,26 +577,17 @@ public class ApjServlet extends HttpServlet {
             throws Exception {
         if (resource.modele.creer() instanceof Logement) {
             ApjRestService service = new ApjRestService(utilisateur);
-            LogementLib logement = service.dansTransaction(connection -> {
-                Logement base = lireLogementDirect(connection, id);
-                if (base == null) return null;
-                LogementLib detail;
-                try {
-                    detail = new LogementLib();
-                } catch (Exception e) {
-                    throw new SQLException("Impossible de charger LogementLib.", e);
-                }
-                detail.setId(base.getId());
-                detail.setIdfokontany(base.getIdfokontany());
-                detail.setNom(base.getNom());
-                detail.setLongitude(base.getLongitude());
-                detail.setLatitude(base.getLatitude());
-                return detail;
+            JsonObject logement = service.dansTransaction(connection -> {
+                LogementLib detail = lireLogementLibDirect(connection, id);
+                if (detail == null) return null;
+                JsonObject json = versJson(detail);
+                json.add("occupants", lireOccupantsActuels(connection, id));
+                return json;
             });
             if (logement == null) {
                 throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
             }
-            ecrireJson(resp, HttpServletResponse.SC_OK, versJson(logement));
+            ecrireJson(resp, HttpServletResponse.SC_OK, logement);
             return;
         }
         ApjRestService service = new ApjRestService(utilisateur);

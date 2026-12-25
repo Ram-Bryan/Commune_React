@@ -35,7 +35,29 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
           <a [routerLink]="hrefModification(row)">Modifier</a>
         }
       </header>
-      <section class="page-card"><apj-fiche [champs]="champs(row)" /></section>
+      <section class="page-card">
+        <apj-fiche [champs]="champs(row)" />
+        @for (liste of page.lists ?? []; track liste.title) {
+          @let items = liste.items(row);
+          <section class="detail-list" [attr.aria-label]="liste.title">
+            <h2>{{ liste.title }}</h2>
+            @if (items.length) {
+              <ul>
+                @for (item of items; track item.detail ?? item.label) {
+                  <li>
+                    <span>{{ item.label }}</span>
+                    @if (item.detail) {
+                      <small>{{ item.detail }}</small>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p>{{ liste.emptyMessage }}</p>
+            }
+          </section>
+        }
+      </section>
       <apj-action-bar
         [actions]="actions"
         [ligne]="row"
@@ -60,6 +82,32 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
         border: 1px solid var(--line, #c0c9be);
         border-radius: 7px;
         background: var(--surface, #fff);
+      }
+      .detail-list {
+        margin-top: 24px;
+        border-top: 1px solid var(--line, #c0c9be);
+      }
+      .detail-list h2 {
+        margin: 18px 0 10px;
+        font-size: 1.05rem;
+      }
+      .detail-list ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .detail-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line, #c0c9be);
+      }
+      .detail-list small {
+        color: var(--muted, #404941);
+      }
+      .detail-list p {
+        color: var(--muted, #404941);
       }
       .error {
         color: #991b1b;

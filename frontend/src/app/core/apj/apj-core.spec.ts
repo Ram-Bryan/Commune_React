@@ -556,6 +556,23 @@ describe('APJ core', () => {
       logementMeta.fields.find((champ) => champ.name === 'idfokontany')?.lookup?.resource,
     ).toBe('fokontany');
     expect(
+      logementMeta.pages.consulte?.lists?.[0].items({
+        id: 'LOG001',
+        idfokontany: 'FOK001',
+        nom: 'Maison',
+        longitude: null,
+        latitude: null,
+        occupants: [
+          {
+            idpersonne: 'PER001',
+            nom: 'Rabe',
+            prenom: 'Jean',
+            personne: 'Rabe Jean',
+          },
+        ],
+      }),
+    ).toEqual([{ label: 'Rabe Jean', detail: 'PER001' }]);
+    expect(
       logementMeta.fields.find((champ) => champ.name === 'longitude')?.validations,
     ).toEqual(
       expect.arrayContaining([

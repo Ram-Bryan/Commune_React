@@ -170,6 +170,20 @@ if value.get("longitude") is not None or value.get("latitude") is not None:
     raise SystemExit("Les coordonnées Logement doivent rester nulles")
 PY
 
+logement_detail="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/logements/$logement_id"
+)"
+python3 - "$logement_detail" <<'PY'
+import json
+import sys
+value = json.loads(sys.argv[1])
+if value.get("nombrepersonnes") != 0:
+    raise SystemExit("La fiche Logement doit exposer le nombre d'occupants actuels")
+if value.get("occupants") != []:
+    raise SystemExit("La fiche Logement doit exposer une liste vide sans occupant")
+PY
+
 logement_invalid_status="$(
   curl -sS -o /dev/null -w '%{http_code}' -b "$COOKIE" \
     -X PUT \

@@ -112,9 +112,16 @@ export interface PageRecherche<T extends object = Record<string, unknown>> {
 export interface PageConsulte<T extends object = Record<string, unknown>> {
   title: string | ((row: T) => string);
   fields: readonly ChampVue[];
+  lists?: readonly ListeConsulte<T>[];
   actions?: readonly ActionMeta<T>[];
   returnHref?: string;
   editHref?: string | ((row: T) => string);
+}
+
+export interface ListeConsulte<T extends object = Record<string, unknown>> {
+  title: string;
+  emptyMessage: string;
+  items: (row: T) => readonly { label: string; detail?: string }[];
 }
 
 export interface PageInsert {

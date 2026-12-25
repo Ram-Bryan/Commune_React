@@ -45,6 +45,13 @@ export interface LogementDto {
   idcommune?: string;
   communelib?: string;
   nombrepersonnes?: number;
+  occupants?: readonly OccupantLogementDto[];
+}
+export interface OccupantLogementDto {
+  idpersonne: string;
+  nom: string;
+  prenom: string;
+  personne: string;
 }
 export interface LogementWrite {
   idfokontany: string;
