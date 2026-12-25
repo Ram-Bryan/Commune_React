@@ -13,6 +13,11 @@ import commune.Commune;
 import commune.CommuneLib;
 import commune.Fokontany;
 import commune.FokontanyLib;
+import commune.Acte;
+import commune.ActePersonne;
+import commune.ActePersonneLib;
+import bean.ClassFille;
+import bean.ClassMere;
 import user.AuthException;
 import user.UserEJBBean;
 
@@ -137,6 +142,44 @@ public class ApjServlet extends HttpServlet {
                 new String[]{"idcommune", "nom"},
                 new String[]{"nom", "idcommune"}));
 
+        ressources.put("actes", new ResourceDefinition(
+                new ModeleFactory() {
+                    public ClassMAPTable creer() throws Exception {
+                        return new Acte();
+                    }
+                },
+                new FiltreFactory() {
+                    public ClassMAPTable creer() throws Exception {
+                        return new Acte();
+                    }
+                },
+                new ChampWriter() {
+                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
+                        String idtypeacte = body.chaineObligatoire("idtypeacte");
+                        String idcommune = body.chaineObligatoire("idcommune");
+                        String iddemandeur = body.chaineObligatoire("iddemandeur");
+                        java.sql.Date dateacte = body.dateObligatoire("dateacte");
+                        java.sql.Date dateevenement = body.dateNullable("dateevenement");
+                        String idlogement = body.chaineNullable("idlogement");
+                        String designation = body.chaineNullable("designation");
+                        body.verifier();
+
+                        Acte acte = (Acte) cible;
+                        acte.setIdtypeacte(idtypeacte.trim());
+                        acte.setIdcommune(idcommune.trim());
+                        acte.setIddemandeur(iddemandeur.trim());
+                        acte.setDateacte(dateacte);
+                        acte.setDateevenement(dateevenement);
+                        acte.setIdlogement(idlogement == null ? null : idlogement.trim());
+                        acte.setDesignation(designation == null ? null : designation.trim());
+                    }
+                },
+                new String[]{
+                    "idtypeacte", "idcommune", "iddemandeur", "dateacte",
+                    "dateevenement", "idlogement", "designation"
+                },
+                new String[]{"idtypeacte", "idcommune", "iddemandeur"}));
+
         return Collections.unmodifiableMap(ressources);
     }
 
@@ -147,8 +190,10 @@ public class ApjServlet extends HttpServlet {
                     ResourceDefinition resource) throws Exception {
                 if (route.id == null) {
                     rechercher(req, resp, utilisateur, resource);
-                } else if (route.resteAction != null) {
+                } else if (route.action != null) {
                     throw ApiException.introuvable("Route APJ inconnue.");
+                } else if ("actes".equals(route.resource)) {
+                    obtenirMaîtreDetail(req, resp, utilisateur, route.id);
                 } else {
                     obtenir(req, resp, utilisateur, resource, route.id);
                 }
@@ -161,7 +206,15 @@ public class ApjServlet extends HttpServlet {
         executer(req, resp, new Action() {
             public void executer(UserEJBBean utilisateur, Route route,
                     ResourceDefinition resource) throws Exception {
-                if (route.id != null) {
+                if ("save-with-details".equals(route.action)) {
+                    if (!"actes".equals(route.resource)) {
+                        throw ApiException.requeteInvalide(
+                                "Cette ressource ne prend pas en charge save-with-details.");
+                    }
+                    sauverAvecDetails(req, resp, utilisateur, route.id);
+                    return;
+                }
+                if (route.id != null || route.action != null) {
                     throw ApiException.methodeNonAutorisee(req.getMethod());
                 }
                 creer(req, resp, utilisateur, resource);
@@ -203,12 +256,12 @@ public class ApjServlet extends HttpServlet {
     private static class Route {
         private final String resource;
         private final String id;
-        private final String resteAction;
+        private final String action;
 
-        Route(String resource, String id, String resteAction) {
+        Route(String resource, String id, String action) {
             this.resource = resource;
             this.id = id;
-            this.resteAction = resteAction;
+            this.action = action;
         }
     }
 
@@ -244,17 +297,31 @@ public class ApjServlet extends HttpServlet {
             throw ApiException.introuvable("Ressource APJ inconnue.");
         }
         String[] segments = path.substring(1).split("/");
-        if (segments.length < 1 || segments.length > 3) {
+        if (segments.length < 1 || segments.length > 4) {
             throw ApiException.introuvable("Route APJ inconnue.");
         }
         String resource = segments[0];
-        String id = segments.length >= 2 && !segments[1].isEmpty()
-                ? decoderSegment(segments[1]) : null;
-        String reste = segments.length == 3 ? segments[2] : null;
+        String id = null;
+        String action = null;
+        if (segments.length >= 2 && !segments[1].isEmpty()
+                && !"actions".equals(segments[1])) {
+            id = decoderSegment(segments[1]);
+        }
+        if (segments.length == 3 && "actions".equals(segments[1])) {
+            action = segments[2];
+        } else if (segments.length == 4
+                && "actions".equals(segments[2])) {
+            action = segments[3];
+        } else if (segments.length == 3) {
+            throw ApiException.introuvable("Route APJ inconnue.");
+        } else if (segments.length == 4
+                && (!"actions".equals(segments[2]) || segments[3].isEmpty())) {
+            throw ApiException.introuvable("Route APJ inconnue.");
+        }
         if (id != null && !id.matches("[A-Za-z0-9-]{1,128}")) {
             throw ApiException.requeteInvalide("Identifiant APJ invalide.");
         }
-        return new Route(resource, id, reste);
+        return new Route(resource, id, action);
     }
 
     private void rechercher(HttpServletRequest req, HttpServletResponse resp,
@@ -309,6 +376,141 @@ public class ApjServlet extends HttpServlet {
             throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
         }
         ecrireJson(resp, HttpServletResponse.SC_OK, versJson(objet));
+    }
+
+    private void obtenirMaîtreDetail(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, String id) throws Exception {
+        ApjRestService service = new ApjRestService(utilisateur);
+        JsonObject response = service.dansTransaction(connection -> {
+            Acte filtre = new Acte();
+            ClassMAPTable objet = service.obtenir(filtre, id, connection);
+            if (objet == null) {
+                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+            }
+            JsonArray details = lireDetails(connection, service, id);
+            JsonObject body = new JsonObject();
+            body.add("parent", versJson(objet));
+            body.add("details", details);
+            return body;
+        });
+        ecrireJson(resp, HttpServletResponse.SC_OK, response);
+    }
+
+    private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, String id) throws Exception {
+        JsonObject payload = lireCorps(req);
+        for (Map.Entry<String, JsonElement> entree : payload.entrySet()) {
+            if (!"parent".equals(entree.getKey())
+                    && !"lignesAjoutees".equals(entree.getKey())
+                    && !"lignesModifiees".equals(entree.getKey())
+                    && !"lignesSupprimees".equals(entree.getKey())) {
+                throw ApiException.validation(Collections.singletonMap(
+                        entree.getKey(),
+                        Collections.singletonList("Champ non autorisé.")));
+            }
+        }
+        JsonObject parent = objetObligatoire(payload, "parent");
+        JsonArray ajoutees = tableau(payload, "lignesAjoutees");
+        JsonArray modifiees = tableau(payload, "lignesModifiees");
+        JsonArray supprimees = tableau(payload, "lignesSupprimees");
+
+        ResourceDefinition resource = RESSOURCES.get("actes");
+        RequeteJson parentBody = new RequeteJson(
+                parent, resource.champsEcriture.toArray(new String[0]));
+
+        ApjRestService service = new ApjRestService(utilisateur);
+        try {
+            JsonObject response = service.dansTransaction(connection -> {
+                Acte acte;
+                ActePersonne[] filles;
+                if (id == null) {
+                    acte = new Acte();
+                    resource.ecriture.appliquer(acte, parentBody);
+                    parentBody.verifier();
+                    filles = construireAjouts(ajoutees);
+                    ClassMAPTable resultat = cast(
+                            service.creerAvecFilles(acte, "idacte", filles, connection));
+                    JsonArray details = lireDetails(connection, service, resultat.getTuppleID());
+                    JsonObject body = new JsonObject();
+                    body.add("parent", versJson(resultat));
+                    body.add("details", details);
+                    return body;
+                }
+
+                ClassMAPTable existant = service.obtenir(new Acte(), id, connection);
+                if (existant == null) {
+                    throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+                }
+                acte = (Acte) existant;
+                resource.ecriture.appliquer(acte, parentBody);
+                parentBody.verifier();
+
+                java.util.Set<String> idsSupprimes = lireIds(supprimees);
+                java.util.Map<String, String> modifications = lireModifications(modifiees);
+                ActePersonne[] existantes = lireLignesActe(connection, service, id);
+                java.util.List<ActePersonne> conservées =
+                        new java.util.ArrayList<ActePersonne>();
+                java.util.Set<String> idsExistants = new java.util.HashSet<String>();
+
+                for (ActePersonne ligne : existantes) {
+                    String ligneId = ligne.getTuppleID();
+                    idsExistants.add(ligneId);
+                    if (idsSupprimes.contains(ligneId)) continue;
+                    String idPersonne = modifications.get(ligneId);
+                    if (idPersonne != null) {
+                        ligne.setIdpersonne(idPersonne);
+                    }
+                    conservées.add(ligne);
+                }
+                for (String ligneId : idsSupprimes) {
+                    if (!idsExistants.contains(ligneId)) {
+                        throw ApiException.requeteInvalide(
+                                "La ligne supprimée \"" + ligneId + "\" n'appartient pas à cet acte.");
+                    }
+                }
+                for (String ligneId : modifications.keySet()) {
+                    if (!idsExistants.contains(ligneId)) {
+                        throw ApiException.requeteInvalide(
+                                "La ligne modifiée \"" + ligneId + "\" n'appartient pas à cet acte.");
+                    }
+                }
+
+                for (JsonElement element : ajoutees) {
+                    if (!element.isJsonObject()) {
+                        throw ApiException.requeteInvalide(
+                                "Chaque ligne ajoutée doit être un objet JSON.");
+                    }
+                    RequeteJson ligneBody = new RequeteJson(
+                            element.getAsJsonObject(), "idpersonne");
+                    String idPersonne = ligneBody.chaineObligatoire("idpersonne");
+                    ligneBody.verifier();
+                    ActePersonne ligne = new ActePersonne();
+                    ligne.setIdpersonne(idPersonne.trim());
+                    conservées.add(ligne);
+                }
+
+                filles = conservées.toArray(new ActePersonne[conservées.size()]);
+                ClassMAPTable resultat = cast(
+                        service.modifierAvecFilles(acte, "idacte", filles, connection));
+                JsonArray details = lireDetails(connection, service, id);
+                JsonObject body = new JsonObject();
+                body.add("parent", versJson(resultat));
+                body.add("details", details);
+                return body;
+            });
+            ecrireJson(resp,
+                    id == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK,
+                    response);
+        } catch (ValidationException e) {
+            throw validation(e);
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            if (ApjRestService.estValidation(e)) {
+                throw validation(e);
+            }
+            throw e;
+        }
     }
 
     private void creer(HttpServletRequest req, HttpServletResponse resp,
@@ -408,6 +610,111 @@ public class ApjServlet extends HttpServlet {
         resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
     }
 
+    private static JsonObject objetObligatoire(JsonObject payload, String champ)
+            throws ApiException {
+        JsonElement element = payload.get(champ);
+        if (element == null || element.isJsonNull() || !element.isJsonObject()) {
+            throw ApiException.validation(Collections.singletonMap(
+                    champ, Collections.singletonList("Le champ " + champ + " doit être un objet.")));
+        }
+        return element.getAsJsonObject();
+    }
+
+    private static JsonArray tableau(JsonObject payload, String champ) throws ApiException {
+        JsonElement element = payload.get(champ);
+        if (element == null) return new JsonArray();
+        if (!element.isJsonArray()) {
+            throw ApiException.validation(Collections.singletonMap(
+                    champ, Collections.singletonList("Le champ " + champ + " doit être un tableau.")));
+        }
+        return element.getAsJsonArray();
+    }
+
+    private static ActePersonne[] construireAjouts(JsonArray ajoutees) throws Exception {
+        java.util.List<ActePersonne> resultats = new java.util.ArrayList<ActePersonne>();
+        for (JsonElement element : ajoutees) {
+            if (!element.isJsonObject()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque ligne ajoutée doit être un objet JSON.");
+            }
+            RequeteJson ligneBody = new RequeteJson(
+                    element.getAsJsonObject(), "idpersonne");
+            String idPersonne = ligneBody.chaineObligatoire("idpersonne");
+            ligneBody.verifier();
+            ActePersonne ligne = new ActePersonne();
+            ligne.setIdpersonne(idPersonne.trim());
+            resultats.add(ligne);
+        }
+        return resultats.toArray(new ActePersonne[resultats.size()]);
+    }
+
+    private static java.util.Set<String> lireIds(JsonArray supprimees) throws ApiException {
+        java.util.Set<String> ids = new java.util.LinkedHashSet<String>();
+        for (JsonElement element : supprimees) {
+            if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isString()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque identifiant supprimé doit être une chaîne.");
+            }
+            String id = element.getAsString();
+            if (!id.matches("[A-Za-z0-9-]{1,128}")) {
+                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private static java.util.Map<String, String> lireModifications(JsonArray modifiees)
+            throws ApiException {
+        java.util.Map<String, String> modifications =
+                new java.util.LinkedHashMap<String, String>();
+        for (JsonElement element : modifiees) {
+            if (!element.isJsonObject()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque ligne modifiée doit être un objet JSON.");
+            }
+            RequeteJson ligneBody = new RequeteJson(
+                    element.getAsJsonObject(), "id", "idpersonne");
+            String id = ligneBody.chaineObligatoire("id");
+            String idPersonne = ligneBody.chaineObligatoire("idpersonne");
+            ligneBody.verifier();
+            if (!id.matches("[A-Za-z0-9-]{1,128}")) {
+                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+            }
+            modifications.put(id.trim(), idPersonne.trim());
+        }
+        return modifications;
+    }
+
+    private static ActePersonne[] lireLignesActe(Connection connection,
+            ApjRestService service, String idActe) throws Exception {
+        ActePersonne filtre = new ActePersonne();
+        filtre.setIdacte(idActe);
+        Object[] objets = service.rechercherTout(filtre, connection);
+        java.util.List<ActePersonne> lignes = new java.util.ArrayList<ActePersonne>();
+        if (objets != null) {
+            for (Object objet : objets) {
+                if (objet instanceof ActePersonne) {
+                    lignes.add((ActePersonne) objet);
+                }
+            }
+        }
+        return lignes.toArray(new ActePersonne[lignes.size()]);
+    }
+
+    private static JsonArray lireDetails(Connection connection,
+            ApjRestService service, String idActe) throws Exception {
+        JsonArray details = new JsonArray();
+        for (ActePersonne ligne : lireLignesActe(connection, service, idActe)) {
+            JsonObject json = new JsonObject();
+            json.addProperty("id", ligne.getTuppleID());
+            json.addProperty("idacte", ligne.getIdacte());
+            json.addProperty("idpersonne", ligne.getIdpersonne());
+            details.add(json);
+        }
+        return details;
+    }
+
     private static void setEchappe(ClassMAPTable modele, String champ, String valeur)
             throws Exception {
         modele.setValChamp(champ, valeur.replace("'", "''"));
@@ -428,6 +735,19 @@ public class ApjServlet extends HttpServlet {
                 json.addProperty("communelib", detail.getCommunelib());
                 json.addProperty("nombrelogements", detail.getNombrelogements());
             }
+        }
+        if (modele instanceof Acte) {
+            Acte acte = (Acte) modele;
+            json.addProperty("idtypeacte", acte.getIdtypeacte());
+            json.addProperty("idcommune", acte.getIdcommune());
+            json.addProperty("iddemandeur", acte.getIddemandeur());
+            json.addProperty("dateacte",
+                    acte.getDateacte() == null ? null : acte.getDateacte().toString());
+            json.addProperty("dateevenement",
+                    acte.getDateevenement() == null ? null : acte.getDateevenement().toString());
+            json.addProperty("idlogement", acte.getIdlogement());
+            json.addProperty("designation", acte.getDesignation());
+            json.addProperty("montant", acte.getMontant());
         }
         return json;
     }

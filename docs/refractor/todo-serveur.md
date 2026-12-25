@@ -416,39 +416,41 @@ La liste blanche existe des deux côtés. Le serveur reste la vraie sécurité.
 
 ### À faire
 
-- [ ] Utiliser les méthodes déjà présentes dans `UserEJB` :
-  - [ ] `createObjectMultiple(...)` ;
-  - [ ] `updateObjectMultiple(...)` ;
+- [x] Utiliser les méthodes déjà présentes dans `UserEJB` :
+  - [x] `createObjectMultiple(...)` ;
+  - [x] `updateObjectMultiple(...)` ;
   - [ ] `deleteObjectMultiple(...)`.
-- [ ] Déclarer côté serveur les relations maître / détail autorisées :
-  - [ ] classe parente (`ClassMere`) ;
-  - [ ] classe enfant (`ClassFille`) ;
-  - [ ] champ de liaison (`colonneMere`) ;
-  - [ ] champs autorisés du parent et des enfants.
-- [ ] Ajouter une action explicite :
-  - [ ] `POST /api/v1/apj/{resource}/{id}/actions/save-with-details` ;
-  - [ ] ou route claire équivalente pour la création.
+- [x] Déclarer côté serveur les relations maître / détail autorisées :
+  - [x] pilote `Acte` (`ClassMere`) ;
+  - [x] pilote `ActePersonne` (`ClassFille`) ;
+  - [x] champ de liaison `idacte` ;
+  - [x] champs autorisés du parent : `idtypeacte`, `idcommune`, `iddemandeur`, `dateacte`, `dateevenement`, `idlogement`, `designation` ;
+  - [x] champ autorisé de la ligne : `idpersonne`.
+- [x] Ajouter une action explicite :
+  - [x] `POST /api/v1/apj/{resource}/actions/save-with-details` pour la création ;
+  - [x] `POST /api/v1/apj/{resource}/{id}/actions/save-with-details` pour la modification.
 - [x] Définir le payload métier consommé par Angular :
   - [x] `parent` ;
   - [x] `lignesAjoutees` (sans identifiant pour les nouvelles lignes) ;
   - [x] `lignesModifiees` (avec identifiant) ;
   - [x] `lignesSupprimees` (liste d’identifiants).
-- [ ] Remplir les objets `ClassMere` et `ClassFille` depuis ce payload :
-  - [ ] seulement les champs autorisés ;
-  - [ ] lier les enfants au parent avec `colonneMere` côté serveur ;
-  - [ ] ne jamais demander à Angular le nom de la classe enfant.
-- [ ] Appeler `UserEJB` pour sauvegarder le tout.
-- [ ] Laisser `UserEJB` gérer :
-  - [ ] une seule transaction ;
-  - [ ] `commit` ;
-  - [ ] `rollback` si une ligne échoue.
-- [ ] Valider le parent et les enfants (`controler`, `controlerUpdate`, `controlerDelete`).
-- [ ] En cas d’erreur :
-  - [ ] retourner `ApiProblem` avec l’erreur et si possible la ligne concernée.
-- [ ] En cas de succès :
-  - [ ] retourner l’objet complet avec ses lignes.
-- [ ] Choisir un premier pilote quand le backend et Angular sont prêts :
-  - [ ] `Acte` + `ActePersonne`.
+- [x] Remplir les objets `ClassMere` et `ClassFille` depuis ce payload :
+  - [x] seulement les champs autorisés ;
+  - [x] lier les enfants au parent avec `idacte` côté serveur ;
+  - [x] ne jamais demander à Angular le nom de la classe enfant.
+- [x] Appeler `UserEJB` pour sauvegarder le tout.
+- [x] Laisser `UserEJB` gérer :
+  - [x] une seule transaction ;
+  - [x] `commit` ;
+  - [x] `rollback` si une ligne échoue.
+- [x] Valider le parent et les enfants (`controler`, `controlerUpdate`, `controlerDelete`).
+- [x] En cas d’erreur :
+  - [x] retourner `ApiProblem` avec l’erreur ;
+  - [ ] associer automatiquement le numéro de ligne à chaque erreur métier.
+- [x] En cas de succès :
+  - [x] retourner l’objet complet avec ses lignes.
+- [x] Choisir un premier pilote quand le backend et Angular sont prêts :
+  - [x] `Acte` + `ActePersonne`.
 
 ### Résultat attendu
 

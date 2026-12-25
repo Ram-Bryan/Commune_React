@@ -460,7 +460,8 @@ Les routes génériques frontend sont en place pour les ressources actuelles. C�
   - [ ] voir `todo-serveur.md`.
 - [ ] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
   - [x] convertir le formulaire en payload métier clair.
-- [ ] Ajouter un premier écran pilote maître / détail quand le backend est prêt.
+- [x] Préparer le pilote serveur `Acte + ActePersonne` ;
+- [ ] Ajouter l’écran Angular pilote maître / détail quand ses listes de lookups sont prêtes.
 
 ### Résultat attendu
 
