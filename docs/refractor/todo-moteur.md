@@ -336,8 +336,10 @@ Pour cette priorité, on garde le même principe :
   - [x] erreur ;
   - [x] bouton désactivé pendant une action.
 - [x] Vérifier la pagination et la limitation serveur de `pageSize`.
-- [ ] Implémenter et tester le tri serveur `sort` / `order` avec liste blanche.
-- [ ] Ajouter et vérifier les filtres date/nombre côté backend.
+- [x] Implémenter et tester le tri serveur `sort` / `order` avec liste blanche.
+- [x] Ajouter les filtres typés date/nombre/select côté backend et relier les
+  lookups dynamiques aux critères de recherche.
+- [x] Rejeter les colonnes de tri, filtres et valeurs typées invalides.
 - [x] Ajouter les filtres autorisés uniquement dans la description de la recherche.
 
 ### Résultat attendu
@@ -522,7 +524,8 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
 
 ## Critères de fin de Priorité 2
 
-- [ ] La liste supporte le tri serveur, la taille de page et les actions de ligne ; les filtres date/nombre côté serveur restent à terminer.
+- [x] La liste supporte le tri serveur, la taille de page, les filtres typés
+  déclarés et les actions de ligne.
 - [x] Les champs lookup utilisés chargent leurs options depuis le serveur avec recherche.
 - [x] Les routes génériques `/apj/:resource` existent avec une liste blanche côté Angular et côté serveur.
 - [x] Les écrans spéciaux peuvent conserver leurs routes explicites.

@@ -75,6 +75,63 @@ if value.get("nom") != "Commune test API modifiee":
     raise SystemExit("Modification Commune impossible")
 PY
 
+communes_triees="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&sort=id&order=asc"
+)"
+python3 - "$communes_triees" <<'PY'
+import json
+import sys
+ids = [row["id"] for row in json.loads(sys.argv[1])["rows"]]
+if ids != sorted(ids):
+    raise SystemExit("Le tri ascendant des communes n'est pas appliqué")
+PY
+
+communes_triees_desc="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&sort=id&order=desc"
+)"
+python3 - "$communes_triees_desc" <<'PY'
+import json
+import sys
+ids = [row["id"] for row in json.loads(sys.argv[1])["rows"]]
+if ids != sorted(ids, reverse=True):
+    raise SystemExit("Le tri descendant des communes n'est pas appliqué")
+PY
+
+sort_invalide_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&sort=nom%20DESC--&order=asc"
+)"
+[[ "$sort_invalide_status" == "400" ]] ||
+  fail "Colonne de tri inconnue doit retourner 400, reçu $sort_invalide_status"
+
+ordre_invalide_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&sort=nom&order=sideways"
+)"
+[[ "$ordre_invalide_status" == "400" ]] ||
+  fail "Sens de tri invalide doit retourner 400, reçu $ordre_invalide_status"
+
+filtre_inconnu_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&unknown=value"
+)"
+[[ "$filtre_inconnu_status" == "400" ]] ||
+  fail "Filtre inconnu doit retourner 400, reçu $filtre_inconnu_status"
+
+fokontany_filtre="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/fokontany?page=1&pageSize=25&idcommune=COM001"
+)"
+python3 - "$fokontany_filtre" <<'PY'
+import json
+import sys
+rows = json.loads(sys.argv[1])["rows"]
+if not rows or any(row.get("idcommune") != "COM001" for row in rows):
+    raise SystemExit("Le filtre select exact Fokontany ne fonctionne pas")
+PY
+
 invalid_status="$(
   curl -sS -o /dev/null -w '%{http_code}' -b "$COOKIE" \
     -H 'Content-Type: application/json' \
@@ -141,6 +198,32 @@ if not isinstance(details, list) or not details:
     raise SystemExit("Création maître/détail sans ligne")
 PY
 
+actes_filtres="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/actes?page=1&pageSize=25&idtypeacte=AUTRE&dateacte=2026-12-25&montant=0&sort=dateacte&order=desc"
+)"
+python3 - "$actes_filtres" "$acte_id" <<'PY'
+import json
+import sys
+ids = [row["id"] for row in json.loads(sys.argv[1])["rows"]]
+if sys.argv[2] not in ids:
+    raise SystemExit("Les filtres Acte type/date/nombre n'incluent pas l'acte créé")
+PY
+
+date_invalide_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/actes?page=1&pageSize=25&dateacte=25-12-2026"
+)"
+[[ "$date_invalide_status" == "400" ]] ||
+  fail "Date de filtre invalide doit retourner 400, reçu $date_invalide_status"
+
+nombre_invalide_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/actes?page=1&pageSize=25&montant=NaN"
+)"
+[[ "$nombre_invalide_status" == "400" ]] ||
+  fail "Nombre de filtre invalide doit retourner 400, reçu $nombre_invalide_status"
+
 logement_created="$(
   curl -sS -b "$COOKIE" \
     -H 'Content-Type: application/json' \
@@ -182,6 +265,18 @@ if value.get("nombrepersonnes") != 0:
     raise SystemExit("La fiche Logement doit exposer le nombre d'occupants actuels")
 if value.get("occupants") != []:
     raise SystemExit("La fiche Logement doit exposer une liste vide sans occupant")
+PY
+
+logements_filtres="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/logements?page=1&pageSize=25&idfokontany=FOK001&nombrepersonnes=0&sort=nombrepersonnes&order=asc"
+)"
+python3 - "$logements_filtres" "$logement_id" <<'PY'
+import json
+import sys
+ids = [row["id"] for row in json.loads(sys.argv[1])["rows"]]
+if sys.argv[2] not in ids:
+    raise SystemExit("Le filtre numérique Logement n'inclut pas le logement créé")
 PY
 
 logement_invalid_status="$(

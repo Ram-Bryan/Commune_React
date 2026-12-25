@@ -1,37 +1,52 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChampAffichage } from './affichage.models';
+import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
 
 @Component({
   selector: 'apj-recherche',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ApjLookupComponent],
   template: `
     <form class="apj-search" (ngSubmit)="soumettre()">
       @for (champ of champs; track champ.name) {
-        <label class="apj-field">
-          <span>{{ champ.label }}</span>
-          @if (champ.type === 'select') {
-            <select [name]="champ.name" [(ngModel)]="valeurs[champ.name]">
-              <option value="">Tous</option>
-              @for (option of champ.options ?? []; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          } @else if (champ.type === 'boolean') {
-            <select [name]="champ.name" [(ngModel)]="valeurs[champ.name]">
-              <option value="">Tous</option>
-              <option value="true">Oui</option>
-              <option value="false">Non</option>
-            </select>
-          } @else {
-            <input
-              [name]="champ.name"
-              [type]="champ.type ?? 'text'"
-              [(ngModel)]="valeurs[champ.name]"
+        <div class="apj-field">
+          @if (champ.lookup) {
+            <apj-lookup
+              [lookup]="champ.lookup"
+              [label]="champ.label"
+              [placeholder]="champ.placeholder ?? 'Rechercher…'"
+              [valeur]="valeurs[champ.name]"
+              [initialLabel]="valeurs[champ.name] || ''"
+              (valeurChange)="mettreAJour(champ.name, $event)"
             />
+          } @else {
+            <label>
+              <span>{{ champ.label }}</span>
+              @if (champ.type === 'select') {
+                <select [name]="champ.name" [(ngModel)]="valeurs[champ.name]">
+                  <option value="">Tous</option>
+                  @for (option of champ.options ?? []; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              } @else if (champ.type === 'boolean') {
+                <select [name]="champ.name" [(ngModel)]="valeurs[champ.name]">
+                  <option value="">Tous</option>
+                  <option value="true">Oui</option>
+                  <option value="false">Non</option>
+                </select>
+              } @else {
+                <input
+                  [name]="champ.name"
+                  [type]="champ.type ?? 'text'"
+                  [placeholder]="champ.placeholder ?? ''"
+                  [(ngModel)]="valeurs[champ.name]"
+                />
+              }
+            </label>
           }
-        </label>
+        </div>
       }
       <div class="apj-actions">
         <button type="submit">Rechercher</button>
@@ -51,6 +66,13 @@ import { ChampAffichage } from './affichage.models';
         display: grid;
         gap: 0.35rem;
         min-width: 12rem;
+      }
+      .apj-field label {
+        display: grid;
+        gap: 0.35rem;
+      }
+      .apj-field apj-lookup {
+        display: block;
       }
       input,
       select {
@@ -94,6 +116,17 @@ export class ApjRechercheComponent {
   effacer(): void {
     this.valeurs = {};
     this.rechercher.emit({});
+  }
+
+  mettreAJour(champ: string, valeur: unknown): void {
+    if (valeur == null || valeur === '') {
+      delete this.valeurs[champ];
+      return;
+    }
+    if (typeof valeur !== 'string' && typeof valeur !== 'number' && typeof valeur !== 'boolean') {
+      throw new TypeError('Valeur de critère de recherche invalide.');
+    }
+    this.valeurs[champ] = String(valeur);
   }
 
   soumettre(): void {

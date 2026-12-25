@@ -9,9 +9,11 @@ import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { actionsSelonCapacites } from './components/apj-field-mapping';
 import { ApjPageInsertMultipleComponent } from './components/apj-page-insert-multiple.component';
+import { champsDuMeta } from './components/apj-field-mapping';
 import { ActionMeta, ChampVue, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
 import { APJ_RESOURCE_REGISTRY } from './services';
+import { ApjRechercheComponent } from '../affichage/apj-recherche.component';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
 import { acteMeta } from '../../features/commune/acte.meta';
 import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
@@ -203,6 +205,31 @@ describe('APJ core', () => {
       )
       .flush({ rows: [], page: 1, pageSize: 50, total: 0 });
     component.ngOnDestroy();
+  });
+
+  it('prépare des filtres date/nombre et un lookup pour la recherche Acte', () => {
+    const criteres = champsDuMeta(
+      acteMeta,
+      acteMeta.pages.recherche?.criteria ?? [],
+    );
+    expect(criteres.find((champ) => champ.name === 'dateacte')?.type).toBe('date');
+    expect(criteres.find((champ) => champ.name === 'montant')?.type).toBe('number');
+    expect(criteres.find((champ) => champ.name === 'idtypeacte')?.lookup?.resource)
+      .toBe('types-actes');
+
+    const recherche = new ApjRechercheComponent();
+    recherche.champs = criteres;
+    let resultat: Record<string, string> | undefined;
+    recherche.rechercher.subscribe((valeurs) => (resultat = valeurs));
+    recherche.mettreAJour('dateacte', '2026-12-25');
+    recherche.mettreAJour('montant', 0);
+    recherche.mettreAJour('idtypeacte', 'AUTRE');
+    recherche.soumettre();
+    expect(resultat).toEqual({
+      dateacte: '2026-12-25',
+      montant: '0',
+      idtypeacte: 'AUTRE',
+    });
   });
 
   it('conserve les types du formulaire, omet le champ caché exclu et affiche les erreurs serveur', () => {

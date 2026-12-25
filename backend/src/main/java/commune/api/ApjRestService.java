@@ -74,8 +74,13 @@ public class ApjRestService {
 
     public PageResult rechercher(ClassMAPTable filtre, int page, int pageSize, Connection connection)
             throws Exception {
+        return rechercher(filtre, page, pageSize, "", connection);
+    }
+
+    public PageResult rechercher(ClassMAPTable filtre, int page, int pageSize,
+            String apresWhere, Connection connection) throws Exception {
         ResultatEtSomme resultat = facade.getDataPage(
-                filtre, null, null, page, null, null, connection, pageSize);
+                filtre, null, null, page, apresWhere, null, connection, pageSize);
         Object[] objets = resultat == null ? null : resultat.getResultat();
         List<ClassMAPTable> rows = new ArrayList<ClassMAPTable>();
         if (objets != null) {

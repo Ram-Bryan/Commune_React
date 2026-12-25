@@ -3,10 +3,10 @@ import { FokontanyDto } from './commune-api.models';
 
 export const fokontanyPageRecherche: PageRecherche<FokontanyDto> = {
   title: 'Fokontany',
-  criteria: [{ name: 'nom', order: 1 }],
+  criteria: [{ name: 'nom', order: 1 }, { name: 'idcommune', order: 2 }],
   columns: [
-    { key: 'id', sortable: false },
-    { key: 'nom', sortable: false },
+    { key: 'id', sortable: true },
+    { key: 'nom', sortable: true },
     { key: 'communelib', label: 'Commune', sortable: false },
   ],
   links: [

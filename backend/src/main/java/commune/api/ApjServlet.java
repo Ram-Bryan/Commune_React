@@ -29,10 +29,14 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Reader;
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import com.google.gson.JsonNull;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,8 +49,8 @@ import java.util.Set;
 /**
  * API CRUD générique limitée à un registre explicite de ressources APJ.
  *
- * Les noms d'URL, les classes Java, les champs modifiables et les champs
- * filtrables sont déclarés côté serveur. Aucun nom de classe ou SQL n'est lu
+ * Les noms d'URL, les classes Java, les champs modifiables, filtrables et
+ * triables sont déclarés côté serveur. Aucun nom de classe ou SQL n'est lu
  * depuis la requête.
  */
 public class ApjServlet extends HttpServlet {
@@ -68,23 +72,51 @@ public class ApjServlet extends HttpServlet {
         void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception;
     }
 
+    private enum TypeFiltre {
+        TEXTE,
+        SELECT,
+        NOMBRE,
+        DATE,
+        BOOLEEN
+    }
+
+    private static class FiltreDefinition {
+        private final String nom;
+        private final TypeFiltre type;
+
+        FiltreDefinition(String nom, TypeFiltre type) {
+            this.nom = nom;
+            this.type = type;
+        }
+    }
+
     private static class ResourceDefinition {
         private final ModeleFactory modele;
         private final FiltreFactory filtre;
         private final ChampWriter ecriture;
         private final Set<String> champsEcriture;
-        private final Set<String> champsFiltrage;
+        private final Set<String> champsTri;
+        private final Map<String, TypeFiltre> champsFiltrage;
 
         ResourceDefinition(ModeleFactory modele, FiltreFactory filtre, ChampWriter ecriture,
-                String[] champsEcriture, String[] champsFiltrage) {
+                String[] champsEcriture, String[] champsTri, FiltreDefinition... filtres) {
             this.modele = modele;
             this.filtre = filtre;
             this.ecriture = ecriture;
             this.champsEcriture = Collections.unmodifiableSet(
                     new LinkedHashSet<String>(Arrays.asList(champsEcriture)));
-            this.champsFiltrage = Collections.unmodifiableSet(
-                    new LinkedHashSet<String>(Arrays.asList(champsFiltrage)));
+            this.champsTri = Collections.unmodifiableSet(
+                    new LinkedHashSet<String>(Arrays.asList(champsTri)));
+            Map<String, TypeFiltre> definitions = new LinkedHashMap<String, TypeFiltre>();
+            for (FiltreDefinition definition : filtres) {
+                definitions.put(definition.nom, definition.type);
+            }
+            this.champsFiltrage = Collections.unmodifiableMap(definitions);
         }
+    }
+
+    private static FiltreDefinition filtre(String nom, TypeFiltre type) {
+        return new FiltreDefinition(nom, type);
     }
 
     private static LogementLib lireLogementLibDirect(Connection connection, String id)
@@ -166,7 +198,8 @@ public class ApjServlet extends HttpServlet {
                     }
                 },
                 new String[]{"nom"},
-                new String[]{"nom"}));
+                new String[]{"id", "nom"},
+                filtre("nom", TypeFiltre.TEXTE)));
 
         ressources.put("fokontany", new ResourceDefinition(
                 new ModeleFactory() {
@@ -198,7 +231,9 @@ public class ApjServlet extends HttpServlet {
                     }
                 },
                 new String[]{"idcommune", "nom"},
-                new String[]{"nom", "idcommune"}));
+                new String[]{"id", "nom"},
+                filtre("nom", TypeFiltre.TEXTE),
+                filtre("idcommune", TypeFiltre.SELECT)));
 
         ressources.put("logements", new ResourceDefinition(
                 new ModeleFactory() {
@@ -236,7 +271,10 @@ public class ApjServlet extends HttpServlet {
                     }
                 },
                 new String[]{"idfokontany", "nom", "longitude", "latitude"},
-                new String[]{"nom", "idfokontany"}));
+                new String[]{"id", "nom", "nombrepersonnes"},
+                filtre("nom", TypeFiltre.TEXTE),
+                filtre("idfokontany", TypeFiltre.SELECT),
+                filtre("nombrepersonnes", TypeFiltre.NOMBRE)));
 
         ressources.put("actes", new ResourceDefinition(
                 new ModeleFactory() {
@@ -274,7 +312,13 @@ public class ApjServlet extends HttpServlet {
                     "idtypeacte", "idcommune", "iddemandeur", "dateacte",
                     "dateevenement", "idlogement", "designation"
                 },
-                new String[]{"idtypeacte", "idcommune", "iddemandeur"}));
+                new String[]{"id", "dateacte"},
+                filtre("idtypeacte", TypeFiltre.SELECT),
+                filtre("idcommune", TypeFiltre.SELECT),
+                filtre("iddemandeur", TypeFiltre.SELECT),
+                filtre("dateacte", TypeFiltre.DATE),
+                filtre("dateevenement", TypeFiltre.DATE),
+                filtre("montant", TypeFiltre.NOMBRE)));
 
         return Collections.unmodifiableMap(ressources);
     }
@@ -361,20 +405,22 @@ public class ApjServlet extends HttpServlet {
         }
     }
 
-    private ApjRestService.PageResult rechercherLogements(String nom, String idfokontany,
-            int page, int pageSize, UserEJBBean utilisateur) throws Exception {
+    private ApjRestService.PageResult rechercherLogements(
+            Map<String, Object> filtres, Map<String, TypeFiltre> types,
+            int page, int pageSize, String tri, UserEJBBean utilisateur) throws Exception {
         ApjRestService service = new ApjRestService(utilisateur);
         return service.dansTransaction(connection -> {
             java.util.List<ClassMAPTable> rows = new java.util.ArrayList<ClassMAPTable>();
             StringBuilder where = new StringBuilder(" WHERE 1=1");
             java.util.List<Object> parameters = new java.util.ArrayList<Object>();
-            if (nom != null && !nom.trim().isEmpty()) {
-                where.append(" AND LOWER(nom) LIKE LOWER(?)");
-                parameters.add("%" + nom.trim().replace("'", "''") + "%");
-            }
-            if (idfokontany != null && !idfokontany.trim().isEmpty()) {
-                where.append(" AND idfokontany = ?");
-                parameters.add(idfokontany.trim());
+            for (Map.Entry<String, Object> filtre : filtres.entrySet()) {
+                if (types.get(filtre.getKey()) == TypeFiltre.TEXTE) {
+                    where.append(" AND LOWER(").append(filtre.getKey()).append(") LIKE LOWER(?)");
+                    parameters.add("%" + filtre.getValue() + "%");
+                } else {
+                    where.append(" AND ").append(filtre.getKey()).append(" = ?");
+                    parameters.add(filtre.getValue());
+                }
             }
 
             try (PreparedStatement countStatement = connection.prepareStatement(
@@ -387,13 +433,14 @@ public class ApjServlet extends HttpServlet {
                     int total = countResult.getInt(1);
                     int debut = (page - 1) * pageSize + 1;
                     int fin = debut + pageSize - 1;
+                    String orderBy = tri.isEmpty() ? " ORDER BY id DESC" : " " + tri;
                     String sql =
                             "SELECT * FROM ("
                                     + "SELECT l.*, ROWNUM rn FROM ("
                                     + "SELECT id, idfokontany, nom, longitude, latitude, "
                                     + "fokontanylib, idcommune, communelib, nombrepersonnes "
                                     + "FROM logement_lib" + where
-                                    + " ORDER BY id DESC"
+                                    + orderBy
                                     + ") l WHERE ROWNUM <= ?"
                                     + ") WHERE rn >= ?";
                     try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -418,6 +465,76 @@ public class ApjServlet extends HttpServlet {
                                 logement.setCommunelib(result.getString("communelib"));
                                 logement.setNombrepersonnes(result.getInt("nombrepersonnes"));
                                 rows.add(logement);
+                            }
+                        }
+                    }
+                    return new ApjRestService.PageResult(rows, total);
+                }
+            }
+        });
+    }
+
+    private ApjRestService.PageResult rechercherActes(
+            Map<String, Object> filtres, Map<String, TypeFiltre> types,
+            int page, int pageSize, String tri, UserEJBBean utilisateur) throws Exception {
+        ApjRestService service = new ApjRestService(utilisateur);
+        return service.dansTransaction(connection -> {
+            java.util.List<ClassMAPTable> rows = new java.util.ArrayList<ClassMAPTable>();
+            StringBuilder where = new StringBuilder(" WHERE 1=1");
+            java.util.List<Object> parameters = new java.util.ArrayList<Object>();
+            for (Map.Entry<String, Object> filtre : filtres.entrySet()) {
+                if (types.get(filtre.getKey()) == TypeFiltre.DATE) {
+                    where.append(" AND TRUNC(").append(filtre.getKey()).append(") = ?");
+                } else {
+                    where.append(" AND ").append(filtre.getKey()).append(" = ?");
+                }
+                parameters.add(filtre.getValue());
+            }
+
+            try (PreparedStatement countStatement = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM acte_lib" + where)) {
+                for (int i = 0; i < parameters.size(); i++) {
+                    countStatement.setObject(i + 1, parameters.get(i));
+                }
+                try (ResultSet countResult = countStatement.executeQuery()) {
+                    countResult.next();
+                    int total = countResult.getInt(1);
+                    int debut = (page - 1) * pageSize + 1;
+                    int fin = debut + pageSize - 1;
+                    String orderBy = tri.isEmpty() ? " ORDER BY id DESC" : tri;
+                    String sql =
+                            "SELECT * FROM ("
+                                    + "SELECT a.*, ROWNUM rn FROM ("
+                                    + "SELECT id, idtypeacte, idcommune, iddemandeur, dateacte, "
+                                    + "dateevenement, idlogement, montant, designation, "
+                                    + "typeactelib, communelib, demandeurlib, etatlib "
+                                    + "FROM acte_lib" + where + orderBy
+                                    + ") a WHERE ROWNUM <= ?"
+                                    + ") WHERE rn >= ?";
+                    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                        int index = 1;
+                        for (Object parameter : parameters) {
+                            statement.setObject(index++, parameter);
+                        }
+                        statement.setInt(index++, fin);
+                        statement.setInt(index, debut);
+                        try (ResultSet result = statement.executeQuery()) {
+                            while (result.next()) {
+                                ActeLib acte = new ActeLib();
+                                acte.setId(result.getString("id"));
+                                acte.setIdtypeacte(result.getString("idtypeacte"));
+                                acte.setIdcommune(result.getString("idcommune"));
+                                acte.setIddemandeur(result.getString("iddemandeur"));
+                                acte.setDateacte(result.getDate("dateacte"));
+                                acte.setDateevenement(result.getDate("dateevenement"));
+                                acte.setIdlogement(result.getString("idlogement"));
+                                acte.setMontant(result.getDouble("montant"));
+                                acte.setDesignation(result.getString("designation"));
+                                acte.setTypeactelib(result.getString("typeactelib"));
+                                acte.setCommunelib(result.getString("communelib"));
+                                acte.setDemandeurlib(result.getString("demandeurlib"));
+                                acte.setEtatlib(result.getString("etatlib"));
+                                rows.add(acte);
                             }
                         }
                     }
@@ -514,15 +631,17 @@ public class ApjServlet extends HttpServlet {
 
     private void rechercher(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, ResourceDefinition resource) throws Exception {
+        validerParametresRecherche(req, resource);
         int page = lirePage(req.getParameter("page"));
         int pageSize = lirePageSize(req.getParameter("pageSize"));
+        String tri = construireTri(req, resource);
         ClassMAPTable filtre = resource.filtre.creer();
+        Map<String, Object> valeursFiltres = lireFiltres(req, resource, filtre);
 
         if (filtre instanceof LogementLib) {
-            String nom = req.getParameter("nom");
-            String idfokontany = req.getParameter("idfokontany");
             ApjRestService.PageResult generic = rechercherLogements(
-                    nom, idfokontany, page, pageSize, utilisateur);
+                    valeursFiltres, resource.champsFiltrage,
+                    page, pageSize, tri, utilisateur);
             JsonArray rows = new JsonArray();
             for (ClassMAPTable row : generic.getRows()) {
                 rows.add(versJson(row));
@@ -535,30 +654,38 @@ public class ApjServlet extends HttpServlet {
             ecrireJson(resp, HttpServletResponse.SC_OK, body);
             return;
         }
+        if (filtre instanceof ActeLib) {
+            ApjRestService.PageResult resultat = rechercherActes(
+                    valeursFiltres, resource.champsFiltrage,
+                    page, pageSize, tri, utilisateur);
+            JsonArray rows = new JsonArray();
+            for (ClassMAPTable row : resultat.getRows()) {
+                rows.add(versJson(row));
+            }
+            JsonObject body = new JsonObject();
+            body.add("rows", rows);
+            body.addProperty("page", page);
+            body.addProperty("pageSize", pageSize);
+            body.addProperty("total", resultat.getTotal());
+            ecrireJson(resp, HttpServletResponse.SC_OK, body);
+            return;
+        }
 
-        for (String champ : resource.champsFiltrage) {
-            String valeur = req.getParameter(champ);
-            if (valeur != null) {
-                valeur = valeur.trim();
-                if (valeur.isEmpty()) {
-                    throw ApiException.requeteInvalide(
-                            "Le filtre " + champ + " ne peut pas être vide.");
-                }
-                if (valeur.length() > 255) {
-                    throw ApiException.requeteInvalide(
-                            "Le filtre " + champ + " ne doit pas dépasser 255 caractères.");
-                }
-                if (champ.equals("nom")) {
-                    setEchappe(filtre, champ, valeur);
-                } else {
-                    setEchappe(filtre, champ, valeur);
-                }
+        for (Map.Entry<String, Object> valeur : valeursFiltres.entrySet()) {
+            TypeFiltre type = resource.champsFiltrage.get(valeur.getKey());
+            if (type != TypeFiltre.TEXTE) {
+                filtre.addAttributRecherchePrecis(valeur.getKey());
+            }
+            if (valeur.getValue() instanceof String) {
+                setEchappe(filtre, valeur.getKey(), (String) valeur.getValue());
+            } else {
+                filtre.setValChamp(valeur.getKey(), valeur.getValue());
             }
         }
 
         ApjRestService service = new ApjRestService(utilisateur);
         ApjRestService.PageResult resultat = service.dansTransaction(
-                connection -> service.rechercher(filtre, page, pageSize, connection));
+                connection -> service.rechercher(filtre, page, pageSize, tri, connection));
 
         JsonArray rows = new JsonArray();
         for (ClassMAPTable row : resultat.getRows()) {
@@ -570,6 +697,143 @@ public class ApjServlet extends HttpServlet {
         body.addProperty("pageSize", pageSize);
         body.addProperty("total", resultat.getTotal());
         ecrireJson(resp, HttpServletResponse.SC_OK, body);
+    }
+
+    private static void validerParametresRecherche(
+            HttpServletRequest req, ResourceDefinition resource) throws ApiException {
+        for (Map.Entry<String, String[]> parametre : req.getParameterMap().entrySet()) {
+            String nom = parametre.getKey();
+            if (!"page".equals(nom) && !"pageSize".equals(nom)
+                    && !"sort".equals(nom) && !"order".equals(nom)
+                    && !resource.champsFiltrage.containsKey(nom)) {
+                throw ApiException.requeteInvalide(
+                        "Le paramètre de recherche \"" + nom + "\" n'est pas autorisé.");
+            }
+            if (parametre.getValue() == null || parametre.getValue().length != 1) {
+                throw ApiException.requeteInvalide(
+                        "Le paramètre \"" + nom + "\" doit être fourni une seule fois.");
+            }
+        }
+    }
+
+    private static String construireTri(
+            HttpServletRequest req, ResourceDefinition resource) throws ApiException {
+        String champ = req.getParameter("sort");
+        String ordre = req.getParameter("order");
+        if (champ == null || champ.trim().isEmpty()) {
+            if (ordre != null && !ordre.trim().isEmpty()) {
+                throw ApiException.requeteInvalide(
+                        "Le paramètre order nécessite un champ sort autorisé.");
+            }
+            return "";
+        }
+        champ = champ.trim();
+        if (!resource.champsTri.contains(champ)) {
+            throw ApiException.requeteInvalide(
+                    "Le champ de tri \"" + champ + "\" n'est pas autorisé.");
+        }
+        String direction = ordre == null || ordre.trim().isEmpty()
+                ? "ASC" : ordre.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
+            throw ApiException.requeteInvalide("Le paramètre order doit valoir asc ou desc.");
+        }
+        return " ORDER BY " + champ + " " + direction
+                + ("id".equals(champ) ? "" : ", id ASC");
+    }
+
+    private static Map<String, Object> lireFiltres(HttpServletRequest req,
+            ResourceDefinition resource, ClassMAPTable modele) throws Exception {
+        Map<String, Object> valeurs = new LinkedHashMap<String, Object>();
+        for (Map.Entry<String, TypeFiltre> definition : resource.champsFiltrage.entrySet()) {
+            String valeur = req.getParameter(definition.getKey());
+            if (valeur == null) {
+                continue;
+            }
+            valeur = valeur.trim();
+            if (valeur.isEmpty()) {
+                throw ApiException.champInvalide(
+                        definition.getKey(), "Le filtre ne peut pas être vide.");
+            }
+            if (valeur.length() > 255) {
+                throw ApiException.champInvalide(
+                        definition.getKey(), "Le filtre ne doit pas dépasser 255 caractères.");
+            }
+            valeurs.put(definition.getKey(),
+                    parserValeurFiltre(modele, definition.getKey(), definition.getValue(), valeur));
+        }
+        return valeurs;
+    }
+
+    private static Object parserValeurFiltre(ClassMAPTable modele, String champ,
+            TypeFiltre type, String valeur) throws Exception {
+        Field field = modele.getFieldByName(champ);
+        Class<?> javaType = field.getType();
+        switch (type) {
+            case TEXTE:
+            case SELECT:
+                if (javaType != String.class) {
+                    throw new IllegalStateException(
+                            "Le filtre " + champ + " doit être déclaré sur un champ texte.");
+                }
+                return valeur;
+            case NOMBRE:
+                return parserNombre(champ, javaType, valeur);
+            case DATE:
+                if (javaType != java.sql.Date.class) {
+                    throw new IllegalStateException(
+                            "Le filtre " + champ + " doit être déclaré sur une date SQL.");
+                }
+                try {
+                    return java.sql.Date.valueOf(LocalDate.parse(valeur));
+                } catch (DateTimeParseException e) {
+                    throw ApiException.champInvalide(
+                            champ, "La date doit respecter le format ISO aaaa-mm-jj.");
+                }
+            case BOOLEEN:
+                if (javaType != boolean.class && javaType != Boolean.class) {
+                    throw new IllegalStateException(
+                            "Le filtre " + champ + " doit être déclaré sur un booléen.");
+                }
+                if ("true".equalsIgnoreCase(valeur)) return Boolean.TRUE;
+                if ("false".equalsIgnoreCase(valeur)) return Boolean.FALSE;
+                throw ApiException.champInvalide(champ, "La valeur doit être true ou false.");
+            default:
+                throw new IllegalStateException("Type de filtre APJ non pris en charge.");
+        }
+    }
+
+    private static Object parserNombre(String champ, Class<?> type, String valeur)
+            throws ApiException {
+        try {
+            BigDecimal nombre = new BigDecimal(valeur);
+            if (type == int.class || type == Integer.class) {
+                return Integer.valueOf(nombre.intValueExact());
+            }
+            if (type == long.class || type == Long.class) {
+                return Long.valueOf(nombre.longValueExact());
+            }
+            if (type == short.class || type == Short.class) {
+                return Short.valueOf(nombre.shortValueExact());
+            }
+            if (type == byte.class || type == Byte.class) {
+                return Byte.valueOf(nombre.byteValueExact());
+            }
+            if (type == double.class || type == Double.class) {
+                double result = nombre.doubleValue();
+                if (Double.isFinite(result)) return Double.valueOf(result);
+            } else if (type == float.class || type == Float.class) {
+                float result = nombre.floatValue();
+                if (Float.isFinite(result)) return Float.valueOf(result);
+            } else if (type == BigDecimal.class) {
+                return nombre;
+            } else {
+                throw new IllegalStateException(
+                        "Le filtre numérique " + champ + " n'a pas de type pris en charge.");
+            }
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw ApiException.champInvalide(champ, "Le filtre doit être un nombre valide.");
+        }
+        throw ApiException.champInvalide(champ, "Le filtre doit être un nombre fini.");
     }
 
     private void obtenir(HttpServletRequest req, HttpServletResponse resp,

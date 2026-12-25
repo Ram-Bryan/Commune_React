@@ -6,13 +6,26 @@ export interface OptionAffichage {
   label: string;
 }
 
+export interface LookupAffichage {
+  resource: string;
+  valueField: string;
+  labelField: string;
+  searchFields: readonly string[];
+  minChars?: number;
+  limit?: number;
+  debounceMs?: number;
+  initialLabelField?: string;
+}
+
 export interface ChampAffichage {
   name: string;
   label: string;
   type?: ChampType;
+  placeholder?: string;
   required?: boolean;
   readonly?: boolean;
   options?: readonly OptionAffichage[];
+  lookup?: LookupAffichage;
 }
 
 export interface ColonneAffichage<T> {

@@ -290,22 +290,23 @@ disponible temporairement et doit être retiré après vérification de compatib
 
 - [x] Accepter `page` et `pageSize` et borner la taille serveur à
   `25`, `50`, `100` ou `200`.
-- [ ] Implémenter `sort` / `order` côté serveur et n'autoriser que les colonnes
-  déclarées ; actuellement le frontend les envoie mais `ApjServlet` ne les
-  applique pas.
+- [x] Implémenter `sort` / `order` côté serveur et n'autoriser que les colonnes
+  déclarées ; refuser les colonnes inconnues et les directions invalides.
 - [x] Limiter les filtres texte aux champs explicitement déclarés pour chaque
   ressource.
-- [ ] Ajouter les filtres typés nombre, date, booléen et select, avec
-  validation du format côté serveur.
+- [x] Ajouter les filtres typés nombre, date, booléen et select avec validation
+  stricte côté serveur. Les filtres Acte date/nombre/select et Logement nombre
+  sont exposés; aucun champ booléen métier n'est actuellement proposé en filtre.
 - [x] Construire les lectures génériques avec `UserEJB` / `CGenUtil`.
-- [x] Garder l'exception Logement en JDBC préparé, sans concaténer de valeurs
-  venant du client.
+- [x] Garder les lectures Acte et Logement spécialisées en JDBC préparé pour
+  les filtres typés, sans concaténer de valeurs venant du client.
 - [x] Retourner `total` avec la page.
 
 ### Résultat attendu
 
-La pagination et les filtres texte déclarés fonctionnent. Le tri serveur et les
-filtres date/nombre/boolean/select restent à implémenter et tester.
+La pagination, le tri serveur et les filtres typés déclarés sont implémentés.
+Les smoke-tests couvrent les tris, les filtres Acte/Logement et le rejet des
+valeurs invalides.
 
 ---
 
@@ -427,7 +428,7 @@ Le serveur sait recevoir un parent et ses lignes enfants dans un JSON clair, et 
   - [x] création Logement avec coordonnées nulles, rejet de longitude invalide,
     lecture de la fiche et cohérence du nombre/liste d'occupants.
   - [ ] registre explicite `apj.resources=communes,fokotany` ;
-  - [ ] pagination et tri/filtres ;
+  - [x] pagination et tri/filtres ciblés ;
   - [ ] fiche par id sur l'ensemble des ressources ;
   - [ ] création via `UserEJB` ;
   - [ ] modification via `UserEJB` ;
@@ -440,8 +441,8 @@ Le serveur sait recevoir un parent et ses lignes enfants dans un JSON clair, et 
   - [ ] action non autorisée refusée ;
   - [ ] `etat` et `iduser` remplis par `UserEJB` ;
   - [ ] pas de champ `classe` / `nomtable` accepté ;
-  - [ ] tri et filtre autorisés ;
-  - [ ] tri ou filtre interdit refusé ;
+  - [x] tri et filtre autorisés ;
+  - [x] tri ou filtre interdit refusé ;
   - [ ] `pageSize` limité (la validation existe, le cas limite reste à tester) ;
   - [ ] lookup backend avec recherche et limite ;
   - [ ] lookup ressource interdite refusé ;
@@ -457,8 +458,8 @@ L’API générique est protégée par des tests. Une erreur de sécurité ou de
 
 ## Critères de fin de Priorité 2
 
-- [ ] La recherche accepte `page`, `pageSize`, `sort`, `order` et les filtres
-  typés, avec validation serveur.
+- [x] La recherche accepte `page`, `pageSize`, `sort`, `order` et les filtres
+  typés déclarés, avec validation serveur.
 - [x] Les ressources, champs d'écriture et filtres texte sont limités par des
   listes blanches.
 - [x] L'endpoint de lookup répond au format `{ items: [{ value, label }] }`.

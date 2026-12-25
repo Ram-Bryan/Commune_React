@@ -33,10 +33,12 @@ export function champsDuMeta<T extends object>(
         name: champ.name,
         label: champ.label ?? meta.label,
         type: typeAffichage(meta.type),
+        placeholder: meta.placeholder,
         required:
           champ.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false,
         readonly: champ.readonly ?? champ.disabled ?? false,
         options: meta.options,
+        lookup: meta.lookup,
       };
     });
 }

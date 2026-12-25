@@ -9,9 +9,9 @@ les modèles et la façade APJ.
 > État actualisé : l'authentification JSON, les routes APJ génériques,
 > les lookups, les CRUD Fokontany et Logement ainsi que le pilote transactionnel
 > Acte/ActePersonne sont présents. Les priorités restantes sont la vérification
-> des droits et de l'audit, les tests d'intégration plus complets, le tri et
-> les filtres typés, les migrations Oracle et les ressources métier encore
-> absentes.
+> des droits et de l'audit, des tests d'intégration plus complets, les migrations
+> Oracle et les ressources métier encore absentes. Le tri APJ et les filtres
+> typés déclarés sont implémentés et couverts par des smoke-tests ciblés.
 
 ## Règle d'architecture REST/APJ
 
@@ -47,10 +47,11 @@ les modèles et la façade APJ.
 - [x] **Ajouter des smoke-tests API locaux**
   (`backend-api-smoke-tests`)
   - Le script `backend/test-api.sh` couvre l'authentification, les erreurs de
-    ressource, le CRUD temporaire Commune, le maître/détail Acte et des cas
+    ressource, le CRUD temporaire Commune, le tri et le refus des filtres
+    inconnus, les filtres typés Acte/Logement, le maître/détail Acte et des cas
     Logement.
-  - Les tests d'intégration complets (pagination, filtres, erreurs et droits)
-    restent à ajouter.
+  - Les tests d'intégration complets des droits, actions, rollback et de toutes
+    les ressources restent à ajouter.
 
 - [x] **Valider les décisions du contrat API**
   (`backend-contract-decisions`)

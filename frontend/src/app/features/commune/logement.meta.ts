@@ -54,12 +54,12 @@ export const logementMeta: ResourceMeta<LogementDto> = {
   pages: {
     recherche: {
       title: 'Logements',
-      criteria: [{ name: 'nom' }, { name: 'idfokontany' }],
+      criteria: [{ name: 'nom' }, { name: 'idfokontany' }, { name: 'nombrepersonnes' }],
       columns: [
         { key: 'id', sortable: true },
         { key: 'nom', label: 'Nom / adresse', sortable: true },
         { key: 'fokontanylib', label: 'Fokontany', sortable: false },
-        { key: 'nombrepersonnes', label: 'Occupants', sortable: false },
+        { key: 'nombrepersonnes', label: 'Occupants', sortable: true },
       ],
       links: [
         { label: 'Consulter', href: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}` },

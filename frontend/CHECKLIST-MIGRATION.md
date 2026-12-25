@@ -105,6 +105,7 @@
 ## Prochaines étapes
 
 1. Compléter les parcours de test avec le backend et les scénarios métier.
-2. Terminer l'API de recherche (tri et filtres typés côté serveur).
+2. Effectuer une recette utilisateur complète de la recherche (tri serveur,
+   filtres typés et lookups; smoke-tests API ciblés déjà réussis).
 3. Créer les écrans des ressources métier restantes après définition des règles.
 4. Puis traiter les actions métier, la carte/GeoJSON et le tableau de bord.

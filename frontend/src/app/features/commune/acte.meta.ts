@@ -91,7 +91,14 @@ export const acteMeta: ResourceMeta<ActeDto> = {
   pages: {
     recherche: {
       title: 'Actes',
-      criteria: [{ name: 'idtypeacte' }, { name: 'idcommune' }],
+      criteria: [
+        { name: 'idtypeacte' },
+        { name: 'idcommune' },
+        { name: 'iddemandeur' },
+        { name: 'dateacte' },
+        { name: 'dateevenement' },
+        { name: 'montant' },
+      ],
       columns: [
         { key: 'id', sortable: true },
         { key: 'typeactelib', label: "Type d'acte", sortable: false },
