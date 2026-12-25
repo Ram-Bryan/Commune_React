@@ -1052,7 +1052,7 @@ public class ApjServlet extends HttpServlet {
                     if (existant == null) return null;
                     resource.ecriture.appliquer(existant, body);
                     body.verifier();
-                    existant.updateObject("0", connection);
+                    service.modifier(existant, connection);
                     return (ClassMAPTable) existant;
                 });
                 if (resultat == null) {
@@ -1111,16 +1111,29 @@ public class ApjServlet extends HttpServlet {
             ResourceDefinition resource, String id) throws Exception {
         ApjRestService service = new ApjRestService(utilisateur);
         if (resource.modele.creer() instanceof Logement) {
-            boolean supprime = service.dansTransaction(connection -> {
-                Logement existant = lireLogementDirect(connection, id);
-                if (existant == null) return Boolean.FALSE;
-                existant.controlerDelete(connection);
-                try (PreparedStatement statement =
-                        connection.prepareStatement("DELETE FROM logement WHERE id = ?")) {
-                    statement.setString(1, id);
-                    return Boolean.valueOf(statement.executeUpdate() == 1);
+            boolean supprime;
+            try {
+                supprime = service.dansTransaction(connection -> {
+                    Logement existant = lireLogementDirect(connection, id);
+                    if (existant == null) return Boolean.FALSE;
+                    utilisateur.verifierAutorisation("delete", existant);
+                    String refUser = utilisateur.getUser().getTuppleID();
+                    return Boolean.valueOf(
+                            existant.deleteToTableWithHisto(refUser, connection) == 1);
+                });
+            } catch (Exception e) {
+                if (e instanceof AuthException) throw e;
+                if (ApjRestService.estValidation(e)
+                        || ApjRestService.estReferencee(e)
+                        || ApjRestService.estViolationIntegrite(e)
+                        || (e.getMessage() != null
+                        && e.getMessage().toLowerCase(java.util.Locale.ROOT)
+                                .contains("ne peut pas être supprimé"))) {
+                    throw ApiException.conflit(
+                            "Le logement est référencé et ne peut pas être supprimé.");
                 }
-            });
+                throw e;
+            }
             if (!supprime) {
                 throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
             }

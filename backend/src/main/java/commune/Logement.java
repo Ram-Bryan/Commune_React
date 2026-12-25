@@ -2,6 +2,7 @@ package commune;
 
 import bean.ClassMAPTable;
 import bean.CGenUtil;
+import historique.MapHistorique;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Types;
@@ -113,6 +114,7 @@ public class Logement extends ClassMAPTable {
                 throw new Exception("Erreur insertion dans la table logement.");
             }
         }
+        enregistrerHistorique("Insertion", refUser, c);
         return this;
     }
 
@@ -139,8 +141,25 @@ public class Logement extends ClassMAPTable {
                 statement.setDouble(4, latitude.doubleValue());
             }
             statement.setString(5, id);
-            return statement.executeUpdate();
+            int resultat = statement.executeUpdate();
+            if (resultat == 1) {
+                enregistrerHistorique("Modification", refUser, c);
+            }
+            return resultat;
         }
+    }
+
+    private void enregistrerHistorique(String action, String refUser, Connection c)
+            throws Exception {
+        String utilisateur = refUser == null ? "0" : refUser;
+        int separateur = utilisateur.indexOf('/');
+        if (separateur >= 0) {
+            utilisateur = utilisateur.substring(0, separateur);
+        }
+        MapHistorique historique = new MapHistorique(
+                getNomTable(), action + " par " + utilisateur, utilisateur, id, c);
+        historique.setObjet(getClassName());
+        historique.insertToTable(c);
     }
 
     @Override

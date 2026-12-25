@@ -24,9 +24,9 @@ les modèles et la façade APJ.
   pour une opération composée.
 - Les requêtes de lecture/pagination peuvent avoir un accès dédié si besoin,
   mais ne doivent pas devenir une implémentation parallèle des écritures métier.
-- Les routes historiques `/api/v1/communes` et leur `CommuneService` JDBC
-  restent dans le WAR. Le parcours APJ générique `/api/v1/apj/communes` passe,
-  lui, par `ApjRestService` et la façade.
+- La route historique `/api/v1/communes` reste dans le WAR pour compatibilité ;
+  son `CommuneService` délègue maintenant lectures et écritures à `UserEJB`
+  avec une transaction, comme le parcours APJ `/api/v1/apj/communes`.
 - Le CRUD Logement garde des chemins JDBC préparés ciblés pour les coordonnées
   nullables. Vérifier qu'ils conservent les validations, droits et traces
   attendues avant de généraliser ce contournement.
@@ -38,18 +38,18 @@ les modèles et la façade APJ.
   - Validation, pagination, recherche, erreurs cohérentes et prévention des
     collisions d'identifiants.
   - Compilation, déploiement et tests HTTP CRUD effectués.
-  - Cette tranche désigne l'ancien `/api/v1/communes`, qui passe encore par
-    JDBC. Le parcours APJ actif `/api/v1/apj/communes` utilise maintenant la
-    façade ; retirer l'ancien endpoint après validation de compatibilité.
+  - L'ancien endpoint `/api/v1/communes` utilise aussi la façade APJ.
+    Conserver la route le temps de valider sa compatibilité, puis décider
+    séparément de son retrait.
 
 ## 2. Fondations à avancer en parallèle
 
 - [x] **Ajouter des smoke-tests API locaux**
   (`backend-api-smoke-tests`)
   - Le script `backend/test-api.sh` couvre l'authentification, les erreurs de
-    ressource, le CRUD temporaire Commune, le tri et le refus des filtres
-    inconnus, les filtres typés Acte/Logement, le maître/détail Acte et des cas
-    Logement.
+    ressource, le CRUD temporaire Commune via les routes APJ et historique,
+    le tri et le refus des filtres inconnus, les filtres typés Acte/Logement,
+    le maître/détail Acte et des cas Logement.
   - Les tests d'intégration complets des droits, actions, rollback et de toutes
     les ressources restent à ajouter.
 
@@ -63,11 +63,18 @@ les modèles et la façade APJ.
   `backend-contract-decisions` et `backend-auth-json`)
   - Le CRUD générique et le pilote Acte/ActePersonne utilisent
     `ApjRestService`/`UserEJB` et des transactions.
-  - Confirmer les contrôles de rôles par opération côté serveur ; les capacités
-    frontend ne constituent pas une autorisation.
-  - Vérifier validations et traces des chemins Logement JDBC ainsi que de
-    l'ancien endpoint JDBC Commune, puis décider de leur maintien ou retrait.
-  - Compléter les tests de refus sans droits, rollback et traces APJ.
+  - [x] Les refus explicites de rôle remontent maintenant en `403`.
+  - [x] Le CRUD Logement conserve ses requêtes JDBC préparées ; création et
+    modification ajoutent une trace, mise à jour et suppression passent par
+    les contrôles serveur et la suppression historisée.
+  - [x] L'ancien endpoint Commune délègue ses écritures à `UserEJB` ; il
+    hérite des contrôles de rôle, validations et traces standard.
+  - [ ] Définir/tester le comportement quand aucune règle de rôle n'est
+    configurée ; couvrir les deux routes Commune et décider ensuite du retrait
+    éventuel de la route historique.
+  - [ ] Exécuter le test optionnel de refus de `backend/test-api.sh` avec un
+    compte non-superutilisateur ayant des règles `ACTIONROLE` qui n'autorisent
+    pas la suppression Logement ; compléter ensuite les cas rollback et traces.
 
 - [ ] **Versionner les évolutions du schéma Oracle**
   (`backend-oracle-migrations`)

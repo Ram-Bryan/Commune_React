@@ -136,12 +136,18 @@ public class UserEJBBean implements UserEJB {
         return ref == null || ref.isEmpty() ? "0" : ref;
     }
 
+    public void verifierAutorisation(String action, ClassMAPTable o) throws Exception {
+        checkAuth(action, o);
+    }
+
     private void checkAuth(String action, ClassMAPTable o) throws Exception {
         if (uVue == null) return;
         ActionRole[] roles = getActionRole();
         if (roles == null || roles.length == 0) return;
         if (!ActionRole.estAutorise(roles, uVue, action, o)) {
-            throw new Exception("Action " + action + " non autorisee pour " + uVue.getLoginuser() + " sur " + o.getNomTable());
+            throw AuthException.interdit(
+                    "Action " + action + " non autorisée pour "
+                            + uVue.getLoginuser() + " sur " + o.getNomTable() + ".");
         }
     }
 
