@@ -6,7 +6,7 @@ parties indépendantes :
 - **`frontend/`** — application Angular 21 (standalone, signals, `@if`/`@for`),
   sans dépendance UI supplémentaire ;
 - **`backend/`** — application Java/APJ (servlets, Tomcat 9, base Oracle) ;
-- **`api/`** — contrat OpenAPI partagé et points à valider avec le backend ;
+- **`api/`** — décisions backend validées (voir `api/POINTS-A-VALIDER-BACKEND.md`) ;
 - **`sql/`** — scripts Oracle (initialisation, schéma, jeu de données) ;
 - **`docs/`** — spécifications du projet et documentation du framework APJ ;
 - **`tools/`** — gabarit `new-java.sh` de génération d'un squelette APJ.
@@ -23,12 +23,12 @@ L'application est servie sur `http://localhost:4200`. En développement, le prox
 Angular (`frontend/proxy.conf.json`) envoie `/api` vers
 `http://localhost:8080/commune/api` (Tomcat 9 local, contexte `/commune`).
 
-Le front utilise actuellement l'API REST réelle (`USE_MOCK_API = false` dans
-`frontend/src/app/core/api/api.config.ts`). Le mock local reste disponible en
-passant ce drapeau à `true`.
+Le front utilise directement l'API REST du backend. Le préfixe est défini dans
+`frontend/src/app/core/api/api.config.ts`.
 
-Le contrat de référence est `api/commune-v1.openapi.yaml` ; les questions
-ouvertes côté backend sont dans `api/POINTS-A-VALIDER-BACKEND.md`.
+Les décisions backend sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md` et
+le guide pratique des annotations APJ se trouve dans
+[`docs/ANNOTATION.md`](docs/ANNOTATION.md).
 
 ## Backend Java
 
@@ -71,7 +71,7 @@ backend/
 ├── build.xml / build.sh
 ├── lib/                       # jars locaux (non versionnés)
 └── src/
-    ├── main/java/             # commune.*, user.*, commune.api (REST communes)
+    ├── main/java/             # commune.*, user.*, commune.api (API REST APJ)
     ├── main/resources/        # apj.properties
     └── main/webapp/           # WEB-INF/web.xml (+ JSP héritées)
 frontend/
@@ -79,9 +79,8 @@ frontend/
 ├── angular.json / proxy.conf.json
 └── CHECKLIST-MIGRATION.md
 api/
-├── commune-v1.openapi.yaml
 └── POINTS-A-VALIDER-BACKEND.md
 sql/
-docs/
+docs/                        # specs, framework APJ, guide des annotations
 tools/
 ```

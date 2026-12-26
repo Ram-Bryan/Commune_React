@@ -39,6 +39,7 @@ modèles et la façade APJ.
   filtres typés déclarés sont validés côté serveur.
 - Les erreurs de champ des modèles utilisent `ValidationException(message, champ)`
   et sont traduites génériquement en `errors[champ]`.
+- Guide pratique des annotations : [`docs/ANNOTATION.md`](../docs/ANNOTATION.md).
 
 ## 1. Première tranche REST
 
@@ -65,8 +66,7 @@ modèles et la façade APJ.
 
 - [x] **Valider les décisions du contrat API**
   (`backend-contract-decisions`)
-  - Les 16 décisions sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md` et
-    répercutées dans `api/commune-v1.openapi.yaml`.
+  - Les 16 décisions sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md`.
 
 - [x] **Implémenter le CRUD générique et le cycle d'écriture APJ**
   (`backend-apj-rest-integration`; dépend de `backend-communes-baseline`,

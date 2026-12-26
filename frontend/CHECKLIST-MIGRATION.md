@@ -13,7 +13,7 @@
 
 ## 2. Définir et valider le contrat avec le backend Java
 
-- [x] Rédiger le contrat OpenAPI des 12 ressources CRUD (`../api/commune-v1.openapi.yaml`) :
+- [x] Définir les conventions REST des 12 ressources CRUD :
   communes, fokontany, logements, sexes, personnes, residences, mariages, actes,
   actes-personnes, types-actes, types-actes-champs, types-actes-necessaires.
 - [x] Suivre les colonnes du backend (minuscules, sans underscore), colonnes `_LIB`
@@ -22,10 +22,10 @@
   codes 400/401/403/404/409.
 - [x] Aligner les modèles TypeScript (`features/commune/commune-api.models.ts`) et
   les configs d’affichage (`commune-affichages.config.ts`) sur ces colonnes.
-- [x] Rédiger la liste des points à trancher (`../api/POINTS-A-VALIDER-BACKEND.md`).
-- [ ] Faire valider le contrat par la personne du backend (routes, pagination,
-  filtres, erreurs, authentification, `type_acte.id`, `datedeces`, suppression).
-- [ ] Ajuster le contrat après validation.
+- [x] Consigner les décisions backend validées (`../api/POINTS-A-VALIDER-BACKEND.md`).
+- [x] Valider les décisions avec le backend (routes, pagination, filtres,
+  erreurs, authentification, `type_acte.id`, `datedeces`, suppression).
+- [x] Refléter les décisions dans l’API REST APJ (`/api/v1/apj/*`).
 - [ ] Définir les endpoints hors CRUD : geo (`/geo/...`), tableau de bord,
   actions métier (visa, certification, légalisation…).
 

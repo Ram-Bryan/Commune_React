@@ -1,4 +1,4 @@
-/** Types TypeScript correspondant au contrat commune-v1.openapi.yaml.
+/** Types TypeScript correspondant aux réponses de l'API REST APJ.
  *
  * Les noms de propriétés suivent les colonnes du backend (minuscules, sans
  * underscore). Les colonnes calculées des vues _LIB sont optionnelles et en

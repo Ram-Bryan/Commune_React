@@ -1,9 +1,8 @@
 # Décisions backend validées
 
-Les 16 points ci-dessous sont les décisions retenues pour le contrat de l'API
-Commune. Elles s'appuient sur le schéma et les seeds SQL, le contrat OpenAPI et
-les exemples APJ consultés. Elles valident les règles à suivre, pas encore leur
-implémentation dans le backend Java.
+Les 16 points ci-dessous sont les décisions retenues pour l'API REST Commune.
+Elles s'appuient sur le schéma et les seeds SQL et les exemples APJ consultés.
+Elles valident les règles à suivre et guident l'implémentation du backend Java.
 
 ## Routes et conventions
 
@@ -43,8 +42,8 @@ implémentation dans le backend Java.
    visa. Une modification ultérieure du tarif du type ne change pas les actes
    déjà créés.
 10. **Enums — validé.** Utiliser strictement les valeurs SQL pour
-    `TYPE_ACTE.operation` et `TYPE_ACTE_CHAMP.nomchamp`; garder SQL, OpenAPI,
-    backend et frontend cohérents.
+    `TYPE_ACTE.operation` et `TYPE_ACTE_CHAMP.nomchamp`; garder SQL, backend et
+    frontend cohérents.
 11. **GeoJSON — validé.** Exclure `geojson` du CRUD standard. Une éventuelle
     lecture ou écriture géographique sera traitée par un service dédié avec
     validation serveur.
@@ -82,12 +81,10 @@ courant et la gestion des transactions. Une opération mère/filles ou un visa
 doit réutiliser les méthodes APJ et la même connexion, pas réimplémenter ces
 règles en SQL dans le servlet.
 
-Le CRUD actuel des communes est une exception connue : `CommuneService` réalise
-directement les écritures JDBC. Cette tranche reste fonctionnelle, mais cette
-approche ne doit pas être copiée pour les prochaines ressources. Le point
-`backend-apj-rest-integration` de `backend/TODO.md` suit le raccordement à la
-session, à la façade et aux modèles APJ, ainsi que la décision de remplacer ou
-de conserver ces écritures comme exception temporaire.
+Le CRUD générique, les opérations maître-détail et les actions passent par
+`ApjRestService`, les modèles et `UserEJB`. Les ressources sont déclarées par
+annotations (voir `docs/ANNOTATION.md`) ; aucune requête JDBC dédiée ne doit être
+réintroduite pour une ressource.
 
 ## Appui des exemples APJ et statut
 
@@ -98,6 +95,6 @@ et la transaction de l'action. Le flux web APJ place le bean utilisateur dans
 la session HTTP; `CreateObject` initialise `etat` et `iduser` et
 `UserEJBBean` vérifie les droits et encadre les écritures par une transaction.
 
-Ces pratiques éclairent le contrat, sans prouver que le backend Commune les
-implémente déjà. L'OpenAPI reste à implémenter côté Java; les 16 décisions sont
-maintenant retenues pour guider ce travail.
+Ces pratiques éclairent les décisions. L'API REST APJ générique est implémentée
+pour les ressources annotées ; les points restants sont suivis dans
+`backend/TODO.md`.

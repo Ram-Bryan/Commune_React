@@ -48,10 +48,6 @@ Ils évitent toute ambiguïté avec une commande système nommée `ng`.
 Le workspace utilise Angular 21, compatible avec la version Node installée ici.
 Angular CLI 22 demandait une version de Node plus récente.
 
-Le backend cible est Java. Les routes Commune sont encore des écrans frontend :
-les services HTTP et les formats JSON seront ajoutés quand le contrat REST Java
-sera établi.
-
-Le premier brouillon du contrat est dans `../api/commune-v1.openapi.yaml`; ses types
-TypeScript sont dans `src/app/features/commune/commune-api.models.ts`. Les routes
-et conventions restent à valider avec l’implémentation Java.
+Le backend expose l’API REST APJ sous `/api/v1/apj/*`. Les types TypeScript
+correspondants sont dans `src/app/features/commune/commune-api.models.ts`. Les
+décisions backend sont consignées dans `../api/POINTS-A-VALIDER-BACKEND.md`.

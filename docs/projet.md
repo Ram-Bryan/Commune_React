@@ -3,8 +3,9 @@
 Ce document conserve la spécification métier d'origine. Ses règles fonctionnelles
 restent une référence, mais ses choix technologiques et certaines conventions de
 schéma ont été remplacés depuis. Le projet actuel utilise Angular et Java/APJ avec
-une API REST ; les sources de vérité techniques sont `sql/4-schema.sql`,
-`api/commune-v1.openapi.yaml` et le code Java.
+une API REST ; les sources de vérité techniques sont `sql/4-schema.sql` et le
+code Java. Les décisions backend sont consignées dans
+`api/POINTS-A-VALIDER-BACKEND.md`.
 
 Les prescriptions .NET/C# et les noms de colonnes de ce document sont historiques :
 ne pas les appliquer sans les vérifier contre le schéma et le contrat actuels.

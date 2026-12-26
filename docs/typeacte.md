@@ -4,7 +4,7 @@ Ce guide conserve des règles métier et des exemples de l'ancienne implémentat
 C#. Les règles peuvent servir de référence pour le backend Java, mais les
 instructions d'interface et les chemins `.cs` / `.cshtml` ne décrivent pas le
 projet actuel. Vérifier les décisions contre `sql/4-schema.sql`,
-`api/commune-v1.openapi.yaml` et le code Java avant de les appliquer.
+`api/POINTS-A-VALIDER-BACKEND.md` et le code Java avant de les appliquer.
 
 ## 1. Distinguer « type d’acte » et « opération métier »
 
