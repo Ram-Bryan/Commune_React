@@ -1,4 +1,4 @@
-package commune.api;
+package commune.api.error;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

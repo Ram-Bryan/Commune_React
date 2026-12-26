@@ -1,10 +1,19 @@
 package commune;
 
+import commune.api.annotation.ApjChamp;
+import commune.api.registre.TypeFiltre;
 
 public class LogementLib extends Logement {
+    @ApjChamp
     private String fokontanylib;
+
+    @ApjChamp
     private String idcommune;
+
+    @ApjChamp
     private String communelib;
+
+    @ApjChamp(tri = true, filtre = TypeFiltre.NOMBRE)
     private int nombrepersonnes;
 
     public LogementLib() throws Exception {

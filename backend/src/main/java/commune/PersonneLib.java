@@ -1,6 +1,12 @@
 package commune;
 
+import commune.api.annotation.ApjLookup;
 
+@ApjLookup(
+        nom = "personnes",
+        recherche = "nomcomplet",
+        libelles = {"nomcomplet", "prenom", "nom"},
+        valeur = "id")
 public class PersonneLib extends Personne {
     private String nomcomplet;
     private String sexelib;

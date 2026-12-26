@@ -1,8 +1,12 @@
 package commune;
 
+import commune.api.annotation.ApjChamp;
 
 public class FokontanyLib extends Fokontany {
+    @ApjChamp
     private String communelib;
+
+    @ApjChamp
     private int nombrelogements;
 
     public FokontanyLib() throws Exception {

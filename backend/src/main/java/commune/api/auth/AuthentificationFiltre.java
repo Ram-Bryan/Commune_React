@@ -1,4 +1,6 @@
-package commune.api;
+package commune.api.auth;
+
+import commune.api.error.ApiException;
 
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;

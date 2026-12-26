@@ -15,9 +15,12 @@ Les points sont classés du plus important au moins important pour le MVP.
 > avec `ApjRegistre`, les modèles et `UserEJB`, les lookups, les actions
 > explicites, le maître/détail, le core Angular générique, les routes
 > `/apj/:resource` et les descriptions regroupées dans les fichiers
-> `.meta.ts`. Les anciens servlets/services, `apj.resources`, les routes
-> `/api/v1/communes`, les pages héritées et le mock API ont été supprimés.
-> Les points encore ouverts sont signalés au fil du document (tests
+> `.meta.ts`. Les ressources et lookups sont déclarés par annotations sur les
+> modèles (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`,
+> `@ApjAction`) puis chargés par `ApjRegistre`, qui ne retient que les classes
+> annotées du paquet `commune`. Les anciens servlets/services, `apj.resources`,
+> les routes `/api/v1/communes`, les pages héritées et le mock API ont été
+> supprimés. Les points encore ouverts sont signalés au fil du document (tests
 > d'intégration et exécution des tests frontend notamment).
 
 ---
@@ -105,7 +108,7 @@ Ils étendent `ClassMAPTable` et contiennent déjà leurs règles :
 - `controlerDelete` ;
 - parfois `createObject` ou `updateObject`.
 
-Ils ne sont plus servis par des servlets dédiés : tout passe par le registre explicite de `ApjRegistre` et par `UserEJB`.
+Ils ne sont plus servis par des servlets dédiés : tout passe par `ApjRegistre` (à partir des annotations des modèles) et par `UserEJB`.
 
 ### Pourquoi c’est un problème
 
@@ -124,15 +127,27 @@ On perd l’avantage du framework Java/APJ : le modèle et `UserEJB` savent déj
 Un seul servlet générique a été créé :
 
 ```text
-commune/api/ApjServlet.java
+backend/src/main/java/commune/api/web/ApjServlet.java
 /api/v1/apj/*
 ```
 
-Le choix retenu est un registre explicite, plus simple et plus sûr qu'un scan
-automatique de paquet ou une propriété `apj.resources` : `ApjRegistre` déclare
-les ressources (`communes`, `fokontany`, `logements`, `actes`), leurs champs
-d'écriture, filtres, relations, actions et lookups. Les ressources et lookups
-exposés sont journalisés au démarrage. `apj.resources` a été retiré.
+Les classes de l'API sont réparties par responsabilité dans `commune/api/` :
+`annotation/` (annotations APJ), `registre/` (registre et définitions),
+`service/` (façade REST et `PageResult`), `web/` (servlet et routage HTTP),
+`auth/` (session et authentification), `json/` (`RequeteJson`) et `error/`
+(`ApiException`). Chaque classe imbriquée a été extraite dans son propre
+fichier.
+
+Le choix retenu est de déclarer la configuration dans les modèles eux-mêmes :
+`@ApjRessource` sur une classe du paquet `commune`, `@ApjChamp` sur chaque
+champ lisible ou écrivable, `@ApjLookup` pour un lookup, `@ApjRelation` pour une
+relation de fiche et `@ApjAction` pour une action explicite. `ApjRegistre`
+scanne uniquement les classes annotées (`@ApjRessource` / `@ApjLookup`) du
+paquet `commune` pour construire ses définitions. Un champ non annoté est
+ignoré : il n'est ni lu ni écrit. Il n'y a donc ni scan aveugle de toutes les
+classes/champs, ni propriété `apj.resources`. Les ressources (`communes`,
+`fokontany`, `logements`, `actes`) et les lookups effectivement découverts sont
+journalisés au démarrage, et un doublon de nom fait échouer le chargement.
 
 Pas besoin de fichier `CommuneResource` par ressource. Un traitement
 spécialisé n'existe que pour les besoins génériques concrets (maître/détail,
@@ -489,7 +504,8 @@ Les paramètres génériques sont pris en charge :
 page, pageSize, sort, order, champ=valeur
 ```
 
-Le serveur vérifie que les champs utilisés sont déclarés dans `ApjRegistre`,
+Le serveur vérifie que les champs utilisés sont annotés `@ApjChamp` et chargés
+dans le registre (`ApjRegistre`),
 valide les valeurs typées, puis laisse `CGenUtil` / les modèles construire la
 recherche, sans SQL libre venant du navigateur. Les tailles de page acceptées
 restent `25`, `50`, `100` et `200`.
@@ -532,7 +548,8 @@ Réponse simple :
 ```
 
 Les lookups autorisés (`communes`, `fokontany`, `logements`, `personnes`,
-`types-actes`) sont déclarés dans `ApjRegistre`.
+`types-actes`) sont déclarés par `@ApjLookup` sur leur modèle et chargés par
+`ApjRegistre`.
 
 ---
 
@@ -655,7 +672,8 @@ Angular :
 
 Serveur :
 
-- action explicite `save-with-details`, déclarée dans `ApjRegistre` ;
+- action explicite `save-with-details`, réservée aux ressources maître/détail
+  dont la relation enfant est déduite des métadonnées `ClassMere`/`ClassFille` ;
 - remplissage des objets `ClassMere` et `ClassFille` depuis le JSON ;
 - appel de `UserEJB` pour créer, modifier ou supprimer les lignes ;
 - transaction et rollback laissés à `UserEJB` ;

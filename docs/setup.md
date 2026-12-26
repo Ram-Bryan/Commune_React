@@ -53,7 +53,8 @@ Pour déployer vers un autre Tomcat, passer son dossier `webapps` en argument.
 
 L'API REST générique est disponible sous
 `http://localhost:8080/commune/api/v1/apj`. Un seul `ApjServlet` sert les
-ressources déclarées dans le registre serveur et les lookups.
+ressources et lookups déclarés par annotations sur les modèles (chargés par
+`ApjRegistre`).
 
 ## Vérifier l'API REST
 

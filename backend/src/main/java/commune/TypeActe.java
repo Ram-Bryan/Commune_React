@@ -1,8 +1,10 @@
 package commune;
 
 import bean.ClassMAPTable;
+import commune.api.annotation.ApjLookup;
 import java.sql.Connection;
 
+@ApjLookup(nom = "types-actes", recherche = "nom", libelles = {"nom"}, valeur = "id")
 public class TypeActe extends ClassMAPTable {
     private String id;
     private String nom;

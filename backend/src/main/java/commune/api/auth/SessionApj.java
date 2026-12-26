@@ -1,5 +1,6 @@
-package commune.api;
+package commune.api.auth;
 
+import commune.api.error.ApiException;
 import user.UserEJBBean;
 
 import javax.servlet.http.HttpServletRequest;
@@ -13,21 +14,21 @@ import java.util.Base64;
  * Accès à la session APJ (attribut {@code u}, compatible avec les JSP
  * historiques) pour les servlets REST.
  */
-final class SessionApj {
+public final class SessionApj {
 
-    static final String ATTRIBUT_UTILISATEUR = "u";
-    static final String ATTRIBUT_CSRF = "csrfToken";
+    public static final String ATTRIBUT_UTILISATEUR = "u";
+    public static final String ATTRIBUT_CSRF = "csrfToken";
     private static final SecureRandom ALEATOIRE = new SecureRandom();
 
     private SessionApj() {
     }
 
-    static UserEJBBean exiger(HttpServletRequest req) throws ApiException {
+    public static UserEJBBean exiger(HttpServletRequest req) throws ApiException {
         HttpSession session = req.getSession(false);
         return exiger(session);
     }
 
-    static UserEJBBean exiger(HttpSession session) throws ApiException {
+    public static UserEJBBean exiger(HttpSession session) throws ApiException {
         if (session == null) {
             throw ApiException.nonAuthentifie();
         }
@@ -42,7 +43,7 @@ final class SessionApj {
         return bean;
     }
 
-    static String nouveauJetonCsrf(HttpSession session) {
+    public static String nouveauJetonCsrf(HttpSession session) {
         byte[] octets = new byte[32];
         ALEATOIRE.nextBytes(octets);
         String valeur = Base64.getUrlEncoder().withoutPadding().encodeToString(octets);
@@ -50,7 +51,7 @@ final class SessionApj {
         return valeur;
     }
 
-    static boolean csrfValide(HttpServletRequest req, HttpSession session) {
+    public static boolean csrfValide(HttpServletRequest req, HttpSession session) {
         Object attendu = session.getAttribute(ATTRIBUT_CSRF);
         String fourni = req.getHeader("X-CSRF-Token");
         if (!(attendu instanceof String) || fourni == null) {

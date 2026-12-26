@@ -1,11 +1,19 @@
 package commune;
 
 import bean.ClassFille;
+import commune.api.annotation.ApjChamp;
+import commune.api.annotation.ApjRessource;
 import java.sql.Connection;
 
+@ApjRessource(nom = "acte-personne", exposee = false)
 public class ActePersonne extends ClassFille {
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp
     private String idacte;
+
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 255)
     private String idpersonne;
 
     public ActePersonne() throws Exception {

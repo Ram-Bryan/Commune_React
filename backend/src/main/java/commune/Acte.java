@@ -4,6 +4,12 @@ import bean.CGenUtil;
 import bean.ClassFille;
 import bean.ClassMAPTable;
 import bean.ClassMere;
+import commune.api.annotation.ApjAction;
+import commune.api.annotation.ApjActions;
+import commune.api.annotation.ApjChamp;
+import commune.api.registre.TypeAction;
+import commune.api.registre.TypeFiltre;
+import commune.api.annotation.ApjRessource;
 import constante.ConstanteEtat;
 import java.sql.Connection;
 import java.sql.Date;
@@ -13,18 +19,67 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@ApjRessource(
+        nom = "actes",
+        lecture = ActeLib.class,
+        champsLectureSupplementaires = {"etat", "iduser"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class Acte extends ClassMere {
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            longueurMax = 255,
+            filtre = TypeFiltre.SELECT)
     private String idtypeacte;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            longueurMax = 255,
+            filtre = TypeFiltre.SELECT)
     private String idcommune;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            longueurMax = 255,
+            filtre = TypeFiltre.SELECT)
     private String iddemandeur;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            tri = true,
+            filtre = TypeFiltre.DATE)
     private Date dateacte;
+
+    @ApjChamp(
+            ecriture = true,
+            filtre = TypeFiltre.DATE)
     private Date dateevenement;
+
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String idlogement;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private double montant;
+
+    @ApjChamp
     private Date dateexpiration;
+
+    @ApjChamp
     private String idacteprecedent;
+
+    @ApjChamp
     private String idactecible;
+
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String designation;
 
     public Acte() throws Exception {

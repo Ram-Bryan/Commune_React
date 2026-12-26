@@ -7,21 +7,28 @@ d'exécution : les règles métier et le cycle de vie restent portés par les
 modèles et la façade APJ.
 
 > État actualisé : un seul `ApjServlet` générique expose `/api/v1/apj/*` avec
-> un registre explicite (`ApjRegistre`), y compris les lookups. Les routes et
-> services spécifiques (`CommuneServlet`, `CommuneService`, `FokontanyServlet`,
-> `LookupServlet`, `AbstractCrudServlet`), les chemins JDBC dédiés et la
-> propriété `apj.resources` ont été supprimés. Les priorités restantes sont
-> l'exécution des smoke-tests sur un environnement Tomcat/Oracle, la couverture
+> un registre (`ApjRegistre`) construit à partir des annotations des modèles
+> (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`, `@ApjAction`),
+> y compris les lookups. Les routes et services spécifiques
+> (`CommuneServlet`, `CommuneService`, `FokontanyServlet`, `LookupServlet`,
+> `AbstractCrudServlet`), les chemins JDBC dédiés et la propriété
+> `apj.resources` ont été supprimés. Les priorités restantes sont l'exécution
+> des smoke-tests sur un environnement Tomcat/Oracle, la couverture
 > d'intégration des droits et traces, les migrations Oracle et les ressources
 > métier encore absentes.
 
 ## Règle d'architecture REST/APJ
 
+- L'API est organisée par responsabilité dans `backend/src/main/java/commune/api/`
+  (`annotation/`, `registre/`, `service/`, `web/`, `auth/`, `json/`, `error/`),
+  sans classes imbriquées.
 - `ApjServlet` gère HTTP, JSON et la traduction des erreurs ; il ne porte pas
   les règles métier.
-- `ApjRegistre` déclare explicitement les ressources, champs d'écriture,
-  filtres, relations, actions et lookups. Aucune classe, table, colonne, action
-  ou requête SQL n'est acceptée depuis le navigateur.
+- `ApjRegistre` construit les définitions à partir des seules classes annotées
+  du paquet `commune` (`@ApjRessource`, `@ApjLookup`) et des seuls champs
+  annotés `@ApjChamp` ; un champ non annoté est ignoré. Les relations et
+  actions sont portées par `@ApjRelation` et `@ApjAction`. Aucune classe,
+  table, colonne, action ou requête SQL n'est acceptée depuis le navigateur.
 - Les modèles APJ (`ClassMAPTable`, `ClassMere`, `ClassFille`, `ClassEtat`)
   restent la source de vérité pour les validations, identifiants et effets
   métier.

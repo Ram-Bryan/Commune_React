@@ -448,10 +448,11 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
   - [x] id absent ou invalide.
 - [x] Vérifier la liste blanche côté serveur :
   - [x] une route cachée côté Angular n’est pas une sécurité ;
-  - [x] les ressources serveur sont exposées par un registre explicite
-    (`ApjRegistre`) dans un seul `ApjServlet` ;
-  - [x] les lookups ont leur registre serveur et rejettent les ressources non
-    déclarées.
+  - [x] les ressources serveur sont exposées par les annotations des modèles
+    (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`, `@ApjAction`)
+    chargées par `ApjRegistre` dans un seul `ApjServlet` ;
+  - [x] les lookups sont déclarés par `@ApjLookup` et le serveur rejette les
+    ressources non déclarées.
 
 ### Résultat attendu
 

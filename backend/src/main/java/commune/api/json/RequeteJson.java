@@ -1,10 +1,12 @@
-package commune.api;
+package commune.api.json;
 
 import bean.ClassMAPTable;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import commune.api.error.ApiException;
+import commune.api.registre.ChampEcriture;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -23,28 +25,28 @@ import java.util.Map;
  * Les valeurs sont ensuite transmises au modèle via {@code setValChamp}, afin
  * que les règles métier restent portées par les classes APJ.
  */
-final class RequeteJson {
+public final class RequeteJson {
 
     private final JsonObject body;
-    private final ApjRegistre.ChampEcriture[] specs;
+    private final ChampEcriture[] specs;
     private final ClassMAPTable modele;
     private final LinkedHashMap<String, Object> valeurs =
             new LinkedHashMap<String, Object>();
     private final LinkedHashMap<String, List<String>> errors =
             new LinkedHashMap<String, List<String>>();
 
-    RequeteJson(JsonObject body, ApjRegistre.ChampEcriture[] specs, ClassMAPTable modele) {
+    public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele) {
         this.body = body;
-        this.specs = specs == null ? new ApjRegistre.ChampEcriture[0] : specs;
+        this.specs = specs == null ? new ChampEcriture[0] : specs;
         this.modele = modele;
         verifierChampsInconnus();
         for (int i = 0; i < this.specs.length; i++) {
-            ApjRegistre.ChampEcriture spec = this.specs[i];
+            ChampEcriture spec = this.specs[i];
             lireChamp(spec);
         }
     }
 
-    String valeurTexte(String nom) {
+    public String valeurTexte(String nom) {
         Object valeur = valeurs.get(nom);
         return valeur == null ? null : String.valueOf(valeur);
     }
@@ -57,15 +59,15 @@ final class RequeteJson {
         return valeurs.get(nom) == null;
     }
 
-    void verifier() throws ApiException {
+    public void verifier() throws ApiException {
         if (!errors.isEmpty()) {
             throw ApiException.validation(errors);
         }
     }
 
-    void appliquer(ClassMAPTable cible) throws Exception {
+    public void appliquer(ClassMAPTable cible) throws Exception {
         for (int i = 0; i < specs.length; i++) {
-            ApjRegistre.ChampEcriture spec = specs[i];
+            ChampEcriture spec = specs[i];
             Object valeur = valeurs.get(spec.nom);
             if (valeur == null) {
                 Field field = cible.getFieldByName(spec.nom);
@@ -84,9 +86,9 @@ final class RequeteJson {
      * en zéro ; on restitue donc les champs optionnels explicitement laissés
      * vides par la requête.
      */
-    void appliquerChampsNuls(ClassMAPTable cible) throws Exception {
+    public void appliquerChampsNuls(ClassMAPTable cible) throws Exception {
         for (int i = 0; i < specs.length; i++) {
-            ApjRegistre.ChampEcriture spec = specs[i];
+            ChampEcriture spec = specs[i];
             if (valeurs.get(spec.nom) != null) {
                 continue;
             }
@@ -102,11 +104,11 @@ final class RequeteJson {
         }
     }
 
-    static Object valeurChamp(ClassMAPTable modele, String champ) throws Exception {
+    public static Object valeurChamp(ClassMAPTable modele, String champ) throws Exception {
         return modele.getValeur(champ);
     }
 
-    static JsonObject versJson(ClassMAPTable modele, String[] champs) throws Exception {
+    public static JsonObject versJson(ClassMAPTable modele, String[] champs) throws Exception {
         JsonObject json = new JsonObject();
         if (champs == null) {
             return json;
@@ -171,7 +173,7 @@ final class RequeteJson {
         return false;
     }
 
-    private void lireChamp(ApjRegistre.ChampEcriture spec) {
+    private void lireChamp(ChampEcriture spec) {
         Field field;
         try {
             field = modele.getFieldByName(spec.nom);
@@ -196,7 +198,7 @@ final class RequeteJson {
         valeurs.put(spec.nom, valeur);
     }
 
-    private Object lireValeur(ApjRegistre.ChampEcriture spec, Class<?> type, JsonElement element) {
+    private Object lireValeur(ChampEcriture spec, Class<?> type, JsonElement element) {
         if (type == String.class) {
             return lireChaine(spec, element);
         }
@@ -232,7 +234,7 @@ final class RequeteJson {
                         + type.getName());
     }
 
-    private String lireChaine(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private String lireChaine(ChampEcriture spec, JsonElement element) {
         if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isString()) {
             ajouterErreur(spec.nom, "Le champ " + spec.nom + " doit être une chaîne de caractères.");
             return null;
@@ -252,7 +254,7 @@ final class RequeteJson {
         return valeur;
     }
 
-    private Object lireEntier(ApjRegistre.ChampEcriture spec, JsonElement element,
+    private Object lireEntier(ChampEcriture spec, JsonElement element,
             boolean longType) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
@@ -272,7 +274,7 @@ final class RequeteJson {
         return null;
     }
 
-    private Short lireEntierCourt(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Short lireEntierCourt(ChampEcriture spec, JsonElement element) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
             return null;
@@ -287,7 +289,7 @@ final class RequeteJson {
         return null;
     }
 
-    private Byte lireOctet(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Byte lireOctet(ChampEcriture spec, JsonElement element) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
             return null;
@@ -302,7 +304,7 @@ final class RequeteJson {
         return null;
     }
 
-    private Double lireDecimal(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Double lireDecimal(ChampEcriture spec, JsonElement element) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
             return null;
@@ -320,7 +322,7 @@ final class RequeteJson {
         return null;
     }
 
-    private Float lireFlottant(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Float lireFlottant(ChampEcriture spec, JsonElement element) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
             return null;
@@ -338,7 +340,7 @@ final class RequeteJson {
         return null;
     }
 
-    private BigDecimal lireGrandDecimal(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private BigDecimal lireGrandDecimal(ChampEcriture spec, JsonElement element) {
         JsonPrimitive primitive = nombrePrimitive(spec, element);
         if (primitive == null) {
             return null;
@@ -351,7 +353,7 @@ final class RequeteJson {
         }
     }
 
-    private JsonPrimitive nombrePrimitive(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private JsonPrimitive nombrePrimitive(ChampEcriture spec, JsonElement element) {
         if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isNumber()) {
             ajouterErreur(spec.nom, "Le champ " + spec.nom + " doit être un nombre.");
             return null;
@@ -359,7 +361,7 @@ final class RequeteJson {
         return (JsonPrimitive) element;
     }
 
-    private Boolean lireBooleen(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Boolean lireBooleen(ChampEcriture spec, JsonElement element) {
         if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isBoolean()) {
             ajouterErreur(spec.nom, "Le champ " + spec.nom + " doit valoir true ou false.");
             return null;
@@ -367,7 +369,7 @@ final class RequeteJson {
         return Boolean.valueOf(element.getAsBoolean());
     }
 
-    private Date lireDate(ApjRegistre.ChampEcriture spec, JsonElement element) {
+    private Date lireDate(ChampEcriture spec, JsonElement element) {
         if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isString()) {
             ajouterErreur(spec.nom,
                     "Le champ " + spec.nom + " doit être une date valide au format AAAA-MM-JJ.");

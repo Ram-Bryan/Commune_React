@@ -2,16 +2,47 @@ package commune;
 
 import bean.ClassMAPTable;
 import bean.CGenUtil;
+import bean.ValidationException;
+import commune.api.annotation.ApjChamp;
+import commune.api.annotation.ApjLookup;
+import commune.api.registre.TypeFiltre;
+import commune.api.annotation.ApjRelation;
+import commune.api.annotation.ApjRessource;
 import historique.MapHistorique;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Types;
 
+@ApjRessource(nom = "logements", lecture = LogementLib.class)
+@ApjLookup(nom = "logements", recherche = "nom", libelles = {"nom"}, valeur = "id")
+@ApjRelation(
+        nom = "occupants",
+        modele = ResidenceActuelleLib.class,
+        champsLecture = {"idpersonne", "nom", "prenom", "personne"},
+        liaison = "idlogement",
+        apresWhere = " ORDER BY LOWER(nom), LOWER(prenom), idpersonne")
 public class Logement extends ClassMAPTable {
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            longueurMax = 255,
+            filtre = TypeFiltre.SELECT)
     private String idfokontany;
+
+    @ApjChamp(
+            ecriture = true,
+            longueurMax = 255,
+            tri = true,
+            filtre = TypeFiltre.TEXTE)
     private String nom;
+
+    @ApjChamp(ecriture = true)
     private Double longitude;
+
+    @ApjChamp(ecriture = true)
     private Double latitude;
 
     public Logement() throws Exception {
@@ -165,15 +196,18 @@ public class Logement extends ClassMAPTable {
     @Override
     public void controler(Connection c) throws Exception {
         if (idfokontany == null || idfokontany.trim().isEmpty()) {
-            throw new Exception("Le fokontany est obligatoire.");
+            throw new ValidationException(
+                    "Le fokontany est obligatoire.", "idfokontany");
         }
         if (longitude != null && (longitude.doubleValue() < -180
                 || longitude.doubleValue() > 180)) {
-            throw new Exception("La longitude doit être comprise entre -180 et 180.");
+            throw new ValidationException(
+                    "La longitude doit être comprise entre -180 et 180.", "longitude");
         }
         if (latitude != null && (latitude.doubleValue() < -90
                 || latitude.doubleValue() > 90)) {
-            throw new Exception("La latitude doit être comprise entre -90 et 90.");
+            throw new ValidationException(
+                    "La latitude doit être comprise entre -90 et 90.", "latitude");
         }
     }
 

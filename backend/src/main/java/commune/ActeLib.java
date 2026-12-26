@@ -1,10 +1,18 @@
 package commune;
 
+import commune.api.annotation.ApjChamp;
 
 public class ActeLib extends Acte {
+    @ApjChamp
     private String typeactelib;
+
+    @ApjChamp
     private String communelib;
+
+    @ApjChamp
     private String demandeurlib;
+
+    @ApjChamp
     private String etatlib;
 
     public ActeLib() throws Exception {

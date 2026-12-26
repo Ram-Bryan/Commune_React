@@ -2,10 +2,24 @@ package commune;
 
 import bean.ClassMAPTable;
 import bean.CGenUtil;
+import commune.api.annotation.ApjChamp;
+import commune.api.annotation.ApjLookup;
+import commune.api.registre.TypeFiltre;
+import commune.api.annotation.ApjRessource;
 import java.sql.Connection;
 
+@ApjRessource(nom = "communes", lecture = CommuneLib.class)
+@ApjLookup(nom = "communes", recherche = "nom", libelles = {"nom"}, valeur = "id")
 public class Commune extends ClassMAPTable {
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(
+            ecriture = true,
+            obligatoire = true,
+            longueurMax = 255,
+            tri = true,
+            filtre = TypeFiltre.TEXTE)
     private String nom;
 
     public Commune() throws Exception {

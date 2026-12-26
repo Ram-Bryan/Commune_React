@@ -2,16 +2,19 @@
 
 ## Objectif
 
-Faire évoluer l'API Java au-dessus des modèles APJ et de `UserEJB`, avec un
-registre explicite et sans règles métier dans la couche HTTP.
+Faire évoluer l'API Java au-dessus des modèles APJ et de `UserEJB`, avec des
+métadonnées déclarées par annotations sur les modèles et sans règles métier
+dans la couche HTTP.
 
 ## État actuel
 
 - `AuthServlet` fournit login/logout/session JSON et `SessionApj` protège les
   endpoints.
 - Un seul `ApjServlet` expose `/api/v1/apj/*` : ressources, lookups,
-  maître/détail et actions explicites. Il utilise `ApjRegistre`, sans scan
-  automatique de classes et sans `apj.resources`.
+  maître/détail et actions explicites. Il utilise `ApjRegistre`, qui découvre
+  uniquement les classes annotées `@ApjRessource` / `@ApjLookup` du paquet
+  `commune` et ne retient que les champs annotés `@ApjChamp`. Il n'y a pas de
+  scan aveugle de toutes les classes/champs ni de `apj.resources`.
 - `ApjRestService` relie les opérations APJ aux modèles et à `UserEJB` dans une
   transaction. `RequeteJson` lit et écrit les champs autorisés à partir des
   métadonnées du modèle.
@@ -31,8 +34,10 @@ registre explicite et sans règles métier dans la couche HTTP.
 - La matrice complète des droits par rôle et les tests de rollback restent à
   compléter.
 
-La cible n'est pas le scan réflexif : les classes et champs accessibles restent
-déclarés explicitement dans `ApjRegistre`.
+La découverte est limitée aux modèles annotés : une classe sans `@ApjRessource`
+ou `@ApjLookup` n'est jamais exposée, et un champ sans `@ApjChamp` n'est ni lu
+ni écrit. Les définitions effectives sont construites par `ApjRegistre` à partir
+de ces annotations.
 
 ---
 
@@ -94,10 +99,10 @@ déclarés explicitement dans `ApjRegistre`.
 - [x] Définir le préfixe d’API `/api/v1/apj/*`.
 - [x] Définir les formats paginés et `ApiProblem`.
 - [x] Définir les codes HTTP de succès et d'erreur utilisés par l'API.
-- [x] Déclarer explicitement les ressources exposées ; aucune classe n'est
-  chargée depuis un nom fourni par le navigateur.
+- [x] Déclarer les ressources exposées par `@ApjRessource` sur les modèles ;
+  aucune classe n'est chargée depuis un nom fourni par le navigateur.
 - [x] Retirer `apj.resources` et l'ambiguïté de configuration : le registre
-  effectif est explicite dans `ApjRegistre`.
+  effectif est construit par `ApjRegistre` à partir des annotations des modèles.
 
 ### Résultat attendu
 
@@ -110,17 +115,21 @@ travaillent avec les mêmes noms.
 
 ### À faire
 
-- [x] Créer `backend/src/main/java/commune/api/ApjServlet.java`.
+- [x] Créer `backend/src/main/java/commune/api/web/ApjServlet.java` (le reste
+  de l'API est réparti par responsabilité dans `commune/api/annotation/`,
+  `registre/`, `service/`, `auth/`, `json/`, `error/` et `web/`).
 - [x] Déclarer `ApjServlet` dans `backend/src/main/webapp/WEB-INF/web.xml` :
   - [x] `servlet-name` ;
   - [x] `servlet-class` ;
   - [x] `url-pattern` = `/api/v1/apj/*`.
-- [x] Déclarer explicitement les ressources, leurs modèles, filtres et champs
-  autorisés dans `ApjRegistre`.
+- [x] Déclarer les ressources, modèles de lecture, filtres et champs autorisés
+  par annotations (`@ApjRessource`, `@ApjChamp`, `@ApjRelation`, `@ApjLookup`,
+  `@ApjAction`) sur les classes du paquet `commune`.
 - [x] Refuser les ressources qui ne sont pas dans ce registre.
-- [x] Garder le scan automatique et le registre `*` hors de la cible : une
-  ressource est ajoutée explicitement au registre serveur.
-- [x] Supprimer `apj.resources` et ne garder qu'une seule source de vérité.
+- [x] Garder le scan aveugle et le registre `*` hors de la cible : seules les
+  classes annotées sont découvertes, et un champ non annoté est ignoré.
+- [x] Supprimer `apj.resources` et ne garder qu'une seule source de vérité
+  (les annotations des modèles, lues par `ApjRegistre`).
 - [x] Journaliser au démarrage les ressources et lookups exposés.
 - [x] Garder des adaptations spécialisées seulement quand elles répondent à un
   besoin concret (maître/détail, coordonnées nulles), sans accepter de classe
@@ -129,8 +138,8 @@ travaillent avec les mêmes noms.
 ### Résultat attendu
 
 Une seule route `/api/v1/apj/*` sert toutes les ressources et tous les lookups
-autorisés. Ajouter une ressource déclarée ne demande pas de recopier un
-servlet.
+autorisés. Ajouter une ressource annotée (`@ApjRessource` + `@ApjChamp`) ne
+demande pas de recopier un servlet ni de modifier une liste centrale.
 
 ---
 
@@ -283,9 +292,10 @@ ressources. Il ne reste plus de prototype dédié dans le WAR.
 
 ## Critères de fin de Priorité 1
 
-- [x] `ApjServlet` expose `/api/v1/apj/*` avec un registre serveur explicite.
-- [x] La source de configuration du registre est claire (`ApjRegistre`) et les
-  ressources exposées sont journalisées au démarrage.
+- [x] `ApjServlet` expose `/api/v1/apj/*` avec un registre serveur générique.
+- [x] La source de configuration du registre est claire (annotations sur les
+  modèles lues par `ApjRegistre`) et les ressources exposées sont journalisées
+  au démarrage.
 - [x] `ApjServlet` récupère `UserEJB` depuis la session et répond `401` si
   absent.
 - [x] Le CRUD APJ générique fonctionne via les modèles et `UserEJB` pour les
@@ -376,14 +386,14 @@ le serveur, sans SQL libre et via un seul servlet.
 
 ### À faire
 
-- [x] Déclarer explicitement les ressources, champs d'écriture et filtres
-  autorisés côté serveur.
+- [x] Déclarer les ressources, champs d'écriture et filtres autorisés côté
+  serveur (`@ApjRessource` / `@ApjChamp`).
 - [x] Refuser toute ressource absente du registre serveur, même si la route
   Angular est cachée.
 - [x] N'accepter que les actions explicites prévues (dont `save-with-details`,
   `valider` et `annuler`).
-- [x] Centraliser les actions autorisées par ressource dans `ApjRegistre` et
-  vérifier les rôles via `UserEJB` / `ActionRole`.
+- [x] Déclarer les actions autorisées par ressource via `@ApjAction`/`@ApjActions`
+  et vérifier les rôles via `UserEJB` / `ActionRole`.
 - [x] Renvoyer `401` sans session et `ApiProblem` pour les refus et erreurs.
 - [x] Aligner les identifiants de ressources du registre serveur et du
   `ResourceMeta` frontend (`communes`, `fokontany`, `logements`, `actes`).
@@ -469,7 +479,8 @@ maître/détail rechargée.
   - [x] modification maître/détail avec ajout de ligne ;
   - [x] création Logement avec coordonnées nulles, rejet de longitude invalide,
     lecture de la fiche et cohérence du nombre/liste d'occupants ;
-  - [x] registre explicite `ApjRegistre`, sans `apj.resources` ;
+  - [x] registre `ApjRegistre` alimenté par les annotations des modèles, sans
+    `apj.resources` ;
   - [x] pagination et tri/filtres ciblés ;
   - [x] lookups : recherche, limite, `q` absent/trop court/réservé, lookup
     inconnu, méthode non GET refusée avec `Allow: GET` ;

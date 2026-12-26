@@ -1,4 +1,4 @@
-package commune.api;
+package commune.api.auth;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
+import commune.api.error.ApiException;
 import historique.MapUtilisateur;
 import user.AuthException;
 import user.UserEJBBean;
@@ -37,72 +38,30 @@ public class AuthServlet extends HttpServlet {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     private static final int DUREE_SESSION_SECONDES = 216000;
 
-    private interface Action {
-        void executer() throws Exception;
-    }
-
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
-        traiter(req, resp, new Action() {
-            @Override
-            public void executer() throws Exception {
-                String operation = operation(req);
-                if ("me".equals(operation)) {
-                    UserEJBBean utilisateur = SessionApj.exiger(req);
-                    ecrireJson(resp, HttpServletResponse.SC_OK,
-                            utilisateurJson(utilisateur, req.getSession(false)));
-                } else if ("login".equals(operation) || "logout".equals(operation)) {
-                    throw ApiException.methodeNonAutorisee(req.getMethod());
-                } else {
-                    throw ApiException.introuvable("Ressource inconnue.");
-                }
-            }
-        });
+        traiter(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) {
-        traiter(req, resp, new Action() {
-            @Override
-            public void executer() throws Exception {
-                String operation = operation(req);
-                if ("login".equals(operation)) {
-                    connecter(req, resp);
-                } else if ("logout".equals(operation)) {
-                    deconnecter(req, resp);
-                } else if ("me".equals(operation)) {
-                    throw ApiException.methodeNonAutorisee(req.getMethod());
-                } else {
-                    throw ApiException.introuvable("Ressource inconnue.");
-                }
-            }
-        });
+        traiter(req, resp);
     }
 
     @Override
     protected void doPut(HttpServletRequest req, HttpServletResponse resp) {
-        traiter(req, resp, new Action() {
-            @Override
-            public void executer() throws ApiException {
-                throw ApiException.methodeNonAutorisee(req.getMethod());
-            }
-        });
+        traiter(req, resp);
     }
 
     @Override
     protected void doDelete(HttpServletRequest req, HttpServletResponse resp) {
-        traiter(req, resp, new Action() {
-            @Override
-            public void executer() throws ApiException {
-                throw ApiException.methodeNonAutorisee(req.getMethod());
-            }
-        });
+        traiter(req, resp);
     }
 
-    private void traiter(HttpServletRequest req, HttpServletResponse resp, Action action) {
+    private void traiter(HttpServletRequest req, HttpServletResponse resp) {
         try {
             req.setCharacterEncoding("UTF-8");
-            action.executer();
+            executer(req, resp);
         } catch (ApiException e) {
             ecrireProbleme(resp, e);
         } catch (AuthException e) {
@@ -110,6 +69,43 @@ public class AuthServlet extends HttpServlet {
         } catch (Exception e) {
             log("Erreur inattendue sur " + req.getMethod() + " " + req.getRequestURI(), e);
             ecrireProbleme(resp, ApiException.interne());
+        }
+    }
+
+    private void executer(HttpServletRequest req, HttpServletResponse resp) throws Exception {
+        String methode = req.getMethod();
+        if ("GET".equals(methode)) {
+            executerGet(req, resp);
+        } else if ("POST".equals(methode)) {
+            executerPost(req, resp);
+        } else {
+            throw ApiException.methodeNonAutorisee(methode);
+        }
+    }
+
+    private void executerGet(HttpServletRequest req, HttpServletResponse resp) throws Exception {
+        String operation = operation(req);
+        if ("me".equals(operation)) {
+            UserEJBBean utilisateur = SessionApj.exiger(req);
+            ecrireJson(resp, HttpServletResponse.SC_OK,
+                    utilisateurJson(utilisateur, req.getSession(false)));
+        } else if ("login".equals(operation) || "logout".equals(operation)) {
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        } else {
+            throw ApiException.introuvable("Ressource inconnue.");
+        }
+    }
+
+    private void executerPost(HttpServletRequest req, HttpServletResponse resp) throws Exception {
+        String operation = operation(req);
+        if ("login".equals(operation)) {
+            connecter(req, resp);
+        } else if ("logout".equals(operation)) {
+            deconnecter(req, resp);
+        } else if ("me".equals(operation)) {
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        } else {
+            throw ApiException.introuvable("Ressource inconnue.");
         }
     }
 

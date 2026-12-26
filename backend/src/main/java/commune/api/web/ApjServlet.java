@@ -1,4 +1,4 @@
-package commune.api;
+package commune.api.web;
 
 import bean.ClassEtat;
 import bean.ClassFille;
@@ -13,6 +13,20 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import constante.ConstanteEtat;
+import commune.api.auth.SessionApj;
+import commune.api.error.ApiException;
+import commune.api.json.RequeteJson;
+import commune.api.registre.ActionRessource;
+import commune.api.registre.ApjRegistre;
+import commune.api.registre.ChampEcriture;
+import commune.api.registre.FiltreDefinition;
+import commune.api.registre.LookupDefinition;
+import commune.api.registre.RelationLiee;
+import commune.api.registre.RessourceDefinition;
+import commune.api.registre.TypeAction;
+import commune.api.registre.TypeFiltre;
+import commune.api.service.ApjRestService;
+import commune.api.service.PageResult;
 import user.AuthException;
 import user.UserEJBBean;
 
@@ -54,39 +68,6 @@ public class ApjServlet extends HttpServlet {
     private static final int LONGUEUR_MAX_RECHERCHE = 100;
     private static final int LIMITE_DEFAUT = 20;
     private static final int LIMITE_MAX = 100;
-
-    private enum Operation {
-        LECTURE,
-        CREATION,
-        MODIFICATION,
-        SUPPRESSION,
-        ACTION,
-        LOOKUP
-    }
-
-    private static final class Contexte {
-        private Operation operation = Operation.LECTURE;
-    }
-
-    private static final class Route {
-        final String resource;
-        final String id;
-        final String action;
-        final boolean lookup;
-        final String lookupName;
-
-        Route(String resource, String id, String action, boolean lookup, String lookupName) {
-            this.resource = resource;
-            this.id = id;
-            this.action = action;
-            this.lookup = lookup;
-            this.lookupName = lookupName;
-        }
-
-        static Route lookup(String nom) {
-            return new Route(null, null, null, true, nom);
-        }
-    }
 
     @Override
     public void init() throws ServletException {
@@ -176,7 +157,7 @@ public class ApjServlet extends HttpServlet {
 
     private void executerGet(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
-        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
         if (route.action != null) {
             verifierAction(resource, route, req.getMethod());
             return;
@@ -190,7 +171,7 @@ public class ApjServlet extends HttpServlet {
 
     private void executerPost(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
-        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
         if (route.action != null) {
             verifierAction(resource, route, req.getMethod());
             if ("save-with-details".equals(route.action)) {
@@ -211,7 +192,7 @@ public class ApjServlet extends HttpServlet {
 
     private void executerPut(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
-        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
         if (route.action != null) {
             verifierAction(resource, route, req.getMethod());
             return;
@@ -224,7 +205,7 @@ public class ApjServlet extends HttpServlet {
 
     private void executerDelete(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
-        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
         if (route.action != null) {
             verifierAction(resource, route, req.getMethod());
             return;
@@ -235,7 +216,7 @@ public class ApjServlet extends HttpServlet {
         supprimer(resp, utilisateur, resource, route.id, contexte);
     }
 
-    private void verifierAction(ApjRegistre.RessourceDefinition resource, Route route,
+    private void verifierAction(RessourceDefinition resource, Route route,
             String methode) throws ApiException {
         if ("save-with-details".equals(route.action)) {
             if (!"POST".equals(methode)) {
@@ -247,7 +228,7 @@ public class ApjServlet extends HttpServlet {
             }
             return;
         }
-        ApjRegistre.ActionRessource action = resource.actions.get(route.action);
+        ActionRessource action = resource.actions.get(route.action);
         if (action == null) {
             throw ApiException.introuvable("Action APJ inconnue.");
         }
@@ -339,7 +320,7 @@ public class ApjServlet extends HttpServlet {
             throw ApiException.methodeNonAutorisee(req.getMethod());
         }
         if (route.lookupName != null) {
-            ApjRegistre.LookupDefinition definition = ApjRegistre.trouverLookup(route.lookupName);
+            LookupDefinition definition = ApjRegistre.trouverLookup(route.lookupName);
             String terme = lireTerme(req);
             int limite = lireLimite(req);
             ApjRestService service = new ApjRestService(utilisateur);
@@ -351,7 +332,7 @@ public class ApjServlet extends HttpServlet {
                 filtre.setValChamp(definition.champRecherche, terme);
                 String tri = " ORDER BY " + definition.champRecherche + " ASC, "
                         + definition.champValeur + " ASC";
-                ApjRestService.PageResult page = service.rechercher(
+                PageResult page = service.rechercher(
                         filtre, 1, limite, tri, connection);
                 resultat = convertirLookup(page, definition);
                 service.validerTransaction(connection);
@@ -367,8 +348,8 @@ public class ApjServlet extends HttpServlet {
         throw ApiException.introuvable("Ressource de lookup inconnue.");
     }
 
-    private static JsonObject convertirLookup(ApjRestService.PageResult page,
-            ApjRegistre.LookupDefinition definition) throws Exception {
+    private static JsonObject convertirLookup(PageResult page,
+            LookupDefinition definition) throws Exception {
         JsonArray items = new JsonArray();
         List<ClassMAPTable> rows = page.getRows();
         for (int i = 0; i < rows.size(); i++) {
@@ -392,7 +373,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static String construireLibelle(ClassMAPTable modele,
-            ApjRegistre.LookupDefinition definition) throws Exception {
+            LookupDefinition definition) throws Exception {
         if (definition.champsLibelle == null || definition.champsLibelle.length == 0) {
             return null;
         }
@@ -463,7 +444,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void rechercher(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            UserEJBBean utilisateur, RessourceDefinition resource,
             Contexte contexte) throws Exception {
         contexte.operation = Operation.LECTURE;
         validerParametresRecherche(req, resource);
@@ -479,20 +460,20 @@ public class ApjServlet extends HttpServlet {
             Map.Entry<String, Object> entree = it.next();
             String champ = entree.getKey();
             Object valeur = entree.getValue();
-            ApjRegistre.FiltreDefinition definition = resource.filtres.get(champ);
-            if (definition.type == ApjRegistre.TypeFiltre.TEXTE) {
+            FiltreDefinition definition = resource.filtres.get(champ);
+            if (definition.type == TypeFiltre.TEXTE) {
                 filtre.setValChamp(champ, valeur);
-            } else if (definition.type == ApjRegistre.TypeFiltre.SELECT) {
+            } else if (definition.type == TypeFiltre.SELECT) {
                 filtre.addAttributRecherchePrecis(champ);
                 filtre.setValChamp(champ, valeur);
-            } else if (definition.type == ApjRegistre.TypeFiltre.DATE) {
+            } else if (definition.type == TypeFiltre.DATE) {
                 apresWhere.append(" AND TRUNC(").append(champ)
                         .append(") = TO_DATE('").append(String.valueOf(valeur))
                         .append("','YYYY-MM-DD')");
-            } else if (definition.type == ApjRegistre.TypeFiltre.NOMBRE) {
+            } else if (definition.type == TypeFiltre.NOMBRE) {
                 apresWhere.append(" AND ").append(champ).append(" = ")
                         .append(formaterNombreSql(valeur));
-            } else if (definition.type == ApjRegistre.TypeFiltre.BOOLEEN) {
+            } else if (definition.type == TypeFiltre.BOOLEEN) {
                 apresWhere.append(" AND ").append(champ).append(" = ")
                         .append(Boolean.TRUE.equals(valeur) ? "1" : "0");
             }
@@ -503,7 +484,7 @@ public class ApjServlet extends HttpServlet {
         JsonObject body;
         try {
             connection = service.ouvrir();
-            ApjRestService.PageResult resultat = service.rechercher(
+            PageResult resultat = service.rechercher(
                     filtre, page, pageSize, apresWhere.toString(), connection);
             JsonArray rows = new JsonArray();
             List<ClassMAPTable> lignes = resultat.getRows();
@@ -526,7 +507,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static void validerParametresRecherche(HttpServletRequest req,
-            ApjRegistre.RessourceDefinition resource) throws ApiException {
+            RessourceDefinition resource) throws ApiException {
         Iterator<Map.Entry<String, String[]>> it = req.getParameterMap().entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, String[]> parametre = it.next();
@@ -545,7 +526,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static String construireTri(HttpServletRequest req,
-            ApjRegistre.RessourceDefinition resource) throws ApiException {
+            RessourceDefinition resource) throws ApiException {
         String champ = req.getParameter("sort");
         String ordre = req.getParameter("order");
         if (champ == null || champ.trim().isEmpty()) {
@@ -577,13 +558,13 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static LinkedHashMap<String, Object> lireFiltres(HttpServletRequest req,
-            ApjRegistre.RessourceDefinition resource, ClassMAPTable modele)
+            RessourceDefinition resource, ClassMAPTable modele)
             throws Exception {
         LinkedHashMap<String, Object> valeurs = new LinkedHashMap<String, Object>();
-        Iterator<Map.Entry<String, ApjRegistre.FiltreDefinition>> it =
+        Iterator<Map.Entry<String, FiltreDefinition>> it =
                 resource.filtres.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<String, ApjRegistre.FiltreDefinition> entree = it.next();
+            Map.Entry<String, FiltreDefinition> entree = it.next();
             String nom = entree.getKey();
             String valeur = req.getParameter(nom);
             if (valeur == null) {
@@ -603,7 +584,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static Object parserValeurFiltre(ClassMAPTable modele, String champ,
-            ApjRegistre.TypeFiltre type, String valeur) throws Exception {
+            TypeFiltre type, String valeur) throws Exception {
         Field field = modele.getFieldByName(champ);
         if (field == null) {
             throw new IllegalStateException(
@@ -611,18 +592,18 @@ public class ApjServlet extends HttpServlet {
                             + modele.getClass().getName() + ".");
         }
         Class<?> javaType = field.getType();
-        if (type == ApjRegistre.TypeFiltre.TEXTE
-                || type == ApjRegistre.TypeFiltre.SELECT) {
+        if (type == TypeFiltre.TEXTE
+                || type == TypeFiltre.SELECT) {
             if (javaType != String.class) {
                 throw new IllegalStateException(
                         "Le filtre " + champ + " doit être déclaré sur un champ texte.");
             }
             return valeur;
         }
-        if (type == ApjRegistre.TypeFiltre.NOMBRE) {
+        if (type == TypeFiltre.NOMBRE) {
             return parserNombre(champ, javaType, valeur);
         }
-        if (type == ApjRegistre.TypeFiltre.DATE) {
+        if (type == TypeFiltre.DATE) {
             if (javaType != java.sql.Date.class) {
                 throw new IllegalStateException(
                         "Le filtre " + champ + " doit être déclaré sur une date SQL.");
@@ -634,7 +615,7 @@ public class ApjServlet extends HttpServlet {
                         champ, "La date doit respecter le format ISO aaaa-mm-jj.");
             }
         }
-        if (type == ApjRegistre.TypeFiltre.BOOLEEN) {
+        if (type == TypeFiltre.BOOLEEN) {
             if (javaType != boolean.class && javaType != Boolean.class) {
                 throw new IllegalStateException(
                         "Le filtre " + champ + " doit être déclaré sur un booléen.");
@@ -704,7 +685,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void obtenir(HttpServletResponse resp, UserEJBBean utilisateur,
-            ApjRegistre.RessourceDefinition resource, String id, Contexte contexte)
+            RessourceDefinition resource, String id, Contexte contexte)
             throws Exception {
         contexte.operation = Operation.LECTURE;
         ApjRestService service = new ApjRestService(utilisateur);
@@ -724,7 +705,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void creer(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            UserEJBBean utilisateur, RessourceDefinition resource,
             Contexte contexte) throws Exception {
         contexte.operation = Operation.CREATION;
         JsonObject payload = lireCorps(req);
@@ -764,7 +745,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void modifier(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            UserEJBBean utilisateur, RessourceDefinition resource,
             String id, Contexte contexte) throws Exception {
         contexte.operation = Operation.MODIFICATION;
         JsonObject payload = lireCorps(req);
@@ -801,7 +782,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void supprimer(HttpServletResponse resp, UserEJBBean utilisateur,
-            ApjRegistre.RessourceDefinition resource, String id, Contexte contexte)
+            RessourceDefinition resource, String id, Contexte contexte)
             throws Exception {
         contexte.operation = Operation.SUPPRESSION;
         ApjRestService service = new ApjRestService(utilisateur);
@@ -825,8 +806,8 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void executerAction(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
-            String id, ApjRegistre.ActionRessource action, Contexte contexte)
+            UserEJBBean utilisateur, RessourceDefinition resource,
+            String id, ActionRessource action, Contexte contexte)
             throws Exception {
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
@@ -839,7 +820,7 @@ public class ApjServlet extends HttpServlet {
                 throw introuvable(id);
             }
             String idResultat = id;
-            if (action.type == ApjRegistre.TypeAction.VALIDER) {
+            if (action.type == TypeAction.VALIDER) {
                 utilisateur.verifierAutorisation("validate", existant);
                 if (!(existant instanceof ClassEtat)
                         || ((ClassEtat) existant).getEtat() != ConstanteEtat.getEtatCreer()) {
@@ -850,7 +831,7 @@ public class ApjServlet extends HttpServlet {
                 if (resultat instanceof ClassMAPTable) {
                     idResultat = ((ClassMAPTable) resultat).getTuppleID();
                 }
-            } else if (action.type == ApjRegistre.TypeAction.ANNULER) {
+            } else if (action.type == TypeAction.ANNULER) {
                 utilisateur.verifierAutorisation("update", existant);
                 if (!(existant instanceof ClassEtat)
                         || ((ClassEtat) existant).getEtat() >= ConstanteEtat.getEtatValider()) {
@@ -876,7 +857,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            UserEJBBean utilisateur, RessourceDefinition resource,
             String id, Contexte contexte) throws Exception {
         JsonObject payload = lireCorps(req);
         validerPayloadDetails(payload);
@@ -884,7 +865,7 @@ public class ApjServlet extends HttpServlet {
         JsonArray ajoutees = tableau(payload, "lignesAjoutees");
         JsonArray modifiees = tableau(payload, "lignesModifiees");
         JsonArray supprimees = tableau(payload, "lignesSupprimees");
-        ApjRegistre.RessourceDefinition enfant =
+        RessourceDefinition enfant =
                 ApjRegistre.trouverInterne(resource.detailEnfant);
         String liaison = liaisonMasterDetail(resource, enfant);
         ClassMAPTable modeleParentRef = ApjRegistre.instancier(resource.classeModele);
@@ -999,8 +980,8 @@ public class ApjServlet extends HttpServlet {
         return element.getAsJsonArray();
     }
 
-    private static String liaisonMasterDetail(ApjRegistre.RessourceDefinition parent,
-            ApjRegistre.RessourceDefinition enfant) throws Exception {
+    private static String liaisonMasterDetail(RessourceDefinition parent,
+            RessourceDefinition enfant) throws Exception {
         ClassMAPTable modeleParent = ApjRegistre.instancier(parent.classeModele);
         ClassMAPTable modeleEnfant = ApjRegistre.instancier(enfant.classeModele);
         if (!(modeleParent instanceof ClassMere) || !(modeleEnfant instanceof ClassFille)) {
@@ -1024,7 +1005,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static JsonObject chargerDetail(ApjRestService service, Connection connection,
-            ApjRegistre.RessourceDefinition resource, String id, RequeteJson overlay)
+            RessourceDefinition resource, String id, RequeteJson overlay)
             throws Exception {
         ClassMAPTable lecture = service.obtenir(
                 ApjRegistre.instancier(resource.classeLecture), id, connection);
@@ -1043,15 +1024,15 @@ public class ApjServlet extends HttpServlet {
             return body;
         }
         for (int i = 0; i < resource.relations.length; i++) {
-            ApjRegistre.RelationLiee relation = resource.relations[i];
+            RelationLiee relation = resource.relations[i];
             parentJson.add(relation.nom, lireRelation(service, connection, relation, id));
         }
         return parentJson;
     }
 
     private static JsonArray lireDetails(ApjRestService service, Connection connection,
-            ApjRegistre.RessourceDefinition parent, String idParent) throws Exception {
-        ApjRegistre.RessourceDefinition enfant =
+            RessourceDefinition parent, String idParent) throws Exception {
+        RessourceDefinition enfant =
                 ApjRegistre.trouverInterne(parent.detailEnfant);
         String liaison = liaisonMasterDetail(parent, enfant);
         ClassMAPTable filtre = ApjRegistre.instancier(enfant.classeLecture);
@@ -1071,7 +1052,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static JsonArray lireRelation(ApjRestService service, Connection connection,
-            ApjRegistre.RelationLiee relation, String idParent) throws Exception {
+            RelationLiee relation, String idParent) throws Exception {
         ClassMAPTable filtre = ApjRegistre.instancier(relation.classeModele);
         filtre.addAttributRecherchePrecis(relation.champLiaison);
         filtre.setValChamp(relation.champLiaison, idParent);
@@ -1089,7 +1070,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static ArrayList<ClassMAPTable> lireLignesEnfant(ApjRestService service,
-            Connection connection, ApjRegistre.RessourceDefinition enfant,
+            Connection connection, RessourceDefinition enfant,
             String liaison, String idParent) throws Exception {
         ClassMAPTable filtre = ApjRegistre.instancier(enfant.classeModele);
         filtre.addAttributRecherchePrecis(liaison);
@@ -1107,7 +1088,7 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static ClassMAPTable[] construireAjouts(JsonArray ajoutees,
-            ApjRegistre.RessourceDefinition enfant) throws Exception {
+            RessourceDefinition enfant) throws Exception {
         ArrayList<ClassMAPTable> resultats = new ArrayList<ClassMAPTable>();
         ClassMAPTable modeleRef = ApjRegistre.instancier(enfant.classeModele);
         for (int i = 0; i < ajoutees.size(); i++) {
@@ -1148,10 +1129,10 @@ public class ApjServlet extends HttpServlet {
     }
 
     private static LinkedHashMap<String, RequeteJson> lireModifications(JsonArray modifiees,
-            ApjRegistre.RessourceDefinition enfant) throws Exception {
-        ApjRegistre.ChampEcriture[] specs =
-                new ApjRegistre.ChampEcriture[enfant.champsEcriture.length + 1];
-        specs[0] = new ApjRegistre.ChampEcriture("id", true, 128);
+            RessourceDefinition enfant) throws Exception {
+        ChampEcriture[] specs =
+                new ChampEcriture[enfant.champsEcriture.length + 1];
+        specs[0] = new ChampEcriture("id", true, 128);
         for (int i = 0; i < enfant.champsEcriture.length; i++) {
             specs[i + 1] = enfant.champsEcriture[i];
         }
@@ -1249,13 +1230,6 @@ public class ApjServlet extends HttpServlet {
         String message = messageUtile(e);
         if (message == null) {
             message = "Valeur invalide.";
-        }
-        String minuscule = message.toLowerCase(Locale.ROOT);
-        if (minuscule.contains("longitude")) {
-            return ApiException.champInvalide("longitude", message);
-        }
-        if (minuscule.contains("latitude")) {
-            return ApiException.champInvalide("latitude", message);
         }
         return ApiException.champInvalide("global", message);
     }
