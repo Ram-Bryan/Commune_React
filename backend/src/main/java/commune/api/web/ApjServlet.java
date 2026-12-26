@@ -28,6 +28,7 @@ import commune.api.registre.TypeFiltre;
 import commune.api.service.ApjRestService;
 import commune.api.service.PageResult;
 import user.AuthException;
+import user.ErreurLigneDetail;
 import user.UserEJBBean;
 
 import javax.servlet.ServletException;
@@ -887,13 +888,19 @@ public class ApjServlet extends HttpServlet {
                 ClassMAPTable parent = ApjRegistre.instancier(resource.classeModele);
                 parentBody.appliquer(parent);
                 ClassMAPTable[] filles = construireAjouts(ajoutees, enfant);
-                Object cree = service.creerAvecFilles(parent, liaison, filles, connection);
-                if (!(cree instanceof ClassMAPTable)) {
-                    throw new IllegalStateException(
-                            "La création maître-détail APJ n'a pas retourné d'objet.");
+                LigneDetail[] sourcesAjouts = sourcesLignes("lignesAjoutees", filles.length);
+                try {
+                    Object cree = service.creerAvecFilles(parent, liaison, filles, connection);
+                    if (!(cree instanceof ClassMAPTable)) {
+                        throw new IllegalStateException(
+                                "La création maître-détail APJ n'a pas retourné d'objet.");
+                    }
+                    idResultat = ((ClassMAPTable) cree).getTuppleID();
+                    response = chargerDetail(service, connection, resource, idResultat, parentBody);
+                } catch (ErreurLigneDetail e) {
+                    throw erreurLigneDetail(e, sourcesAjouts, filles,
+                            null, null, null);
                 }
-                idResultat = ((ClassMAPTable) cree).getTuppleID();
-                response = chargerDetail(service, connection, resource, idResultat, parentBody);
             } else {
                 ClassMAPTable existant = service.obtenir(
                         ApjRegistre.instancier(resource.classeModele), id, connection);
@@ -904,10 +911,17 @@ public class ApjServlet extends HttpServlet {
                 parentBody.appliquer(existant);
                 ArrayList<ClassMAPTable> existantes = lireLignesEnfant(
                         service, connection, enfant, liaison, id);
-                ArrayList<String> idsSupprimes = lireIdsSupprimes(supprimees);
+                LinkedHashMap<String, LigneDetail> sourcesSuppressions =
+                        new LinkedHashMap<String, LigneDetail>();
+                ArrayList<String> idsSupprimes =
+                        lireIdsSupprimes(supprimees, sourcesSuppressions);
                 LinkedHashMap<String, RequeteJson> modifications =
-                        lireModifications(modifiees, enfant);
-                verifierAppartenance(idsSupprimes, modifications, existantes);
+                        new LinkedHashMap<String, RequeteJson>();
+                LinkedHashMap<String, LigneDetail> sourcesModifications =
+                        new LinkedHashMap<String, LigneDetail>();
+                lireModifications(modifiees, enfant, modifications, sourcesModifications);
+                verifierAppartenance(idsSupprimes, modifications, existantes,
+                        sourcesSuppressions, sourcesModifications);
                 ArrayList<ClassMAPTable> filles = new ArrayList<ClassMAPTable>();
                 for (int i = 0; i < existantes.size(); i++) {
                     ClassMAPTable ligne = existantes.get(i);
@@ -922,13 +936,19 @@ public class ApjServlet extends HttpServlet {
                     filles.add(ligne);
                 }
                 ClassMAPTable[] ajouts = construireAjouts(ajoutees, enfant);
+                LigneDetail[] sourcesAjouts = sourcesLignes("lignesAjoutees", ajouts.length);
                 for (int i = 0; i < ajouts.length; i++) {
                     filles.add(ajouts[i]);
                 }
                 ClassMAPTable[] tableauFilles =
                         filles.toArray(new ClassMAPTable[filles.size()]);
-                service.modifierAvecFilles(existant, liaison, tableauFilles, connection);
-                response = chargerDetail(service, connection, resource, idResultat, parentBody);
+                try {
+                    service.modifierAvecFilles(existant, liaison, tableauFilles, connection);
+                    response = chargerDetail(service, connection, resource, idResultat, parentBody);
+                } catch (ErreurLigneDetail e) {
+                    throw erreurLigneDetail(e, sourcesAjouts, ajouts,
+                            existantes, sourcesModifications, sourcesSuppressions);
+                }
             }
             service.validerTransaction(connection);
         } catch (Exception e) {
@@ -1087,18 +1107,28 @@ public class ApjServlet extends HttpServlet {
         return lignes;
     }
 
+    private static LigneDetail[] sourcesLignes(String collection, int nombre) {
+        LigneDetail[] sources = new LigneDetail[nombre];
+        for (int i = 0; i < nombre; i++) {
+            sources[i] = new LigneDetail(collection, i);
+        }
+        return sources;
+    }
+
     private static ClassMAPTable[] construireAjouts(JsonArray ajoutees,
             RessourceDefinition enfant) throws Exception {
         ArrayList<ClassMAPTable> resultats = new ArrayList<ClassMAPTable>();
         ClassMAPTable modeleRef = ApjRegistre.instancier(enfant.classeModele);
         for (int i = 0; i < ajoutees.size(); i++) {
+            LigneDetail source = new LigneDetail("lignesAjoutees", i);
             JsonElement element = ajoutees.get(i);
             if (element == null || !element.isJsonObject()) {
-                throw ApiException.requeteInvalide(
+                throw ApiException.champInvalide(source.cle(),
                         "Chaque ligne ajoutée doit être un objet JSON.");
             }
             RequeteJson ligneBody = new RequeteJson(
-                    element.getAsJsonObject(), enfant.champsEcriture, modeleRef);
+                    element.getAsJsonObject(), enfant.champsEcriture, modeleRef,
+                    source.prefixe());
             ligneBody.verifier();
             ClassMAPTable ligne = ApjRegistre.instancier(enfant.classeModele);
             ligneBody.appliquer(ligne);
@@ -1107,29 +1137,33 @@ public class ApjServlet extends HttpServlet {
         return resultats.toArray(new ClassMAPTable[resultats.size()]);
     }
 
-    private static ArrayList<String> lireIdsSupprimes(JsonArray supprimees)
-            throws ApiException {
+    private static ArrayList<String> lireIdsSupprimes(JsonArray supprimees,
+            LinkedHashMap<String, LigneDetail> sources) throws ApiException {
         ArrayList<String> ids = new ArrayList<String>();
         for (int i = 0; i < supprimees.size(); i++) {
+            LigneDetail source = new LigneDetail("lignesSupprimees", i);
             JsonElement element = supprimees.get(i);
             if (element == null || !element.isJsonPrimitive()
                     || !((JsonPrimitive) element).isString()) {
-                throw ApiException.requeteInvalide(
+                throw ApiException.champInvalide(source.cle(),
                         "Chaque identifiant supprimé doit être une chaîne.");
             }
             String id = element.getAsString().trim();
             if (!id.matches(PATTERN_ID)) {
-                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+                throw ApiException.champInvalide(source.cle(), "Identifiant de ligne invalide.");
             }
             if (!ids.contains(id)) {
                 ids.add(id);
+                sources.put(id, source);
             }
         }
         return ids;
     }
 
-    private static LinkedHashMap<String, RequeteJson> lireModifications(JsonArray modifiees,
-            RessourceDefinition enfant) throws Exception {
+    private static void lireModifications(JsonArray modifiees,
+            RessourceDefinition enfant,
+            LinkedHashMap<String, RequeteJson> modifications,
+            LinkedHashMap<String, LigneDetail> sources) throws Exception {
         ChampEcriture[] specs =
                 new ChampEcriture[enfant.champsEcriture.length + 1];
         specs[0] = new ChampEcriture("id", true, 128);
@@ -1137,37 +1171,42 @@ public class ApjServlet extends HttpServlet {
             specs[i + 1] = enfant.champsEcriture[i];
         }
         ClassMAPTable modeleRef = ApjRegistre.instancier(enfant.classeModele);
-        LinkedHashMap<String, RequeteJson> modifications =
-                new LinkedHashMap<String, RequeteJson>();
         for (int i = 0; i < modifiees.size(); i++) {
+            LigneDetail source = new LigneDetail("lignesModifiees", i);
             JsonElement element = modifiees.get(i);
             if (element == null || !element.isJsonObject()) {
-                throw ApiException.requeteInvalide(
+                throw ApiException.champInvalide(source.cle(),
                         "Chaque ligne modifiée doit être un objet JSON.");
             }
             RequeteJson ligneBody = new RequeteJson(
-                    element.getAsJsonObject(), specs, modeleRef);
+                    element.getAsJsonObject(), specs, modeleRef, source.prefixe());
             ligneBody.verifier();
             String id = ligneBody.valeurTexte("id");
             if (id == null || !id.matches(PATTERN_ID)) {
-                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+                throw ApiException.champInvalide(source.cleChamp("id"),
+                        "Identifiant de ligne invalide.");
             }
             if (modifications.containsKey(id)) {
-                throw ApiException.requeteInvalide(
+                throw ApiException.champInvalide(source.cle(),
                         "La ligne modifiée \"" + id + "\" est fournie plusieurs fois.");
             }
             modifications.put(id, ligneBody);
+            sources.put(id, source);
         }
-        return modifications;
     }
 
     private static void verifierAppartenance(ArrayList<String> idsSupprimes,
             LinkedHashMap<String, RequeteJson> modifications,
-            ArrayList<ClassMAPTable> existantes) throws ApiException {
+            ArrayList<ClassMAPTable> existantes,
+            LinkedHashMap<String, LigneDetail> sourcesSuppressions,
+            LinkedHashMap<String, LigneDetail> sourcesModifications)
+            throws ApiException {
         for (int i = 0; i < idsSupprimes.size(); i++) {
             String id = idsSupprimes.get(i);
             if (!contientLigne(existantes, id)) {
-                throw ApiException.requeteInvalide(
+                LigneDetail source = sourcesSuppressions.get(id);
+                String cle = source == null ? "lignesSupprimees" : source.cle();
+                throw ApiException.champInvalide(cle,
                         "La ligne supprimée \"" + id
                                 + "\" n'appartient pas à cet enregistrement.");
             }
@@ -1176,7 +1215,9 @@ public class ApjServlet extends HttpServlet {
         while (it.hasNext()) {
             String id = it.next();
             if (!contientLigne(existantes, id)) {
-                throw ApiException.requeteInvalide(
+                LigneDetail source = sourcesModifications.get(id);
+                String cle = source == null ? "lignesModifiees" : source.cle();
+                throw ApiException.champInvalide(cle,
                         "La ligne modifiée \"" + id
                                 + "\" n'appartient pas à cet enregistrement.");
             }
@@ -1192,7 +1233,79 @@ public class ApjServlet extends HttpServlet {
         return false;
     }
 
+    private static LigneDetail trouverSourceLigne(ClassMAPTable ligne,
+            LigneDetail[] sourcesAjouts, ClassMAPTable[] ajouts,
+            ArrayList<ClassMAPTable> existantes,
+            LinkedHashMap<String, LigneDetail> sourcesModifications,
+            LinkedHashMap<String, LigneDetail> sourcesSuppressions) {
+        if (ligne == null) {
+            return null;
+        }
+        if (ajouts != null && sourcesAjouts != null) {
+            for (int i = 0; i < ajouts.length; i++) {
+                if (ajouts[i] == ligne) {
+                    return sourcesAjouts[i];
+                }
+            }
+        }
+        String id = ligne.getTuppleID();
+        if (id != null && sourcesSuppressions != null
+                && sourcesSuppressions.containsKey(id)) {
+            return sourcesSuppressions.get(id);
+        }
+        if (existantes != null) {
+            for (int i = 0; i < existantes.size(); i++) {
+                if (existantes.get(i) == ligne) {
+                    return sourcesModifications == null
+                            ? null : sourcesModifications.get(id);
+                }
+            }
+        }
+        if (id != null && sourcesModifications != null) {
+            return sourcesModifications.get(id);
+        }
+        return null;
+    }
+
+    private static ApiException erreurLigneDetail(ErreurLigneDetail erreur,
+            LigneDetail[] sourcesAjouts, ClassMAPTable[] ajouts,
+            ArrayList<ClassMAPTable> existantes,
+            LinkedHashMap<String, LigneDetail> sourcesModifications,
+            LinkedHashMap<String, LigneDetail> sourcesSuppressions) {
+        ClassMAPTable ligne = erreur.getLigne();
+        LigneDetail source = trouverSourceLigne(ligne, sourcesAjouts, ajouts,
+                existantes, sourcesModifications, sourcesSuppressions);
+        Throwable cause = erreur.getCause() == null ? erreur : erreur.getCause();
+        String champ = ApjRestService.champValidation(cause);
+        String cle;
+        if (source != null) {
+            cle = champ == null || champ.trim().isEmpty()
+                    ? source.cle() : source.cleChamp(champ.trim());
+        } else if (champ != null && !champ.trim().isEmpty()) {
+            cle = champ.trim();
+        } else {
+            cle = "global";
+        }
+        return ApiException.champInvalide(cle, messageErreurLigne(cause));
+    }
+
+    private static String messageErreurLigne(Throwable cause) {
+        if (ApjRestService.estViolationIntegrite(cause)) {
+            if (ApjRestService.estReferencee(cause)) {
+                return "La ligne référence un objet inexistant ou est encore référencée.";
+            }
+            return "La ligne est en conflit avec une autre ligne existante.";
+        }
+        if (ApjRestService.estErreurBase(cause)) {
+            return "La ligne n'a pas pu être enregistrée.";
+        }
+        return ApjRestService.messageValidation(cause);
+    }
+
     private ApiException mapperErreur(Operation operation, Exception e) {
+        if (e instanceof ErreurLigneDetail && e.getCause() instanceof Exception) {
+            e = (Exception) e.getCause();
+        }
         if (ApjRestService.estValidation(e)) {
             if (operation == Operation.SUPPRESSION) {
                 return ApiException.conflit(ApjRestService.messageValidation(e));

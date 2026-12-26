@@ -8,6 +8,7 @@ import bean.ClassMere;
 import bean.ResultatEtSomme;
 import bean.ValidationException;
 import constante.ConstanteEtat;
+import historique.MapHistorique;
 import historique.MapUtilisateur;
 import historique.MapUtilisateurServiceDirection;
 import historique.UtilisateurUtil;
@@ -401,6 +402,16 @@ public class UserEJBBean implements UserEJB {
                 filles[i] = (ClassFille) fille[i];
             }
             ((ClassMere) mere).setFille(filles);
+            for (int i = 0; i < filles.length; i++) {
+                if (filles[i] == null) {
+                    continue;
+                }
+                try {
+                    filles[i].controler(c);
+                } catch (Exception e) {
+                    throw new ErreurLigneDetail(filles[i], e);
+                }
+            }
             return mere.createObject(ref, c);
         }
 
@@ -524,32 +535,89 @@ public class UserEJBBean implements UserEJB {
             }
         }
 
-        Object res = updateObject(mere, c);
-        String idMere = ((ClassMAPTable) res).getTuppleID();
+        String idMere = mere.getTuppleID();
+        if (mere instanceof ClassMere) {
+            ArrayList<ClassFille> lieu = new ArrayList<ClassFille>();
+            if (fille != null) {
+                for (int i = 0; i < fille.length; i++) {
+                    ClassMAPTable f = fille[i];
+                    if (!(f instanceof ClassFille)) {
+                        continue;
+                    }
+                    ClassFille ff = (ClassFille) f;
+                    if (colonneMere != null && !colonneMere.isEmpty()) {
+                        ff.setValChamp(colonneMere, idMere);
+                    }
+                    lieu.add(ff);
+                }
+            }
+            ((ClassMere) mere).setFille(lieu.toArray(new ClassFille[lieu.size()]));
+        }
+
+        // Le contrôle du parent doit voir les lignes proposées (nombre de
+        // personnes, unicité, etc.) avant toute écriture, sans appeler
+        // controlerUpdate qui est réservé au visa.
+        mere.controler(c);
+
         if (mereComplet != null) {
             Set<String> conserves = new HashSet<String>();
             if (fille != null) {
-                for (ClassMAPTable ligne : fille) {
-                    if (ligne != null && ligne.getTuppleID() != null) conserves.add(ligne.getTuppleID());
+                for (int i = 0; i < fille.length; i++) {
+                    ClassMAPTable ligne = fille[i];
+                    if (ligne != null && ligne.getTuppleID() != null) {
+                        conserves.add(ligne.getTuppleID());
+                    }
                 }
             }
             ClassFille[] existantes = mereComplet.getFille();
             if (existantes != null) {
-                for (ClassFille ligne : existantes) {
-                    if (!conserves.contains(ligne.getTuppleID())) deleteObject(ligne, c);
+                for (int i = 0; i < existantes.length; i++) {
+                    ClassFille ligne = existantes[i];
+                    if (conserves.contains(ligne.getTuppleID())) {
+                        continue;
+                    }
+                    try {
+                        deleteObject(ligne, c);
+                    } catch (AuthException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new ErreurLigneDetail(ligne, e);
+                    }
                 }
             }
         }
+
+        if (mere instanceof ClassMere && fille != null) {
+            for (int i = 0; i < fille.length; i++) {
+                ClassMAPTable f = fille[i];
+                if (!(f instanceof ClassFille)) {
+                    continue;
+                }
+                try {
+                    ((ClassFille) f).controler(c);
+                } catch (Exception e) {
+                    throw new ErreurLigneDetail(f, e);
+                }
+            }
+        }
+
+        Object res = updateObject(mere, c);
         if (fille != null) {
             for (int i = 0; i < fille.length; i++) {
                 ClassMAPTable f = fille[i];
                 if (f == null) continue;
                 String fid = f.getTuppleID();
-                if (fid == null || fid.trim().isEmpty() || fid.equals("0")) {
-                    if (colonneMere != null && !colonneMere.isEmpty()) f.setValChamp(colonneMere, idMere);
-                    createObject(f, c);
-                } else {
-                    updateObject(f, c);
+                try {
+                    if (fid == null || fid.trim().isEmpty() || fid.equals("0")) {
+                        if (colonneMere != null && !colonneMere.isEmpty()) f.setValChamp(colonneMere, idMere);
+                        createObject(f, c);
+                    } else {
+                        updateObject(f, c);
+                    }
+                } catch (AuthException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new ErreurLigneDetail(f, e);
                 }
             }
         }
@@ -772,14 +840,45 @@ public class UserEJBBean implements UserEJB {
         checkAuth("delete", o);
         ClassMAPTable full = loadFull(o, c);
         full.testDelete(c);
-        if (full instanceof ClassMere) {
-            ClassMere mere = (ClassMere) full;
-            if (mere.getNomClasseFille() != null && !mere.getNomClasseFille().trim().isEmpty()) {
+        supprimerObjetAvecHisto(full, refUser(), c);
+    }
+
+    /** Supprime un objet et ses filles dans la transaction fournie, sans commit interne. */
+    private void supprimerObjetAvecHisto(ClassMAPTable objet, String refUser, Connection c)
+            throws Exception {
+        if (objet == null) {
+            return;
+        }
+        objet.controlerDelete(c);
+        if (objet instanceof ClassMere) {
+            ClassMere mere = (ClassMere) objet;
+            String nomClasseFille = mere.getNomClasseFille();
+            if (nomClasseFille != null && !nomClasseFille.trim().isEmpty()) {
                 mere.getFille(null, c, "");
-                if (mere.getFille() != null) mere.deleteFille(mere.getFille(), refUser(), c);
+                ClassFille[] filles = mere.getFille();
+                if (filles != null) {
+                    for (int i = 0; i < filles.length; i++) {
+                        supprimerObjetAvecHisto(filles[i], refUser, c);
+                    }
+                }
             }
         }
-        full.deleteToTableWithHisto(refUser(), c);
+        String temps = refUser;
+        String utilisateur = refUser;
+        if (utilisateur != null && utilisateur.contains("/")) {
+            utilisateur = utilisateur.substring(0, utilisateur.indexOf('/'));
+        }
+        MapHistorique histo = new MapHistorique(
+                objet.getNomTable(), "Suppression par " + temps, utilisateur,
+                objet.getTuppleID(), c);
+        histo.setObjet(objet.getClassName());
+        String id = String.valueOf(objet.getTuppleID()).replace("'", "''");
+        String where = objet.getAttributIDName() + " = '" + id + "'";
+        // deleteToTable(where, c) exécute bien le DELETE sans commit, mais le
+        // framework retourne toujours 0 (retour dans le bloc finally). Une
+        // exception SQL remonte; sinon l'objet préalablement chargé est supprimé.
+        objet.deleteToTable(where, c);
+        histo.insertToTable(c);
     }
 
     @Override
@@ -825,10 +924,21 @@ public class UserEJBBean implements UserEJB {
 
     @Override
     public Object deleteObjectMultiple(ClassMAPTable mere, ClassMAPTable[] fille, Connection c) throws Exception {
-        if (mere instanceof ClassMere && fille != null) {
-            ((ClassMere) mere).deleteFille(fille, refUser(), c);
-        } else if (fille != null) {
-            for (int i = 0; i < fille.length; i++) deleteObject(fille[i], c);
+        checkAuth("delete", mere);
+        ClassMAPTable full = loadFull(mere, c);
+        full.testDelete(c);
+        if (full instanceof ClassMere) {
+            ClassMere mereComplet = (ClassMere) full;
+            if (mereComplet.getEtat() >= ConstanteEtat.getEtatValider()) {
+                throw new Exception("Objet deja viser non modifiable");
+            }
+        }
+        if (fille != null) {
+            for (int i = 0; i < fille.length; i++) {
+                if (fille[i] != null) {
+                    deleteObject(fille[i], c);
+                }
+            }
         }
         return mere;
     }

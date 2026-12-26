@@ -30,15 +30,26 @@ public final class RequeteJson {
     private final JsonObject body;
     private final ChampEcriture[] specs;
     private final ClassMAPTable modele;
+    private final String prefixe;
     private final LinkedHashMap<String, Object> valeurs =
             new LinkedHashMap<String, Object>();
     private final LinkedHashMap<String, List<String>> errors =
             new LinkedHashMap<String, List<String>>();
 
     public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele) {
+        this(body, specs, modele, "");
+    }
+
+    /**
+     * Variante utilisée pour les lignes maître/détail : les clés d'erreur sont
+     * préfixées par {@code prefixe} (par exemple {@code lignesAjoutees[0].}).
+     */
+    public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele,
+            String prefixe) {
         this.body = body;
         this.specs = specs == null ? new ChampEcriture[0] : specs;
         this.modele = modele;
+        this.prefixe = prefixe == null ? "" : prefixe;
         verifierChampsInconnus();
         for (int i = 0; i < this.specs.length; i++) {
             ChampEcriture spec = this.specs[i];
@@ -402,6 +413,6 @@ public final class RequeteJson {
     private void ajouterErreur(String champ, String message) {
         List<String> messages = new ArrayList<String>();
         messages.add(message);
-        errors.put(champ, messages);
+        errors.put(prefixe + champ, messages);
     }
 }
