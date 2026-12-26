@@ -18,6 +18,9 @@ dans la couche HTTP.
 - `ApjRestService` relie les opérations APJ aux modèles et à `UserEJB` dans une
   transaction. `RequeteJson` lit et écrit les champs autorisés à partir des
   métadonnées du modèle.
+- Les validations métier déclarent le champ fautif via
+  `ValidationException(message, champ)` ; `ApjServlet` remplit `errors[champ]`
+  sans nom de champ hardcodé.
 - Les anciens servlets et services (`CommuneServlet`, `CommuneService`,
   `FokontanyServlet`, `LookupServlet`, `AbstractCrudServlet`) et les chemins
   JDBC dédiés du CRUD ont été supprimés. Les lookups sont fusionnés dans

@@ -37,6 +37,8 @@ modèles et la façade APJ.
   réutilisent la même connexion pour une opération composée.
 - Les lectures paginées utilisent les modèles et `UserEJB`/`CGenUtil` ; les
   filtres typés déclarés sont validés côté serveur.
+- Les erreurs de champ des modèles utilisent `ValidationException(message, champ)`
+  et sont traduites génériquement en `errors[champ]`.
 
 ## 1. Première tranche REST
 

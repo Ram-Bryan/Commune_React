@@ -148,6 +148,9 @@ ignoré : il n'est ni lu ni écrit. Il n'y a donc ni scan aveugle de toutes les
 classes/champs, ni propriété `apj.resources`. Les ressources (`communes`,
 `fokontany`, `logements`, `actes`) et les lookups effectivement découverts sont
 journalisés au démarrage, et un doublon de nom fait échouer le chargement.
+Les erreurs de champ sont portées par les modèles avec
+`ValidationException(message, champ)` ; le moteur les traduit en
+`errors[champ]` sans connaître de nom de champ métier.
 
 Pas besoin de fichier `CommuneResource` par ressource. Un traitement
 spécialisé n'existe que pour les besoins génériques concrets (maître/détail,
