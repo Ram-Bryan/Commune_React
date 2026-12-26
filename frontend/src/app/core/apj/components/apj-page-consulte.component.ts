@@ -6,14 +6,17 @@ import {
   OnDestroy,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { map } from 'rxjs';
 import { apiProblemMessage } from '../../api/api-error';
 import { ApiProblem } from '../../api/api.models';
 import { RouterLink } from '@angular/router';
 import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
+import { FicheAffichage } from '../../affichage/affichage.models';
 import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
-import { ApjPageState, ApjResourceService } from '../services';
+import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { actionsSelonCapacites, ficheAffichage } from './apj-field-mapping';
 import { ApjActionBarComponent } from './apj-action-bar.component';
 
@@ -58,6 +61,24 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
           </section>
         }
       </section>
+      @if (resource.masterDetail) {
+        <section class="page-card detail-list" [attr.aria-label]="detailTitre">
+          <h2>{{ detailTitre }}</h2>
+          @if (details().length) {
+            <ul>
+              @for (ligne of details(); track $index) {
+                <li>
+                  @for (champ of champsDetail(ligne); track champ.label) {
+                    <span>{{ champ.label }} : {{ champ.value ?? '—' }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>Aucun détail.</p>
+          }
+        </section>
+      }
       <apj-action-bar
         [actions]="actions"
         [ligne]="row"
@@ -120,19 +141,71 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
   @Input({ required: true }) id!: string;
   @Output() actionReussie = new EventEmitter<ActionMeta<T>>();
   readonly state = new ApjPageState<T>();
+  readonly details = signal<readonly Record<string, unknown>[]>([]);
   private readonly router = inject(Router);
+  private readonly metadata = inject(ApjMetaService);
 
   constructor(private readonly resources: ApjResourceService) {}
 
   ngOnChanges(): void {
+    this.details.set([]);
     this.state.reinitialiser();
     if (this.resource && this.id) {
-      this.state.executer(this.resources.obtenir(this.resource, this.id));
+      this.charger();
     }
   }
 
   ngOnDestroy(): void {
     this.state.annuler();
+  }
+
+  private charger(): void {
+    if (this.resource.masterDetail) {
+      this.state.executer(
+        this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(
+          map((reponse) => {
+            this.details.set(reponse.details);
+            return reponse.parent as T;
+          }),
+        ),
+      );
+      return;
+    }
+    this.details.set([]);
+    this.state.executer(this.resources.obtenir(this.resource, this.id));
+  }
+
+  get detailTitre(): string {
+    const relation = this.resource.masterDetail;
+    if (!relation) return 'Détails';
+    return (
+      this.resource.pages.insertMultiple?.detailTitle
+      ?? this.metadata.trouver(relation.detailResource)?.label
+      ?? 'Détails'
+    );
+  }
+
+  champsDetail(ligne: Record<string, unknown>): FicheAffichage[] {
+    const relation = this.resource.masterDetail;
+    if (!relation) return [];
+    const meta = this.metadata.trouver<Record<string, unknown>>(relation.detailResource);
+    if (!meta) return [];
+    const resultat: FicheAffichage[] = [];
+    for (const champ of meta.fields) {
+      if (
+        champ.type === 'hidden'
+        || champ.name === 'id'
+        || champ.name === relation.parentLinkField
+      ) {
+        continue;
+      }
+      const valeur = Reflect.get(ligne, champ.name);
+      resultat.push({
+        label: champ.label,
+        value: typeof valeur === 'string' || typeof valeur === 'number' ? valeur : null,
+      });
+    }
+    return resultat;
   }
 
   titre(row: T): string {
@@ -164,7 +237,7 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
       return;
     }
     this.actionReussie.emit(action);
-    this.state.executer(this.resources.obtenir(this.resource, this.id));
+    this.charger();
   }
 
   get page(): PageConsulte<T> {

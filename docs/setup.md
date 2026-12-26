@@ -51,23 +51,37 @@ Le script construit `build/dist/commune.war` et le copie dans le dossier
 Pour construire le WAR sans le déployer, utiliser `./build.sh --no-deploy`.
 Pour déployer vers un autre Tomcat, passer son dossier `webapps` en argument.
 
-L'API REST de la première tranche est disponible sous
-`http://localhost:8080/commune/api/v1/communes`.
+L'API REST générique est disponible sous
+`http://localhost:8080/commune/api/v1/apj`. Un seul `ApjServlet` sert les
+ressources déclarées dans le registre serveur et les lookups.
 
 ## Vérifier l'API REST
 
-Lister les communes et rechercher Ivandry :
+Se connecter d'abord pour obtenir un cookie de session et un jeton CSRF :
 
 ```bash
-curl -i 'http://localhost:8080/commune/api/v1/communes?page=1&pageSize=25'
-curl -i 'http://localhost:8080/commune/api/v1/communes?nom=ivandry&page=1&pageSize=25'
+export API='http://localhost:8080/commune/api/v1'
+COOKIE=$(mktemp)
+LOGIN=$(curl -sS -c "$COOKIE" -H 'Content-Type: application/json' \
+  -d '{"identifiant":"admin","motdepasse":"test"}' \
+  "$API/auth/login")
+CSRF=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["csrfToken"])' <<< "$LOGIN")
+```
+
+Lister les communes, rechercher Ivandry et interroger un lookup :
+
+```bash
+curl -i -b "$COOKIE" "$API/apj/communes?page=1&pageSize=25"
+curl -i -b "$COOKIE" "$API/apj/communes?nom=ivandry&page=1&pageSize=25"
+curl -i -b "$COOKIE" "$API/apj/lookups/communes?q=Iv&limit=20"
 ```
 
 Pour tester le CRUD, créer une commune temporaire :
 
 ```bash
-curl -i -X POST 'http://localhost:8080/commune/api/v1/communes' \
+curl -i -b "$COOKIE" -X POST "$API/apj/communes" \
   -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $CSRF" \
   --data '{"nom":"Commune test temporaire"}'
 ```
 
@@ -75,18 +89,22 @@ La réponse attendue est `201` avec un identifiant et un en-tête `Location`.
 Remplacer `<ID>` par l'identifiant reçu :
 
 ```bash
-curl -i 'http://localhost:8080/commune/api/v1/communes/<ID>'
-curl -i -X PUT 'http://localhost:8080/commune/api/v1/communes/<ID>' \
+curl -i -b "$COOKIE" "$API/apj/communes/<ID>"
+curl -i -b "$COOKIE" -X PUT "$API/apj/communes/<ID>" \
   -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $CSRF" \
   --data '{"nom":"Commune test modifiée"}'
-curl -i -X DELETE 'http://localhost:8080/commune/api/v1/communes/<ID>'
-curl -i 'http://localhost:8080/commune/api/v1/communes/<ID>'
+curl -i -b "$COOKIE" -X DELETE "$API/apj/communes/<ID>" \
+  -H "X-CSRF-Token: $CSRF"
+curl -i -b "$COOKIE" "$API/apj/communes/<ID>"
 ```
 
 Résultats attendus : GET `200`, PUT `200`, DELETE `204`, puis GET `404`.
 Les valeurs de `pageSize` acceptées sont `25`, `50`, `100` et `200`. Une
 suppression d'une commune référencée doit répondre `409` ; ne pas supprimer les
-communes de démonstration pour tester ce cas.
+communes de démonstration pour tester ce cas. Les actions explicites
+(`valider`, `annuler`) et la sauvegarde maître/détail (`save-with-details`)
+sont appelées par `POST` depuis `/api/v1/apj/*`.
 
 ## Démarrer et tester le frontend
 
@@ -99,10 +117,9 @@ npm start
 ```
 
 Ouvrir `http://localhost:4200`. Le proxy Angular transmet `/api` à
-`http://localhost:8080/commune/api`. Le frontend utilise actuellement le vrai
-backend (`USE_MOCK_API = false` dans
-`frontend/src/app/core/api/api.config.ts`). Pour travailler sans backend,
-basculer temporairement cette valeur à `true`.
+`http://localhost:8080/commune/api`. Le frontend utilise directement ce
+backend ; il n'y a plus de mock local (`API_BASE_URL` est défini dans
+`frontend/src/app/core/api/api.config.ts`).
 
 ## Initialiser une nouvelle base uniquement
 

@@ -5,7 +5,6 @@ BASE_URL="${APJ_TEST_BASE_URL:-http://localhost:4200}"
 USER="${APJ_TEST_USER:-admin}"
 PASSWORD="${APJ_TEST_PASSWORD:-test}"
 logement_id=""
-commune_legacy_id=""
 
 COOKIE="$(mktemp)"
 DENIED_COOKIE=""
@@ -57,11 +56,6 @@ PY
 )"
 
 cleanup() {
-  if [[ -n "$commune_legacy_id" ]]; then
-    curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
-      -H "X-CSRF-Token: $csrf" \
-      "$BASE_URL/api/v1/communes/$commune_legacy_id" >/dev/null 2>&1 || true
-  fi
   if [[ -n "$logement_id" ]]; then
     curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
       -H "X-CSRF-Token: $csrf" \
@@ -91,52 +85,73 @@ if value.get("nom") != "Commune test API modifiee":
     raise SystemExit("Modification Commune impossible")
 PY
 
-commune_legacy_list_status="$(
-  status_for --max-time 10 -b "$COOKIE" \
-    "$BASE_URL/api/v1/communes?page=1&pageSize=25"
+lookup_communes="$(
+  curl -sS -b "$COOKIE" \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=Ana&limit=5"
 )"
-[[ "$commune_legacy_list_status" == "200" ]] ||
-  fail "La liste de l'ancien endpoint Commune doit retourner 200, reçu $commune_legacy_list_status"
-
-commune_legacy_created="$(
-  curl -sS --max-time 10 -b "$COOKIE" \
-    -H 'Content-Type: application/json' \
-    -H "X-CSRF-Token: $csrf" \
-    -d '{"nom":"Commune test API historique temporaire"}' \
-    "$BASE_URL/api/v1/communes"
-)"
-commune_legacy_id="$(python3 - "$commune_legacy_created" <<'PY'
+python3 - "$lookup_communes" <<'PY'
 import json
 import sys
-print(json.loads(sys.argv[1])["id"])
-PY
-)"
-[[ -n "$commune_legacy_id" ]] ||
-  fail "Création via l'ancien endpoint Commune impossible"
-
-commune_legacy_modified="$(
-  curl -sS --max-time 10 -b "$COOKIE" -X PUT \
-    -H 'Content-Type: application/json' \
-    -H "X-CSRF-Token: $csrf" \
-    -d '{"nom":"Commune historique modifiee temporairement"}' \
-    "$BASE_URL/api/v1/communes/$commune_legacy_id"
-)"
-python3 - "$commune_legacy_modified" <<'PY'
-import json
-import sys
-value = json.loads(sys.argv[1])
-if value.get("nom") != "Commune historique modifiee temporairement":
-    raise SystemExit("Modification via l'ancien endpoint Commune impossible")
+data = json.loads(sys.argv[1])
+items = data.get("items")
+if not isinstance(items, list) or len(items) > 5:
+    raise SystemExit("Le lookup communes doit retourner une liste bornée")
+for item in items:
+    if not isinstance(item.get("value"), str) or not isinstance(item.get("label"), str):
+        raise SystemExit("Le format des items de lookup est invalide")
 PY
 
-commune_legacy_delete_status="$(
-  status_for --max-time 10 -b "$COOKIE" -X DELETE \
-    -H "X-CSRF-Token: $csrf" \
-    "$BASE_URL/api/v1/communes/$commune_legacy_id"
+lookup_q_court_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=A"
 )"
-[[ "$commune_legacy_delete_status" == "204" ]] ||
-  fail "Suppression via l'ancien endpoint Commune doit retourner 204, reçu $commune_legacy_delete_status"
-commune_legacy_id=""
+[[ "$lookup_q_court_status" == "400" ]] ||
+  fail "Un terme de lookup trop court doit retourner 400, reçu $lookup_q_court_status"
+
+lookup_q_absent_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/lookups/communes?limit=5"
+)"
+[[ "$lookup_q_absent_status" == "400" ]] ||
+  fail "Un lookup sans q doit retourner 400, reçu $lookup_q_absent_status"
+
+lookup_q_reserve_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=An%25"
+)"
+[[ "$lookup_q_reserve_status" == "400" ]] ||
+  fail "Un terme de lookup réservé doit retourner 400, reçu $lookup_q_reserve_status"
+
+lookup_limit_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=Ana&limit=101"
+)"
+[[ "$lookup_limit_status" == "400" ]] ||
+  fail "Une limite de lookup hors bornes doit retourner 400, reçu $lookup_limit_status"
+
+lookup_inconnu_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/lookups/inconnue?q=Ana"
+)"
+[[ "$lookup_inconnu_status" == "404" ]] ||
+  fail "Un lookup inconnu doit retourner 404, reçu $lookup_inconnu_status"
+
+lookup_post_status="$(
+  status_for -b "$COOKIE" --max-time 6 -X POST \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=Ana"
+)"
+[[ "$lookup_post_status" == "405" ]] ||
+  fail "Un lookup en POST doit retourner 405, reçu $lookup_post_status"
+
+lookup_post_allow="$(
+  curl -sS -D - -o /dev/null -b "$COOKIE" --max-time 6 -X POST \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/lookups/communes?q=Ana" \
+    | tr -d '\r' | awk 'tolower($1) == "allow:" {print $2}'
+)"
+[[ "$lookup_post_allow" == "GET" ]] ||
+  fail "Un lookup en POST doit annoncer Allow: GET, reçu '$lookup_post_allow'"
 
 communes_triees="$(
   curl -sS -b "$COOKIE" \
@@ -286,6 +301,77 @@ nombre_invalide_status="$(
 )"
 [[ "$nombre_invalide_status" == "400" ]] ||
   fail "Nombre de filtre invalide doit retourner 400, reçu $nombre_invalide_status"
+
+acte_updated="$(
+  curl -sS -b "$COOKIE" \
+    -H 'Content-Type: application/json' \
+    -H "X-CSRF-Token: $csrf" \
+    -d '{
+      "parent":{
+        "idtypeacte":"AUTRE",
+        "idcommune":"COM001",
+        "iddemandeur":"PER001",
+        "dateacte":"2026-12-25",
+        "dateevenement":null,
+        "idlogement":null,
+        "designation":"Test API maître-détail modifié"
+      },
+      "lignesAjoutees":[{"idpersonne":"PER002"}],
+      "lignesModifiees":[],
+      "lignesSupprimees":[]
+    }' \
+    "$BASE_URL/api/v1/apj/actes/$acte_id/actions/save-with-details"
+)"
+python3 - "$acte_updated" <<'PY'
+import json
+import sys
+value = json.loads(sys.argv[1])
+parent = value.get("parent") or {}
+if parent.get("designation") != "Test API maître-détail modifié":
+    raise SystemExit("Modification maître/détail du parent non appliquée")
+details = value.get("details")
+if not isinstance(details, list) or not any(d.get("idpersonne") == "PER002" for d in details):
+    raise SystemExit("Ajout de ligne maître/détail non appliqué")
+PY
+
+action_inconnue_status="$(
+  status_for -b "$COOKIE" --max-time 6 -X POST \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/actes/$acte_id/actions/inconnue"
+)"
+[[ "$action_inconnue_status" == "404" ]] ||
+  fail "Action inconnue doit retourner 404, reçu $action_inconnue_status"
+
+action_get_status="$(
+  status_for -b "$COOKIE" --max-time 6 \
+    "$BASE_URL/api/v1/apj/actes/$acte_id/actions/valider"
+)"
+[[ "$action_get_status" == "405" ]] ||
+  fail "Action en GET doit retourner 405, reçu $action_get_status"
+
+acte_annule="$(
+  curl -sS -b "$COOKIE" -X POST \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/actes/$acte_id/actions/annuler"
+)"
+python3 - "$acte_annule" <<'PY'
+import json
+import sys
+value = json.loads(sys.argv[1])
+parent = value.get("parent") or {}
+if parent.get("etat") != 0:
+    raise SystemExit("L'action annuler doit positionner l'état à 0")
+if not isinstance(value.get("details"), list):
+    raise SystemExit("L'action doit retourner le détail maître/détail")
+PY
+
+action_etat_invalide_status="$(
+  status_for -b "$COOKIE" --max-time 6 -X POST \
+    -H "X-CSRF-Token: $csrf" \
+    "$BASE_URL/api/v1/apj/actes/$acte_id/actions/valider"
+)"
+[[ "$action_etat_invalide_status" == "400" ]] ||
+  fail "Valider un acte annulé doit retourner 400, reçu $action_etat_invalide_status"
 
 logement_created="$(
   curl -sS -b "$COOKIE" \

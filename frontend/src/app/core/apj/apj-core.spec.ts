@@ -7,6 +7,7 @@ import { ApjActionBarComponent } from './components/apj-action-bar.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
 import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
+import { ApjPageConsulteComponent } from './components/apj-page-consulte.component';
 import { actionsSelonCapacites } from './components/apj-field-mapping';
 import { ApjPageInsertMultipleComponent } from './components/apj-page-insert-multiple.component';
 import { champsDuMeta } from './components/apj-field-mapping';
@@ -101,6 +102,10 @@ const masterDetailResource: ResourceMeta<never> = {
     },
   ],
   pages: {
+    consulte: {
+      title: (row) => String((row as unknown as { reference?: string }).reference ?? 'Acte'),
+      fields: [{ name: 'reference', label: 'Référence' }],
+    },
     insertMultiple: {
       title: 'Nouvel acte',
       editTitle: 'Modifier l’acte',
@@ -498,20 +503,26 @@ describe('APJ core', () => {
     });
     expect(liste).toBeTruthy();
 
-    service.obtenir(acteMeta, 'ACT001').subscribe((value) => (fiche = value));
+    service.obtenirMaitreDetail(acteMeta, 'ACT001').subscribe((value) => (fiche = value));
     const requestFiche = http.expectOne('/api/v1/apj/actes/ACT001');
     expect(requestFiche.request.method).toBe('GET');
     requestFiche.flush({
-      id: 'ACT001',
-      idtypeacte: 'NAISSANCE',
-      idcommune: 'COM001',
-      iddemandeur: 'PER001',
-      dateacte: '2010-01-20',
-      dateevenement: '2010-01-10',
-      idlogement: 'LOG001',
-      designation: null,
+      parent: {
+        id: 'ACT001',
+        idtypeacte: 'NAISSANCE',
+        idcommune: 'COM001',
+        iddemandeur: 'PER001',
+        dateacte: '2010-01-20',
+        dateevenement: '2010-01-10',
+        idlogement: 'LOG001',
+        designation: null,
+      },
+      details: [{ id: 'APE001', idacte: 'ACT001', idpersonne: 'PER001' }],
     });
-    expect(fiche).toMatchObject({ id: 'ACT001', idtypeacte: 'NAISSANCE' });
+    expect(fiche).toMatchObject({
+      parent: { id: 'ACT001', idtypeacte: 'NAISSANCE' },
+      details: [{ idpersonne: 'PER001' }],
+    });
 
     let reponseMultiple: unknown;
     service
@@ -542,6 +553,27 @@ describe('APJ core', () => {
       parent: { id: 'ACT000011' },
       details: [{ idpersonne: 'PER001' }],
     });
+  });
+
+  it('affiche une fiche maître/détail avec ses lignes détail génériques', () => {
+    const fixture = TestBed.createComponent(ApjPageConsulteComponent);
+    fixture.componentRef.setInput('resource', masterDetailResource);
+    fixture.componentRef.setInput('id', 'ACT001');
+    fixture.detectChanges(false);
+
+    http
+      .expectOne('/api/v1/apj/actes/ACT001')
+      .flush({
+        parent: { id: 'ACT001', reference: 'R-1' },
+        details: [{ id: 'AP1', idacte: 'ACT001', personne: 'P1' }],
+      });
+    fixture.detectChanges(false);
+
+    const component = fixture.componentInstance as ApjPageConsulteComponent<Record<string, unknown>>;
+    expect(component.state.value()).toEqual({ id: 'ACT001', reference: 'R-1' });
+    expect(component.details()).toEqual([{ id: 'AP1', idacte: 'ACT001', personne: 'P1' }]);
+    expect(fixture.nativeElement.textContent).toContain('Personne : P1');
+    fixture.destroy();
   });
 
   it('déclare le pilote Acte comme maître/détail avec ses lookups', () => {

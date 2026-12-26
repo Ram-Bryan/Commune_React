@@ -1,9 +1,13 @@
 # Todo du moteur Angular — Priorités 1 et 2
 
-> État actualisé : les routes génériques, les lookups, le formulaire maître /
-> détail Acte et la liste configurable de la fiche Logement sont implémentés.
-> Les points encore ouverts portent surtout sur les filtres backend, les tests
-> complémentaires et la fin de migration des anciennes routes.
+> État actualisé : le core APJ est générique et relié à l'API
+> `/api/v1/apj/*`. Les routes `/apj/:resource` sont les seules routes de
+> gestion, le menu et les fils d'Ariane viennent du registre de descriptions.
+> Les lookups, les actions, le formulaire maître / détail et la liste liée de
+> la fiche Logement sont implémentés. Les anciennes pages, routes, le moteur
+> mort et le mock API ont été supprimés. Le build Angular passe ; les tests
+> unitaires restent bloqués dans l'environnement local par l'absence de
+> `vitest` et `jsdom` dans `node_modules`.
 
 ## Objectif
 
@@ -70,8 +74,7 @@ La Priorité 1 doit être terminée avant de commencer la Priorité 2.
 - [x] Renommer le résultat de recherche `PageRecherche<T>` en `PageResult<T>` partout :
   - [x] `affichage.models.ts`
   - [x] `commune-api.models.ts`
-  - [x] `commune.service.ts`
-  - [x] pages et composants qui l’utilisent
+  - [x] services et composants qui l’utilisent
 - [x] Créer les modèles de description :
   - [x] `ResourceMeta` : description d’une ressource
   - [x] `ChampMeta` : un champ décrit une seule fois
@@ -99,10 +102,12 @@ Le nom `PageRecherche` est libre pour la description de page. Les modèles de ba
   - [x] obtenir une fiche par id ;
   - [x] créer ;
   - [x] modifier ;
-  - [x] supprimer.
+  - [x] supprimer ;
+  - [x] obtenir et sauvegarder un maître / détail (`obtenirMaitreDetail`, `sauvegarderMaitreDetail`).
 - [x] Créer `ApjMetaService` :
-  - [x] retrouver la description d’une ressource depuis un registre local TypeScript.
-- [x] Créer un helper d’état de page (`ApjPageState` ou équivalent) pour :
+  - [x] retrouver la description d’une ressource depuis un registre local TypeScript ;
+  - [x] lister les ressources listables pour le menu et la route d’accueil.
+- [x] Créer un helper d’état de page (`ApjPageState`) pour :
   - [x] le chargement ;
   - [x] les erreurs ;
   - [x] la pagination ;
@@ -117,7 +122,8 @@ Le nom `PageRecherche` est libre pour la description de page. Les modèles de ba
   - [x] `apj-fiche`
   - [x] `apj-formulaire`
 - [x] Pour le MVP, appeler les endpoints REST du backend via `ApjResourceService`.
-- [x] Prévoir un point d’adaptation pour passer aux endpoints génériques `/api/v1/apj/*` décrits dans `todo-serveur.md`.
+- [x] Brancher le point d’adaptation sur les endpoints génériques `/api/v1/apj/*`.
+- [x] Supprimer l’intercepteur mock et le drapeau `USE_MOCK_API`.
 
 ### Résultat attendu
 
@@ -129,9 +135,9 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
 
 ### À faire
 
-- [x] Créer pour les communes :
-  - [x] `commune.meta.ts` : les champs définis une seule fois
-  - [x] `commune.pages.ts` : les descriptions des écrans liste, fiche et saisie
+- [x] Créer pour les communes `commune.meta.ts` : les champs et les
+  descriptions des écrans (liste, fiche, saisie) sont regroupés dans ce fichier.
+  Il n'y a plus de fichier `commune.pages.ts` séparé.
 - [x] Modéliser les champs avec :
   - [x] `visible` par écran ;
   - [x] `disabled` ;
@@ -153,6 +159,8 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
   - sans être redéclaré dans la ressource.
 - [x] Permettre à une fiche générique d'afficher des listes liées configurables
   (ex. occupants actuels du Logement).
+- [x] Aligner les noms de ressources frontend avec le registre serveur
+  (`communes`, `fokontany`, `logements`, `actes`).
 
 ### Résultat attendu
 
@@ -184,7 +192,7 @@ Chaque champ est déclaré une fois. Chaque écran choisit les champs à affiche
   - [x] l’enregistrement ;
   - [x] l’annulation ;
   - [x] la navigation après succès via l’événement `sauvegarde`.
-- [x] Prévoir une structure compatible avec `FormArray` pour plus tard, sans l’implémenter maintenant.
+- [x] Utiliser `FormArray` / `FormRecord` pour les lignes du maître / détail.
 
 ### Résultat attendu
 
@@ -210,12 +218,12 @@ Les erreurs serveur s’affichent au bon endroit. Les nombres, dates et booléen
 - [x] Prévoir le même mécanisme pour :
   - [x] `valider` ;
   - [x] `annuler` ;
-  - [x] toute autre action métier explicite.
+  - [x] toute autre action métier explicitement déclarée côté serveur.
 - [x] Règles obligatoires :
   - [x] cacher un bouton selon l’état ou le rôle est seulement de l’affichage ;
   - [x] le serveur vérifie toujours l’autorisation ;
   - [x] pas d’appel générique du type « exécute l’action X sur la classe Y » ;
-  - [x] après succès, recharger la page ou naviguer vers la liste.
+  - [x] après succès, recharger la fiche ou la liste.
 
 ### Résultat attendu
 
@@ -233,19 +241,27 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
   - [x] création ;
   - [x] modification ;
   - [x] suppression.
-- [x] Supprimer l’ancien code de chargement et les anciennes pages devenues inutiles.
+- [x] Supprimer l’ancien code de chargement, les anciennes pages et les
+  configurations héritées (`features/commune` ne garde que les descriptions
+  `.meta.ts` et `commune-api.models.ts`).
+- [x] Supprimer `core/affichage/moteur/`, devenu inutilisé.
+- [x] Supprimer les routes et redirections spécifiques aux communes ; la route
+  d’accueil choisit dynamiquement la première ressource listable.
 - [x] Garder les bons éléments :
   - [x] `ApiProblem` et la conversion des erreurs ;
   - [x] les styles et composants d’affichage utiles ;
   - [x] les signals ;
   - [x] la protection contre les réponses HTTP dans le désordre.
-- [x] Ajouter des tests ciblés :
+- [x] Ajouter des tests ciblés dans `apj-core.spec.ts` :
   - [x] chargement d’une liste ;
   - [x] pagination ;
   - [x] recherche ;
   - [x] champ caché selon l’écran ;
   - [x] formulaire avec erreur par champ ;
   - [x] action Supprimer avec confirmation.
+- [ ] Exécuter les tests du core après les dernières modifications (bloqué :
+  `vitest` et `jsdom` sont absents de `node_modules` et l’installation hors
+  ligne échoue).
 
 ### Résultat attendu
 
@@ -261,7 +277,7 @@ Les écrans Communes utilisent le moteur générique et l’ancien code spécifi
 - [x] Les formulaires sont typés et affichent les erreurs par champ.
 - [x] Une action Supprimer fonctionne depuis le core.
 - [x] `PageRecherche` n’est plus utilisé pour le résultat de recherche.
-- [x] Un deuxième écran simple pourrait être ajouté sans recopier toute la logique de page.
+- [x] Un deuxième écran simple peut être ajouté sans recopier toute la logique de page.
 
 ---
 
@@ -387,10 +403,10 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 
 > Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts
 > pour les lookups déclarés dans la liste blanche (communes, fokontany,
-> personnes, types d’actes et logements). Ils sont utilisés par les formulaires
+> logements, personnes et types d’actes). Ils sont utilisés par les formulaires
 > Fokontany, Acte et Logement. Les smoke-tests API couvrent une partie du
-> contrat ; compléter la matrice de tests serveur à l’étape 11 de
-> `todo-serveur.md`.
+> contrat ; leur exécution sur Tomcat/Oracle et la matrice complète restent à
+> faire (étape 11 de `todo-serveur.md`).
 
 ### Résultat attendu
 
@@ -420,26 +436,28 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
   - [x] `delete`.
 - [x] Ajouter un composant générique qui affiche la liste, la fiche ou le formulaire selon la route.
 - [x] Masquer les liens de création, de modification et les actions de suppression désactivés.
-- [x] Garder des routes explicites pour les écrans particuliers :
-  - [x] les routes explicites communes et Fokontany sont conservées pendant la migration ;
-  - [ ] dashboard, carte et autres écrans spécialisés (à construire si requis).
+- [x] Retirer les routes explicites Communes et Fokontany devenues
+  redondantes ; il ne reste que les routes génériques et `/login` /
+  `/apj/erreur`.
+- [x] Alimenter le menu et les fils d’Ariane depuis le registre des
+  ressources listables.
+- [ ] dashboard, carte et autres écrans spécialisés (à construire si requis).
 - [x] Gérer les erreurs de route :
   - [x] ressource inconnue ;
   - [x] action non autorisée ;
   - [x] id absent ou invalide.
-- [x] Ne pas supprimer tout de suite les routes communes existantes :
-  - [x] les garder le temps de la migration ;
-  - [ ] retirer les anciennes routes après validation des parcours et de leurs liens.
 - [x] Vérifier la liste blanche côté serveur :
   - [x] une route cachée côté Angular n’est pas une sécurité ;
-  - [x] les ressources serveur sont exposées par des mappings explicites dans `web.xml` ;
-  - [x] les lookups ont un registre serveur dédié et rejettent les ressources non déclarées.
+  - [x] les ressources serveur sont exposées par un registre explicite
+    (`ApjRegistre`) dans un seul `ApjServlet` ;
+  - [x] les lookups ont leur registre serveur et rejettent les ressources non
+    déclarées.
 
 ### Résultat attendu
 
 Les routes génériques frontend et `/api/v1/apj/{resource}` sont en place.
-Angular et le serveur utilisent chacun une liste blanche ; les routes
-spécialisées restent disponibles pendant la migration.
+Angular et le serveur utilisent chacun une liste blanche, sans routes
+spécifiques dupliquées.
 
 ---
 
@@ -456,7 +474,8 @@ spécialisées restent disponibles pendant la migration.
 - [x] Créer les modèles :
   - [x] `PageInsertMultiple` ;
   - [x] `LigneDetail` ;
-  - [x] `PayloadMaîtreDetail`.
+  - [x] `PayloadMaitreDetail` ;
+  - [x] `ReponseMaitreDetail` (`{ parent, details }`).
 - [x] Créer le composant générique `ApjPageInsertMultipleComponent` :
   - [x] formulaire du parent ;
   - [x] tableau des lignes enfants ;
@@ -474,12 +493,15 @@ spécialisées restent disponibles pendant la migration.
 - [x] Ne pas envoyer la structure brute du `FormArray` comme contrat API :
   - [x] convertir le formulaire en payload métier clair.
 - [x] Implémenter le pilote serveur et l’écran Angular `Acte + ActePersonne` avec ses lookups.
+- [x] Faire consommer `{ parent, details }` par la fiche générique et afficher
+  les lignes détail selon les métadonnées de la ressource enfant.
 
 ### Résultat attendu
 
 Le core frontend sait construire et valider le formulaire maître/détail, puis
 envoyer un payload métier. Le pilote transactionnel Acte/ActePersonne est
-implémenté ; compléter surtout les tests d'erreur et de modification réelle.
+implémenté ; les tests d’erreur et de modification réelle restent à compléter
+et à exécuter.
 
 ---
 
@@ -496,14 +518,16 @@ implémenté ; compléter surtout les tests d'erreur et de modification réelle.
   - [x] URL et paramètres de recherche ;
   - [x] pagination et tri ;
   - [x] conversion des erreurs en `ApiProblem` ;
-  - [x] création, modification, suppression.
+  - [x] création, modification, suppression ;
+  - [x] chargement maître / détail `{ parent, details }`.
 - [x] Ajouter des tests pour les composants génériques :
   - [x] rendu de la liste, recherche et pagination ;
   - [x] champ caché et erreur par champ dans le formulaire ;
   - [x] action avec confirmation ;
   - [x] lookup avec résultat, annulation et erreur ;
   - [x] guard de route avec ressource autorisée ou refusée ;
-  - [x] ajout, suppression, modification et validation des lignes enfants.
+  - [x] ajout, suppression, modification et validation des lignes enfants ;
+  - [x] rendu de la fiche maître / détail.
 - [x] Ajouter des tests pour `ApjActionService` :
   - [x] succès et confirmation annulée ;
   - [ ] erreur serveur.
@@ -514,7 +538,13 @@ implémenté ; compléter surtout les tests d'erreur et de modification réelle.
   - [x] charger le formulaire maître/détail ;
   - [x] enregistrer une création maître/détail ;
   - [ ] vérifier le retour à la fiche après modification réelle.
-- [x] Lancer les tests avant et après chaque étape.
+- [ ] Lancer les tests avant et après chaque étape.
+  - [x] `npm run build` passe.
+  - [ ] `npm test -- --watch=false` échoue avant exécution : `vitest` et
+    l’environnement DOM (`jsdom`/`happy-dom`) ne sont pas installés dans
+    `node_modules` malgré leur déclaration dans `package.json`, et
+    l’installation réseau/hors ligne n’est pas disponible dans cet
+    environnement.
 
 ### Résultat attendu
 
@@ -528,11 +558,15 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
   déclarés et les actions de ligne.
 - [x] Les champs lookup utilisés chargent leurs options depuis le serveur avec recherche.
 - [x] Les routes génériques `/apj/:resource` existent avec une liste blanche côté Angular et côté serveur.
-- [x] Les écrans spéciaux peuvent conserver leurs routes explicites.
+- [x] Les routes et pages dupliquées ont été supprimées ; les écrans
+  spécialisés futurs pourront avoir des routes explicites si nécessaire.
 - [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
 - [ ] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
-- [x] Les tests frontend actuels passent.
-- [ ] Les routes et endpoints anciens encore utiles sont conservés seulement comme compatibilité temporaire.
+- [ ] Les tests frontend actuels passent (dernière exécution impossible :
+  paquets de test absents de `node_modules`).
+- [x] Le build frontend (`npm run build`) passe après le nettoyage.
+- [x] Les routes et endpoints anciens encore utiles ont été retirés du
+  frontend et du backend.
 
 ---
 

@@ -145,12 +145,11 @@ public class AuthServlet extends HttpServlet {
             throw ApiException.interne();
         }
 
-        HttpSession session = req.getSession(true);
-        try {
-            req.changeSessionId();
-        } catch (IllegalStateException ignore) {
-            // Session déjà renouvelée par le conteneur.
+        HttpSession ancienne = req.getSession(false);
+        if (ancienne != null) {
+            ancienne.invalidate();
         }
+        HttpSession session = req.getSession(true);
         session.setMaxInactiveInterval(DUREE_SESSION_SECONDES);
         session.setAttribute(SessionApj.ATTRIBUT_UTILISATEUR, bean);
         SessionApj.nouveauJetonCsrf(session);

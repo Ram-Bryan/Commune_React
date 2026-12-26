@@ -144,9 +144,12 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   readonly form = new FormRecord<AbstractControl<unknown>>({});
 
   ngOnChanges(): void {
-    const names = new Set(this.champs.map((champ) => champ.name));
+    const nomsChamps: string[] = [];
+    for (const champ of this.champs) {
+      nomsChamps.push(champ.name);
+    }
     for (const name of Object.keys(this.form.controls)) {
-      if (!names.has(name)) this.form.removeControl(name);
+      if (!nomsChamps.includes(name)) this.form.removeControl(name);
     }
 
     for (const champVue of this.champs) {

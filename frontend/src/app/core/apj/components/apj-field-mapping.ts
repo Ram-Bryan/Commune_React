@@ -20,27 +20,32 @@ export function champsDuMeta<T extends object>(
   champs: readonly ChampVue[],
   valeurs: Readonly<Record<string, unknown>> = {},
 ): ChampAffichage[] {
-  return champs
-    .filter(
-      (champ) =>
-        champ.visible !== false &&
-        (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs)),
-    )
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((champ) => {
-      const meta = metaDuChamp(resource, champ.name);
-      return {
-        name: champ.name,
-        label: champ.label ?? meta.label,
-        type: typeAffichage(meta.type),
-        placeholder: meta.placeholder,
-        required:
-          champ.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false,
-        readonly: champ.readonly ?? champ.disabled ?? false,
-        options: meta.options,
-        lookup: meta.lookup,
-      };
+  const resultat: ChampAffichage[] = [];
+  const visibles: ChampVue[] = [];
+  for (const champ of champs) {
+    if (
+      champ.visible !== false &&
+      (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs))
+    ) {
+      visibles.push(champ);
+    }
+  }
+  ordonnerChamps(visibles);
+  for (const champ of visibles) {
+    const meta = metaDuChamp(resource, champ.name);
+    resultat.push({
+      name: champ.name,
+      label: champ.label ?? meta.label,
+      type: typeAffichage(meta.type),
+      placeholder: meta.placeholder,
+      required:
+        champ.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false,
+      readonly: champ.readonly ?? champ.disabled ?? false,
+      options: meta.options,
+      lookup: meta.lookup,
     });
+  }
+  return resultat;
 }
 
 export function colonnesAffichage<T extends object>(
@@ -81,29 +86,48 @@ export function actionsSelonCapacites<T extends object>(
   );
 }
 
+function ordonnerChamps(champs: ChampVue[]): void {
+  for (let i = 1; i < champs.length; i++) {
+    const courant = champs[i];
+    const ordreCourant = courant.order ?? 0;
+    let position = i;
+    while (position > 0 && (champs[position - 1].order ?? 0) > ordreCourant) {
+      champs[position] = champs[position - 1];
+      position -= 1;
+    }
+    champs[position] = courant;
+  }
+}
+
 export function ficheAffichage<T extends object>(
   resource: ResourceMeta<T>,
   row: T,
   champs: readonly ChampVue[],
 ): FicheAffichage[] {
-  const valeurs = Object.fromEntries(
-    resource.fields.map((champ) => [champ.name, Reflect.get(row, champ.name)]),
-  );
-  return champs
-    .filter(
-      (champ) =>
-        champ.visible !== false &&
-        (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs)),
-    )
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((champ) => {
-      const meta = metaDuChamp(resource, champ.name);
-      const value: unknown = Reflect.get(row, champ.name);
-      return {
-        label: champ.label ?? meta.label,
-        value: typeof value === 'string' || typeof value === 'number' ? value : null,
-      };
+  const valeurs: Record<string, unknown> = {};
+  for (const champ of resource.fields) {
+    valeurs[champ.name] = Reflect.get(row, champ.name);
+  }
+  const visibles: ChampVue[] = [];
+  for (const champ of champs) {
+    if (
+      champ.visible !== false &&
+      (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs))
+    ) {
+      visibles.push(champ);
+    }
+  }
+  ordonnerChamps(visibles);
+  const resultat: FicheAffichage[] = [];
+  for (const champ of visibles) {
+    const meta = metaDuChamp(resource, champ.name);
+    const value: unknown = Reflect.get(row, champ.name);
+    resultat.push({
+      label: champ.label ?? meta.label,
+      value: typeof value === 'string' || typeof value === 'number' ? value : null,
     });
+  }
+  return resultat;
 }
 
 export function formulaireValeurs<T extends object>(

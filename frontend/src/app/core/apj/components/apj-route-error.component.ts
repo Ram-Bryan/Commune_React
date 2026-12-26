@@ -14,7 +14,7 @@ import { map } from 'rxjs';
       @if (resource()) {
         <p>Ressource demandée : {{ resource() }}</p>
       }
-      <a routerLink="/apj/commune">Retour aux communes</a>
+      <a routerLink="/">Retour à l’accueil</a>
     </main>
   `,
   styles: [

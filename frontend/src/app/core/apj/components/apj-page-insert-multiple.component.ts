@@ -313,9 +313,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   readonly form = new FormGroup({ parent: this.parentForm, details: this.details });
   private readonly resources = inject(ApjResourceService);
   private readonly metadata = inject(ApjMetaService);
-  private readonly snapshots = new Map<string, string>();
-  private readonly deletedIds = new Set<string>();
-  private readonly clesLignes = new WeakMap<ApjFormRecord, string>();
+  private snapshots: { id: string; empreinte: string }[] = [];
+  private deletedIds: string[] = [];
+  private clesLignes: string[] = [];
   private compteurLignes = 0;
 
   get page() {
@@ -364,8 +364,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.state.reinitialiser();
     for (const name of Object.keys(this.parentForm.controls)) this.parentForm.removeControl(name);
     this.details.clear();
-    this.snapshots.clear();
-    this.deletedIds.clear();
+    this.snapshots = [];
+    this.deletedIds = [];
+    this.clesLignes = [];
 
     if (!this.resource) return;
     this.detailResource;
@@ -438,7 +439,8 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   cleLigne(ligne: ApjFormRecord): string {
-    const cle = this.clesLignes.get(ligne);
+    const index = this.details.controls.indexOf(ligne);
+    const cle = index >= 0 ? this.clesLignes[index] : undefined;
     if (!cle) throw new Error('Clé temporaire de ligne maître/détail absente.');
     return cle;
   }
@@ -449,8 +451,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     }
     if (!this.peutSupprimer) throw new RangeError('Le nombre minimum de lignes est atteint.');
     const id = this.details.at(index).getRawValue()['id'];
-    if (typeof id === 'string' && id) this.deletedIds.add(id);
+    if (typeof id === 'string' && id) this.deletedIds.push(id);
     this.details.removeAt(index);
+    this.clesLignes.splice(index, 1);
   }
 
   enregistrer(): void {
@@ -470,14 +473,15 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   private initialiser(response: ReponseMaitreDetail): void {
     this.construireForm(this.parentForm, this.resource, this.champsParent, response.parent);
     this.details.clear();
-    this.snapshots.clear();
-    this.deletedIds.clear();
+    this.snapshots = [];
+    this.deletedIds = [];
+    this.clesLignes = [];
     for (const detail of response.details) {
       const ligne = this.creerForm(this.detailResource, this.page.detailFields, detail);
       this.enregistrerCleLigne(ligne);
       const id = ligne.getRawValue()['id'];
       if (typeof id === 'string' && id) {
-        this.snapshots.set(id, empreinte(ligne.getRawValue()));
+        this.snapshots.push({ id, empreinte: empreinte(ligne.getRawValue()) });
       }
       this.details.push(ligne);
     }
@@ -486,9 +490,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     }
   }
 
-  private enregistrerCleLigne(ligne: ApjFormRecord): void {
+  private enregistrerCleLigne(_ligne: ApjFormRecord): void {
     this.compteurLignes += 1;
-    this.clesLignes.set(ligne, `detail-${this.compteurLignes}`);
+    this.clesLignes.push(`detail-${this.compteurLignes}`);
   }
 
   private creerForm(
@@ -542,7 +546,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       if (typeof id !== 'string' || !id) {
         delete values['id'];
         lignesAjoutees.push(values);
-      } else if (this.snapshots.get(id) !== empreinte(current)) {
+      } else if (this.snapshotDe(id) !== empreinte(current)) {
         delete values['id'];
         lignesModifiees.push({ ...values, id });
       }
@@ -557,8 +561,15 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       parent,
       lignesAjoutees,
       lignesModifiees,
-      lignesSupprimees: [...this.deletedIds],
+      lignesSupprimees: this.deletedIds.slice(),
     };
+  }
+
+  private snapshotDe(id: string): string | undefined {
+    for (const snapshot of this.snapshots) {
+      if (snapshot.id === id) return snapshot.empreinte;
+    }
+    return undefined;
   }
 
   private metaForForm(form: ApjFormRecord, name: string): ChampMeta {
@@ -573,11 +584,24 @@ function metaDu(resource: ApjResourceDefinition, name: string): ChampMeta {
 }
 
 function empreinte(values: Readonly<Record<string, unknown>>): string {
-  return JSON.stringify(
-    Object.keys(values)
-      .sort()
-      .map((key) => [key, values[key]]),
-  );
+  const cles: string[] = [];
+  for (const key of Object.keys(values)) {
+    cles.push(key);
+  }
+  for (let i = 1; i < cles.length; i++) {
+    const courante = cles[i];
+    let position = i;
+    while (position > 0 && cles[position - 1] > courante) {
+      cles[position] = cles[position - 1];
+      position -= 1;
+    }
+    cles[position] = courante;
+  }
+  const entrees: unknown[][] = [];
+  for (const key of cles) {
+    entrees.push([key, values[key]]);
+  }
+  return JSON.stringify(entrees);
 }
 
 function verifierReponse(value: unknown): ReponseMaitreDetail {

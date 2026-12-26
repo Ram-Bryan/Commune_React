@@ -1,6 +1,5 @@
 import { ResourceMeta } from '../../core/apj/models';
 import { CommuneDto } from './commune-api.models';
-import { communePageConsulte, communePageInsert, communePageRecherche } from './commune.pages';
 
 export const communeFields = [
   {
@@ -30,7 +29,7 @@ export const communeFields = [
 ] as const;
 
 export const communeMeta: ResourceMeta<CommuneDto> = {
-  name: 'commune',
+  name: 'communes',
   label: 'Commune',
   endpoint: '/apj/communes',
   capabilities: {
@@ -42,8 +41,56 @@ export const communeMeta: ResourceMeta<CommuneDto> = {
   },
   fields: communeFields,
   pages: {
-    recherche: communePageRecherche,
-    consulte: communePageConsulte,
-    insert: communePageInsert,
+    recherche: {
+      title: 'Communes',
+      criteria: [{ name: 'nom', order: 1 }],
+      columns: [
+        { key: 'id', sortable: true, align: 'left' },
+        { key: 'nom', sortable: true, align: 'left' },
+      ],
+      links: [
+        {
+          label: 'Consulter',
+          href: (commune) => `/apj/communes/${encodeURIComponent(commune.id)}`,
+        },
+        {
+          label: 'Modifier',
+          href: (commune) => `/apj/communes/${encodeURIComponent(commune.id)}/modifier`,
+        },
+      ],
+      pageSize: 25,
+      createHref: '/apj/communes/nouvelle',
+      createLabel: 'Nouvelle commune',
+    },
+    consulte: {
+      title: (commune) => commune.nom,
+      returnHref: '/apj/communes',
+      editHref: (commune) => `/apj/communes/${encodeURIComponent(commune.id)}/modifier`,
+      fields: [
+        { name: 'id', order: 1 },
+        { name: 'nom', order: 2 },
+      ],
+      actions: [
+        {
+          id: 'supprimer',
+          label: 'Supprimer',
+          endpoint: '/apj/communes/{id}',
+          method: 'DELETE',
+          confirmation: 'Supprimer définitivement cette commune ?',
+          tone: 'danger',
+        },
+      ],
+    },
+    insert: {
+      title: 'Nouvelle commune',
+      editTitle: 'Modifier la commune',
+      form: {
+        fields: [
+          { name: 'id', visible: false, submit: false },
+          { name: 'nom', required: true, order: 1 },
+        ],
+      },
+      submitLabel: 'Créer la commune',
+    },
   },
 };

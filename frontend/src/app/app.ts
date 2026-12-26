@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { apiProblemMessage, toApiProblem } from './core/api/api-error';
 import { AuthService } from './core/api/auth.service';
+import { ApjMetaService, ApjResourceDefinition } from './core/apj/services';
 
 @Component({
   selector: 'app-root',
@@ -12,46 +13,43 @@ import { AuthService } from './core/api/auth.service';
 export class App {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly metadata = inject(ApjMetaService);
   protected readonly title = signal('commune');
   readonly deconnexionEnCours = signal(false);
   readonly erreurDeconnexion = signal('');
   readonly menuMobileOuvert = signal(false);
 
+  get ressourcesMenu(): ApjResourceDefinition[] {
+    return this.metadata.ressourcesListables();
+  }
+
+  private get nomRessource(): string | null {
+    const correspondance = /^\/apj\/([^/?#]+)/.exec(this.router.url);
+    return correspondance ? decodeURIComponent(correspondance[1]) : null;
+  }
+
+  get nomRessourceVisible(): string | null {
+    const nom = this.nomRessource;
+    return nom && nom !== 'erreur' ? nom : null;
+  }
+
   get breadcrumbLabel(): string {
-    const url = this.router.url;
-    if (url.includes('/apj/fokontany')) return 'Fokontany';
-    if (url.includes('/apj/actes')) return 'Actes';
-    if (url.includes('/apj/logements')) return 'Logements';
-    if (url.includes('/apj/commune')) return 'Communes';
-    return 'Commune';
+    const nom = this.nomRessourceVisible;
+    if (!nom) return 'APJ';
+    return this.metadata.trouver(nom)?.label ?? nom;
   }
 
   get breadcrumbAction(): string {
     const url = this.router.url;
-    if (url.includes('/nouvelle')) {
-      if (url.includes('/apj/actes')) return 'Nouvel';
-      if (url.includes('/apj/logements')) return 'Nouveau';
-      return 'Nouvelle';
-    }
+    if (url.includes('/nouvelle')) return 'Création';
     if (url.includes('/modifier')) return 'Modification';
     if (/\/apj\/[^/]+\/[^/]+$/.test(url)) return 'Détail';
     return '';
   }
 
   get breadcrumbSectionLink(): string {
-    const url = this.router.url;
-    if (url.includes('/apj/fokontany')) return '/apj/fokontany';
-    if (url.includes('/apj/actes')) return '/apj/actes';
-    if (url.includes('/apj/logements')) return '/apj/logements';
-    return '/apj/commune';
-  }
-
-  get breadcrumbLabelSingulier(): string {
-    const url = this.router.url;
-    if (url.includes('/apj/fokontany')) return 'fokontany';
-    if (url.includes('/apj/actes')) return 'acte';
-    if (url.includes('/apj/logements')) return 'logement';
-    return 'commune';
+    const nom = this.nomRessource;
+    return nom && nom !== 'erreur' ? `/apj/${encodeURIComponent(nom)}` : '/';
   }
 
   basculerMenuMobile(): void {

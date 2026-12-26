@@ -2,7 +2,6 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 
-import { mockApiInterceptor } from './core/api/mock-api.interceptor';
 import { csrfInterceptor } from './core/api/csrf.interceptor';
 import { APJ_RESOURCE_REGISTRY } from './core/apj/services';
 import { routes } from './app.routes';
@@ -16,7 +15,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([mockApiInterceptor, csrfInterceptor])),
+    provideHttpClient(withInterceptors([csrfInterceptor])),
     {
       provide: APJ_RESOURCE_REGISTRY,
       useValue: [communeMeta, fokontanyMeta, acteMeta, actePersonneMeta, logementMeta],

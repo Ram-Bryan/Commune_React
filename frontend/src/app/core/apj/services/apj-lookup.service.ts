@@ -11,10 +11,15 @@ export interface ApjLookupOption {
   label: string;
 }
 
+interface EntreeCacheLookup {
+  cle: string;
+  requete: Observable<readonly ApjLookupOption[]>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApjLookupService {
   private readonly http = inject(HttpClient);
-  private readonly cache = new Map<string, Observable<readonly ApjLookupOption[]>>();
+  private cache: EntreeCacheLookup[] = [];
 
   rechercher(
     lookup: LookupMeta,
@@ -52,7 +57,7 @@ export class ApjLookupService {
       lookup.searchFields,
       limit,
     ]);
-    const cached = this.cache.get(cacheKey);
+    const cached = this.requeteEnCache(cacheKey);
     if (cached) return cached;
 
     const params = new HttpParams().set('q', terme).set('limit', limit);
@@ -61,17 +66,32 @@ export class ApjLookupService {
       switchMap(() => this.http.get<unknown>(url, { params })),
       map((response) => convertirReponse(response, lookup)),
       catchError((error: unknown) => {
-        this.cache.delete(cacheKey);
+        this.retirerDuCache(cacheKey);
         return throwError((): ApiProblem => toApiProblem(error));
       }),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
-    this.cache.set(cacheKey, request);
+    this.cache.push({ cle: cacheKey, requete: request });
     return request;
   }
 
   viderCache(): void {
-    this.cache.clear();
+    this.cache = [];
+  }
+
+  private requeteEnCache(cle: string): Observable<readonly ApjLookupOption[]> | undefined {
+    for (const entree of this.cache) {
+      if (entree.cle === cle) return entree.requete;
+    }
+    return undefined;
+  }
+
+  private retirerDuCache(cle: string): void {
+    const restant: EntreeCacheLookup[] = [];
+    for (const entree of this.cache) {
+      if (entree.cle !== cle) restant.push(entree);
+    }
+    this.cache = restant;
   }
 }
 

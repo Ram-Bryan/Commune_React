@@ -10,13 +10,16 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Opérations CRUD REST génériques passant exclusivement par la façade APJ.
  *
  * Les modèles restent responsables des validations et identifiants; la façade
- * conserve la session et les rôles, cette classe encadre chaque opération
- * dans une transaction qui réutilise la même connexion APJ.
+ * conserve la session et les rôles. Le servlet pilote explicitement la
+ * connexion et sa transaction via {@link #ouvrir()},
+ * {@link #validerTransaction(Connection)} et
+ * {@link #annulerTransaction(Connection)}.
  */
 public class ApjRestService {
 
@@ -40,10 +43,6 @@ public class ApjRestService {
 
     private final UserEJB facade;
 
-    public interface Operation<T> {
-        T executer(Connection connection) throws Exception;
-    }
-
     public ApjRestService(UserEJB facade) {
         if (facade == null) {
             throw new IllegalArgumentException("La façade APJ est obligatoire.");
@@ -51,24 +50,40 @@ public class ApjRestService {
         this.facade = facade;
     }
 
-    public <T> T dansTransaction(Operation<T> operation) throws Exception {
-        try (Connection connection = new UtilDB().GetConn()) {
-            if (connection == null) {
-                throw new SQLException("Connexion à la base indisponible.");
-            }
-            connection.setAutoCommit(false);
-            try {
-                T resultat = operation.executer(connection);
-                connection.commit();
-                return resultat;
-            } catch (Exception erreur) {
-                try {
-                    connection.rollback();
-                } catch (SQLException erreurRollback) {
-                    erreur.addSuppressed(erreurRollback);
-                }
-                throw erreur;
-            }
+    public Connection ouvrir() throws Exception {
+        Connection connection = new UtilDB().GetConn();
+        if (connection == null) {
+            throw new SQLException("Connexion à la base indisponible.");
+        }
+        connection.setAutoCommit(false);
+        return connection;
+    }
+
+    public void validerTransaction(Connection connection) throws Exception {
+        if (connection != null) {
+            connection.commit();
+        }
+    }
+
+    public void annulerTransaction(Connection connection) {
+        if (connection == null) {
+            return;
+        }
+        try {
+            connection.rollback();
+        } catch (SQLException ignore) {
+            // La transaction est déjà annulée par le conteneur ou la base.
+        }
+    }
+
+    public void fermer(Connection connection) {
+        if (connection == null) {
+            return;
+        }
+        try {
+            connection.close();
+        } catch (SQLException ignore) {
+            // Rien à ajouter après la fermeture.
         }
     }
 
@@ -84,9 +99,9 @@ public class ApjRestService {
         Object[] objets = resultat == null ? null : resultat.getResultat();
         List<ClassMAPTable> rows = new ArrayList<ClassMAPTable>();
         if (objets != null) {
-            for (Object objet : objets) {
-                if (objet instanceof ClassMAPTable) {
-                    rows.add((ClassMAPTable) objet);
+            for (int i = 0; i < objets.length; i++) {
+                if (objets[i] instanceof ClassMAPTable) {
+                    rows.add((ClassMAPTable) objets[i]);
                 }
             }
         }
@@ -110,10 +125,10 @@ public class ApjRestService {
         }
         // La recherche APJ sur l'ID utilise LIKE : on exige l'égalité stricte
         // pour qu'un identifiant contenant _ ou % ne corresponde pas à une autre ligne.
-        for (Object resultat : resultats) {
-            if (resultat instanceof ClassMAPTable
-                    && id.equals(((ClassMAPTable) resultat).getTuppleID())) {
-                return (ClassMAPTable) resultat;
+        for (int i = 0; i < resultats.length; i++) {
+            if (resultats[i] instanceof ClassMAPTable
+                    && id.equals(((ClassMAPTable) resultats[i]).getTuppleID())) {
+                return (ClassMAPTable) resultats[i];
             }
         }
         return null;
@@ -145,8 +160,18 @@ public class ApjRestService {
         return facade.getData(filtre, null, null, connection, "");
     }
 
-    public Object viser(ClassMAPTable objet, Connection connection) throws Exception {
+    public Object[] rechercherTout(ClassMAPTable filtre, String apresWhere, Connection connection)
+            throws Exception {
+        return facade.getData(filtre, null, null, connection,
+                apresWhere == null ? "" : apresWhere);
+    }
+
+    public Object valider(ClassMAPTable objet, Connection connection) throws Exception {
         return facade.validerObject(objet, connection);
+    }
+
+    public Object annuler(ClassMAPTable objet, Connection connection) throws Exception {
+        return facade.annulerObject(objet, connection);
     }
 
     /** Message porté par une ValidationException, même enveloppée par l'APJ. */
@@ -233,6 +258,40 @@ public class ApjRestService {
                     || message.contains("ORA-02291")
                     || message.contains("ORA-02292"))) {
                 return true;
+            }
+            courante = causeSuivante(courante);
+        }
+        return false;
+    }
+
+    /**
+     * Vrai si l'exception provient d'une erreur base enveloppée par le
+     * framework (SQLException ou message technique APJ).
+     */
+    public static boolean estErreurBase(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if (courante instanceof SQLException) {
+                return true;
+            }
+            String message = courante.getMessage();
+            if (message != null) {
+                if (message.contains("ORA-")) {
+                    return true;
+                }
+                String texte = message.toLowerCase(Locale.ROOT);
+                if (texte.contains("erreur insert_table")
+                        || texte.contains("erreur insertion dans la table")
+                        || texte.contains("erreur update dans la table")
+                        || texte.contains("erreur modification dans la table")
+                        || texte.contains("erreur deletetotable")
+                        || texte.contains("erreur sql avec conn")
+                        || texte.contains("erreur durant la recherche")
+                        || texte.contains("erreur makewhere")
+                        || texte.contains("table non existante")
+                        || texte.contains("erreur lors de l'action")) {
+                    return true;
+                }
             }
             courante = causeSuivante(courante);
         }

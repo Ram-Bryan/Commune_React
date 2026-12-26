@@ -1,6 +1,9 @@
 package commune.api;
 
+import bean.ClassEtat;
+import bean.ClassFille;
 import bean.ClassMAPTable;
+import bean.ClassMere;
 import bean.ValidationException;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -9,21 +12,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
-import commune.Commune;
-import commune.CommuneLib;
-import commune.Fokontany;
-import commune.FokontanyLib;
-import commune.Acte;
-import commune.ActePersonne;
-import commune.ActePersonneLib;
-import commune.ActeLib;
-import commune.Logement;
-import commune.LogementLib;
-import bean.ClassFille;
-import bean.ClassMere;
+import constante.ConstanteEtat;
 import user.AuthException;
 import user.UserEJBBean;
 
+import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -31,681 +24,516 @@ import java.io.IOException;
 import java.io.Reader;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import com.google.gson.JsonNull;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * API CRUD générique limitée à un registre explicite de ressources APJ.
+ * API REST APJ générique pilotée par un registre explicite.
  *
- * Les noms d'URL, les classes Java, les champs modifiables, filtrables et
- * triables sont déclarés côté serveur. Aucun nom de classe ou SQL n'est lu
- * depuis la requête.
+ * Toutes les ressources, classes, colonnes, filtres, relations, actions et
+ * lookups accessibles sont déclarés dans {@link ApjRegistre}. Le serveur ne lit
+ * jamais de nom de classe, de table ni de SQL depuis la requête HTTP.
  */
 public class ApjServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
-    private static final List<Integer> TAILLES_PAGE = Arrays.asList(25, 50, 100, 200);
-    private static final Map<String, ResourceDefinition> RESSOURCES = creerRessources();
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping()
+            .serializeNulls().create();
+    private static final int[] TAILLES_PAGE = new int[]{25, 50, 100, 200};
+    private static final String PATTERN_ID = "[A-Za-z0-9-]{1,128}";
+    private static final int LONGUEUR_MAX_RECHERCHE = 100;
+    private static final int LIMITE_DEFAUT = 20;
+    private static final int LIMITE_MAX = 100;
 
-    private interface ModeleFactory {
-        ClassMAPTable creer() throws Exception;
+    private enum Operation {
+        LECTURE,
+        CREATION,
+        MODIFICATION,
+        SUPPRESSION,
+        ACTION,
+        LOOKUP
     }
 
-    private interface FiltreFactory {
-        ClassMAPTable creer() throws Exception;
+    private static final class Contexte {
+        private Operation operation = Operation.LECTURE;
     }
 
-    private interface ChampWriter {
-        void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception;
-    }
+    private static final class Route {
+        final String resource;
+        final String id;
+        final String action;
+        final boolean lookup;
+        final String lookupName;
 
-    private enum TypeFiltre {
-        TEXTE,
-        SELECT,
-        NOMBRE,
-        DATE,
-        BOOLEEN
-    }
-
-    private static class FiltreDefinition {
-        private final String nom;
-        private final TypeFiltre type;
-
-        FiltreDefinition(String nom, TypeFiltre type) {
-            this.nom = nom;
-            this.type = type;
-        }
-    }
-
-    private static class ResourceDefinition {
-        private final ModeleFactory modele;
-        private final FiltreFactory filtre;
-        private final ChampWriter ecriture;
-        private final Set<String> champsEcriture;
-        private final Set<String> champsTri;
-        private final Map<String, TypeFiltre> champsFiltrage;
-
-        ResourceDefinition(ModeleFactory modele, FiltreFactory filtre, ChampWriter ecriture,
-                String[] champsEcriture, String[] champsTri, FiltreDefinition... filtres) {
-            this.modele = modele;
-            this.filtre = filtre;
-            this.ecriture = ecriture;
-            this.champsEcriture = Collections.unmodifiableSet(
-                    new LinkedHashSet<String>(Arrays.asList(champsEcriture)));
-            this.champsTri = Collections.unmodifiableSet(
-                    new LinkedHashSet<String>(Arrays.asList(champsTri)));
-            Map<String, TypeFiltre> definitions = new LinkedHashMap<String, TypeFiltre>();
-            for (FiltreDefinition definition : filtres) {
-                definitions.put(definition.nom, definition.type);
-            }
-            this.champsFiltrage = Collections.unmodifiableMap(definitions);
-        }
-    }
-
-    private static FiltreDefinition filtre(String nom, TypeFiltre type) {
-        return new FiltreDefinition(nom, type);
-    }
-
-    private static LogementLib lireLogementLibDirect(Connection connection, String id)
-            throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, idfokontany, nom, longitude, latitude, fokontanylib, "
-                        + "idcommune, communelib, nombrepersonnes "
-                        + "FROM logement_lib WHERE id = ?")) {
-            statement.setString(1, id);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) return null;
-                LogementLib logement;
-                try {
-                    logement = new LogementLib();
-                } catch (Exception e) {
-                    throw new SQLException("Impossible de créer le modèle LogementLib.", e);
-                }
-                logement.setId(result.getString("id"));
-                logement.setIdfokontany(result.getString("idfokontany"));
-                logement.setNom(result.getString("nom"));
-                double longitude = result.getDouble("longitude");
-                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
-                double latitude = result.getDouble("latitude");
-                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
-                logement.setFokontanylib(result.getString("fokontanylib"));
-                logement.setIdcommune(result.getString("idcommune"));
-                logement.setCommunelib(result.getString("communelib"));
-                logement.setNombrepersonnes(result.getInt("nombrepersonnes"));
-                return logement;
-            }
-        }
-    }
-
-    private static JsonArray lireOccupantsActuels(Connection connection, String idlogement)
-            throws SQLException {
-        JsonArray occupants = new JsonArray();
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT idpersonne, nom, prenom, personne FROM residence_actuelle "
-                        + "WHERE idlogement = ? ORDER BY LOWER(nom), LOWER(prenom), idpersonne")) {
-            statement.setString(1, idlogement);
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    JsonObject occupant = new JsonObject();
-                    occupant.addProperty("idpersonne", result.getString("idpersonne"));
-                    occupant.addProperty("nom", result.getString("nom"));
-                    occupant.addProperty("prenom", result.getString("prenom"));
-                    occupant.addProperty("personne", result.getString("personne"));
-                    occupants.add(occupant);
-                }
-            }
-        }
-        return occupants;
-    }
-
-    private static Map<String, ResourceDefinition> creerRessources() {
-        Map<String, ResourceDefinition> ressources =
-                new LinkedHashMap<String, ResourceDefinition>();
-
-        ressources.put("communes", new ResourceDefinition(
-                new ModeleFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new Commune();
-                    }
-                },
-                new FiltreFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new CommuneLib();
-                    }
-                },
-                new ChampWriter() {
-                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
-                        String nom = body.chaineObligatoire("nom");
-                        body.verifier();
-                        if (nom.length() > 255) {
-                            throw ApiException.champInvalide(
-                                    "nom", "Le nom ne doit pas dépasser 255 caractères.");
-                        }
-                        ((Commune) cible).setNom(nom.trim());
-                    }
-                },
-                new String[]{"nom"},
-                new String[]{"id", "nom"},
-                filtre("nom", TypeFiltre.TEXTE)));
-
-        ressources.put("fokontany", new ResourceDefinition(
-                new ModeleFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new Fokontany();
-                    }
-                },
-                new FiltreFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new FokontanyLib();
-                    }
-                },
-                new ChampWriter() {
-                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
-                        String idcommune = body.chaineObligatoire("idcommune");
-                        String nom = body.chaineObligatoire("nom");
-                        body.verifier();
-                        if (idcommune.length() > 255) {
-                            throw ApiException.champInvalide(
-                                    "idcommune", "L'identifiant de commune est trop long.");
-                        }
-                        if (nom.length() > 255) {
-                            throw ApiException.champInvalide(
-                                    "nom", "Le nom ne doit pas dépasser 255 caractères.");
-                        }
-                        Fokontany modele = (Fokontany) cible;
-                        modele.setIdcommune(idcommune.trim());
-                        modele.setNom(nom.trim());
-                    }
-                },
-                new String[]{"idcommune", "nom"},
-                new String[]{"id", "nom"},
-                filtre("nom", TypeFiltre.TEXTE),
-                filtre("idcommune", TypeFiltre.SELECT)));
-
-        ressources.put("logements", new ResourceDefinition(
-                new ModeleFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new Logement();
-                    }
-                },
-                new FiltreFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new LogementLib();
-                    }
-                },
-                new ChampWriter() {
-                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
-                        String idfokontany = body.chaineObligatoire("idfokontany");
-                        String nom = body.chaineNullable("nom");
-                        Double longitude = body.decimalNullable("longitude");
-                        Double latitude = body.decimalNullable("latitude");
-                        body.verifier();
-                        if (idfokontany.length() > 255) {
-                            throw ApiException.champInvalide(
-                                    "idfokontany",
-                                    "L'identifiant de fokontany est trop long.");
-                        }
-                        if (nom != null && nom.length() > 255) {
-                            throw ApiException.champInvalide(
-                                    "nom",
-                                    "Le nom ne doit pas dépasser 255 caractères.");
-                        }
-                        Logement logement = (Logement) cible;
-                        logement.setIdfokontany(idfokontany.trim());
-                        logement.setNom(nom == null ? null : nom.trim());
-                        logement.setLongitude(longitude);
-                        logement.setLatitude(latitude);
-                    }
-                },
-                new String[]{"idfokontany", "nom", "longitude", "latitude"},
-                new String[]{"id", "nom", "nombrepersonnes"},
-                filtre("nom", TypeFiltre.TEXTE),
-                filtre("idfokontany", TypeFiltre.SELECT),
-                filtre("nombrepersonnes", TypeFiltre.NOMBRE)));
-
-        ressources.put("actes", new ResourceDefinition(
-                new ModeleFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new Acte();
-                    }
-                },
-                new FiltreFactory() {
-                    public ClassMAPTable creer() throws Exception {
-                        return new ActeLib();
-                    }
-                },
-                new ChampWriter() {
-                    public void appliquer(ClassMAPTable cible, RequeteJson body) throws Exception {
-                        String idtypeacte = body.chaineObligatoire("idtypeacte");
-                        String idcommune = body.chaineObligatoire("idcommune");
-                        String iddemandeur = body.chaineObligatoire("iddemandeur");
-                        java.sql.Date dateacte = body.dateObligatoire("dateacte");
-                        java.sql.Date dateevenement = body.dateNullable("dateevenement");
-                        String idlogement = body.chaineNullable("idlogement");
-                        String designation = body.chaineNullable("designation");
-                        body.verifier();
-
-                        Acte acte = (Acte) cible;
-                        acte.setIdtypeacte(idtypeacte.trim());
-                        acte.setIdcommune(idcommune.trim());
-                        acte.setIddemandeur(iddemandeur.trim());
-                        acte.setDateacte(dateacte);
-                        acte.setDateevenement(dateevenement);
-                        acte.setIdlogement(idlogement == null ? null : idlogement.trim());
-                        acte.setDesignation(designation == null ? null : designation.trim());
-                    }
-                },
-                new String[]{
-                    "idtypeacte", "idcommune", "iddemandeur", "dateacte",
-                    "dateevenement", "idlogement", "designation"
-                },
-                new String[]{"id", "dateacte"},
-                filtre("idtypeacte", TypeFiltre.SELECT),
-                filtre("idcommune", TypeFiltre.SELECT),
-                filtre("iddemandeur", TypeFiltre.SELECT),
-                filtre("dateacte", TypeFiltre.DATE),
-                filtre("dateevenement", TypeFiltre.DATE),
-                filtre("montant", TypeFiltre.NOMBRE)));
-
-        return Collections.unmodifiableMap(ressources);
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
-        executer(req, resp, new Action() {
-            public void executer(UserEJBBean utilisateur, Route route,
-                    ResourceDefinition resource) throws Exception {
-                if (route.id == null) {
-                    rechercher(req, resp, utilisateur, resource);
-                } else if (route.action != null) {
-                    throw ApiException.introuvable("Route APJ inconnue.");
-                } else if ("actes".equals(route.resource)) {
-                    obtenirMaîtreDetail(req, resp, utilisateur, route.id);
-                } else {
-                    obtenir(req, resp, utilisateur, resource, route.id);
-                }
-            }
-        });
-    }
-
-    @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse resp) {
-        executer(req, resp, new Action() {
-            public void executer(UserEJBBean utilisateur, Route route,
-                    ResourceDefinition resource) throws Exception {
-                if ("save-with-details".equals(route.action)) {
-                    if (!"actes".equals(route.resource)) {
-                        throw ApiException.requeteInvalide(
-                                "Cette ressource ne prend pas en charge save-with-details.");
-                    }
-                    sauverAvecDetails(req, resp, utilisateur, route.id);
-                    return;
-                }
-                if (route.id != null || route.action != null) {
-                    throw ApiException.methodeNonAutorisee(req.getMethod());
-                }
-                creer(req, resp, utilisateur, resource);
-            }
-        });
-    }
-
-    @Override
-    protected void doPut(HttpServletRequest req, HttpServletResponse resp) {
-        executer(req, resp, new Action() {
-            public void executer(UserEJBBean utilisateur, Route route,
-                    ResourceDefinition resource) throws Exception {
-                if (route.id == null) {
-                    throw ApiException.methodeNonAutorisee(req.getMethod());
-                }
-                modifier(req, resp, utilisateur, resource, route.id);
-            }
-        });
-    }
-
-    @Override
-    protected void doDelete(HttpServletRequest req, HttpServletResponse resp) {
-        executer(req, resp, new Action() {
-            public void executer(UserEJBBean utilisateur, Route route,
-                    ResourceDefinition resource) throws Exception {
-                if (route.id == null) {
-                    throw ApiException.methodeNonAutorisee(req.getMethod());
-                }
-                supprimer(resp, utilisateur, resource, route.id);
-            }
-        });
-    }
-
-    private interface Action {
-        void executer(UserEJBBean utilisateur, Route route,
-                ResourceDefinition resource) throws Exception;
-    }
-
-    private static class Route {
-        private final String resource;
-        private final String id;
-        private final String action;
-
-        Route(String resource, String id, String action) {
+        Route(String resource, String id, String action, boolean lookup, String lookupName) {
             this.resource = resource;
             this.id = id;
             this.action = action;
+            this.lookup = lookup;
+            this.lookupName = lookupName;
+        }
+
+        static Route lookup(String nom) {
+            return new Route(null, null, null, true, nom);
         }
     }
 
-    private ApjRestService.PageResult rechercherLogements(
-            Map<String, Object> filtres, Map<String, TypeFiltre> types,
-            int page, int pageSize, String tri, UserEJBBean utilisateur) throws Exception {
-        ApjRestService service = new ApjRestService(utilisateur);
-        return service.dansTransaction(connection -> {
-            java.util.List<ClassMAPTable> rows = new java.util.ArrayList<ClassMAPTable>();
-            StringBuilder where = new StringBuilder(" WHERE 1=1");
-            java.util.List<Object> parameters = new java.util.ArrayList<Object>();
-            for (Map.Entry<String, Object> filtre : filtres.entrySet()) {
-                if (types.get(filtre.getKey()) == TypeFiltre.TEXTE) {
-                    where.append(" AND LOWER(").append(filtre.getKey()).append(") LIKE LOWER(?)");
-                    parameters.add("%" + filtre.getValue() + "%");
-                } else {
-                    where.append(" AND ").append(filtre.getKey()).append(" = ?");
-                    parameters.add(filtre.getValue());
-                }
-            }
-
-            try (PreparedStatement countStatement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM logement_lib" + where)) {
-                for (int i = 0; i < parameters.size(); i++) {
-                    countStatement.setObject(i + 1, parameters.get(i));
-                }
-                try (ResultSet countResult = countStatement.executeQuery()) {
-                    countResult.next();
-                    int total = countResult.getInt(1);
-                    int debut = (page - 1) * pageSize + 1;
-                    int fin = debut + pageSize - 1;
-                    String orderBy = tri.isEmpty() ? " ORDER BY id DESC" : " " + tri;
-                    String sql =
-                            "SELECT * FROM ("
-                                    + "SELECT l.*, ROWNUM rn FROM ("
-                                    + "SELECT id, idfokontany, nom, longitude, latitude, "
-                                    + "fokontanylib, idcommune, communelib, nombrepersonnes "
-                                    + "FROM logement_lib" + where
-                                    + orderBy
-                                    + ") l WHERE ROWNUM <= ?"
-                                    + ") WHERE rn >= ?";
-                    try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                        int index = 1;
-                        for (Object parameter : parameters) {
-                            statement.setObject(index++, parameter);
-                        }
-                        statement.setInt(index++, fin);
-                        statement.setInt(index, debut);
-                        try (ResultSet result = statement.executeQuery()) {
-                            while (result.next()) {
-                                LogementLib logement = new LogementLib();
-                                logement.setId(result.getString("id"));
-                                logement.setIdfokontany(result.getString("idfokontany"));
-                                logement.setNom(result.getString("nom"));
-                                double longitude = result.getDouble("longitude");
-                                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
-                                double latitude = result.getDouble("latitude");
-                                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
-                                logement.setFokontanylib(result.getString("fokontanylib"));
-                                logement.setIdcommune(result.getString("idcommune"));
-                                logement.setCommunelib(result.getString("communelib"));
-                                logement.setNombrepersonnes(result.getInt("nombrepersonnes"));
-                                rows.add(logement);
-                            }
-                        }
-                    }
-                    return new ApjRestService.PageResult(rows, total);
-                }
-            }
-        });
+    @Override
+    public void init() throws ServletException {
+        String ressources = joindre(ApjRegistre.nomsRessourcesExposees());
+        String lookups = joindre(ApjRegistre.nomsLookups());
+        log("API APJ : ressources exposées = " + ressources + " ; lookups = " + lookups);
     }
 
-    private ApjRestService.PageResult rechercherActes(
-            Map<String, Object> filtres, Map<String, TypeFiltre> types,
-            int page, int pageSize, String tri, UserEJBBean utilisateur) throws Exception {
-        ApjRestService service = new ApjRestService(utilisateur);
-        return service.dansTransaction(connection -> {
-            java.util.List<ClassMAPTable> rows = new java.util.ArrayList<ClassMAPTable>();
-            StringBuilder where = new StringBuilder(" WHERE 1=1");
-            java.util.List<Object> parameters = new java.util.ArrayList<Object>();
-            for (Map.Entry<String, Object> filtre : filtres.entrySet()) {
-                if (types.get(filtre.getKey()) == TypeFiltre.DATE) {
-                    where.append(" AND TRUNC(").append(filtre.getKey()).append(") = ?");
-                } else {
-                    where.append(" AND ").append(filtre.getKey()).append(" = ?");
-                }
-                parameters.add(filtre.getValue());
+    private static String joindre(String[] valeurs) {
+        StringBuilder resultat = new StringBuilder();
+        for (int i = 0; i < valeurs.length; i++) {
+            if (i > 0) {
+                resultat.append(", ");
             }
-
-            try (PreparedStatement countStatement = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM acte_lib" + where)) {
-                for (int i = 0; i < parameters.size(); i++) {
-                    countStatement.setObject(i + 1, parameters.get(i));
-                }
-                try (ResultSet countResult = countStatement.executeQuery()) {
-                    countResult.next();
-                    int total = countResult.getInt(1);
-                    int debut = (page - 1) * pageSize + 1;
-                    int fin = debut + pageSize - 1;
-                    String orderBy = tri.isEmpty() ? " ORDER BY id DESC" : tri;
-                    String sql =
-                            "SELECT * FROM ("
-                                    + "SELECT a.*, ROWNUM rn FROM ("
-                                    + "SELECT id, idtypeacte, idcommune, iddemandeur, dateacte, "
-                                    + "dateevenement, idlogement, montant, designation, "
-                                    + "typeactelib, communelib, demandeurlib, etatlib "
-                                    + "FROM acte_lib" + where + orderBy
-                                    + ") a WHERE ROWNUM <= ?"
-                                    + ") WHERE rn >= ?";
-                    try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                        int index = 1;
-                        for (Object parameter : parameters) {
-                            statement.setObject(index++, parameter);
-                        }
-                        statement.setInt(index++, fin);
-                        statement.setInt(index, debut);
-                        try (ResultSet result = statement.executeQuery()) {
-                            while (result.next()) {
-                                ActeLib acte = new ActeLib();
-                                acte.setId(result.getString("id"));
-                                acte.setIdtypeacte(result.getString("idtypeacte"));
-                                acte.setIdcommune(result.getString("idcommune"));
-                                acte.setIddemandeur(result.getString("iddemandeur"));
-                                acte.setDateacte(result.getDate("dateacte"));
-                                acte.setDateevenement(result.getDate("dateevenement"));
-                                acte.setIdlogement(result.getString("idlogement"));
-                                acte.setMontant(result.getDouble("montant"));
-                                acte.setDesignation(result.getString("designation"));
-                                acte.setTypeactelib(result.getString("typeactelib"));
-                                acte.setCommunelib(result.getString("communelib"));
-                                acte.setDemandeurlib(result.getString("demandeurlib"));
-                                acte.setEtatlib(result.getString("etatlib"));
-                                rows.add(acte);
-                            }
-                        }
-                    }
-                    return new ApjRestService.PageResult(rows, total);
-                }
-            }
-        });
-    }
-
-    private static Logement lireLogementDirect(Connection connection, String id)
-            throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, idfokontany, nom, longitude, latitude "
-                        + "FROM logement WHERE id = ?")) {
-            statement.setString(1, id);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) return null;
-                Logement logement;
-                try {
-                    logement = new Logement();
-                } catch (Exception e) {
-                    throw new SQLException("Impossible de créer le modèle Logement.", e);
-                }
-                logement.setId(result.getString("id"));
-                logement.setIdfokontany(result.getString("idfokontany"));
-                logement.setNom(result.getString("nom"));
-                double longitude = result.getDouble("longitude");
-                logement.setLongitude(result.wasNull() ? null : Double.valueOf(longitude));
-                double latitude = result.getDouble("latitude");
-                logement.setLatitude(result.wasNull() ? null : Double.valueOf(latitude));
-                return logement;
-            }
+            resultat.append(valeurs[i]);
         }
+        return resultat.toString();
     }
 
-    private void executer(HttpServletRequest req, HttpServletResponse resp, Action action) {
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException, ServletException {
+        traiter(req, resp);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException, ServletException {
+        traiter(req, resp);
+    }
+
+    @Override
+    protected void doPut(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException, ServletException {
+        traiter(req, resp);
+    }
+
+    @Override
+    protected void doDelete(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException, ServletException {
+        traiter(req, resp);
+    }
+
+    private void traiter(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        Contexte contexte = new Contexte();
         try {
             req.setCharacterEncoding("UTF-8");
             UserEJBBean utilisateur = SessionApj.exiger(req);
             Route route = lireRoute(req);
-            ResourceDefinition resource = RESSOURCES.get(route.resource);
-            if (resource == null) {
-                throw ApiException.introuvable("Ressource APJ inconnue.");
+            if (route.lookup) {
+                executerLookup(req, resp, utilisateur, route, contexte);
+                return;
             }
-            action.executer(utilisateur, route, resource);
+            String methode = req.getMethod();
+            if ("GET".equals(methode)) {
+                executerGet(req, resp, utilisateur, route, contexte);
+            } else if ("POST".equals(methode)) {
+                executerPost(req, resp, utilisateur, route, contexte);
+            } else if ("PUT".equals(methode)) {
+                executerPut(req, resp, utilisateur, route, contexte);
+            } else if ("DELETE".equals(methode)) {
+                executerDelete(req, resp, utilisateur, route, contexte);
+            } else {
+                throw ApiException.methodeNonAutorisee(methode);
+            }
         } catch (ApiException e) {
             ecrireProbleme(resp, e);
         } catch (AuthException e) {
             ecrireProbleme(resp,
                     e.isAuthentifie() ? ApiException.interdit() : ApiException.nonAuthentifie());
         } catch (ValidationException e) {
-            ecrireProbleme(resp, validation(e));
-        } catch (SQLException e) {
-            log("Erreur base de données sur " + req.getMethod() + " " + req.getRequestURI(), e);
-            ecrireProbleme(resp, ApiException.interne());
+            if (contexte.operation == Operation.SUPPRESSION) {
+                ecrireProbleme(resp, ApiException.conflit(ApjRestService.messageValidation(e)));
+            } else {
+                ecrireProbleme(resp, validation(e));
+            }
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
-            log("Erreur inattendue sur " + req.getMethod() + " " + req.getRequestURI(), e);
-            ecrireProbleme(resp, ApiException.interne());
+            ApiException erreur = mapperErreur(contexte.operation, e);
+            if (erreur.getStatus() >= 500) {
+                log("Erreur serveur sur " + req.getMethod() + " " + req.getRequestURI(), e);
+            }
+            ecrireProbleme(resp, erreur);
+        }
+    }
+
+    private void executerGet(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
+        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        if (route.action != null) {
+            verifierAction(resource, route, req.getMethod());
+            return;
+        }
+        if (route.id == null) {
+            rechercher(req, resp, utilisateur, resource, contexte);
+        } else {
+            obtenir(resp, utilisateur, resource, route.id, contexte);
+        }
+    }
+
+    private void executerPost(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
+        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        if (route.action != null) {
+            verifierAction(resource, route, req.getMethod());
+            if ("save-with-details".equals(route.action)) {
+                contexte.operation = route.id == null ? Operation.CREATION : Operation.MODIFICATION;
+                sauverAvecDetails(req, resp, utilisateur, resource, route.id, contexte);
+                return;
+            }
+            contexte.operation = Operation.ACTION;
+            executerAction(req, resp, utilisateur, resource, route.id,
+                    resource.actions.get(route.action), contexte);
+            return;
+        }
+        if (route.id != null) {
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        creer(req, resp, utilisateur, resource, contexte);
+    }
+
+    private void executerPut(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
+        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        if (route.action != null) {
+            verifierAction(resource, route, req.getMethod());
+            return;
+        }
+        if (route.id == null) {
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        modifier(req, resp, utilisateur, resource, route.id, contexte);
+    }
+
+    private void executerDelete(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
+        ApjRegistre.RessourceDefinition resource = ApjRegistre.trouverRessource(route.resource);
+        if (route.action != null) {
+            verifierAction(resource, route, req.getMethod());
+            return;
+        }
+        if (route.id == null) {
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        supprimer(resp, utilisateur, resource, route.id, contexte);
+    }
+
+    private void verifierAction(ApjRegistre.RessourceDefinition resource, Route route,
+            String methode) throws ApiException {
+        if ("save-with-details".equals(route.action)) {
+            if (!"POST".equals(methode)) {
+                throw ApiException.methodeNonAutorisee(methode);
+            }
+            if (resource.detailEnfant == null) {
+                throw ApiException.requeteInvalide(
+                        "Cette ressource ne prend pas en charge save-with-details.");
+            }
+            return;
+        }
+        ApjRegistre.ActionRessource action = resource.actions.get(route.action);
+        if (action == null) {
+            throw ApiException.introuvable("Action APJ inconnue.");
+        }
+        if (route.id == null) {
+            throw ApiException.introuvable("Route APJ inconnue.");
+        }
+        if (!"POST".equals(methode)) {
+            throw ApiException.methodeNonAutorisee(methode);
         }
     }
 
     private Route lireRoute(HttpServletRequest req) throws ApiException {
         String path = req.getPathInfo();
-        if (path == null || path.isEmpty() || "/".equals(path)) {
+        if (path == null || path.isEmpty() || "/".equals(path) || path.charAt(0) != '/') {
             throw ApiException.introuvable("Ressource APJ inconnue.");
         }
-        String[] segments = path.substring(1).split("/");
-        if (segments.length < 1 || segments.length > 4) {
+        String normalise = path;
+        while (normalise.length() > 1 && normalise.endsWith("/")) {
+            normalise = normalise.substring(0, normalise.length() - 1);
+        }
+        if (normalise.length() <= 1) {
+            throw ApiException.introuvable("Ressource APJ inconnue.");
+        }
+        String[] segments = normalise.substring(1).split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            if (segments[i].isEmpty()) {
+                throw ApiException.introuvable("Route APJ inconnue.");
+            }
+        }
+        if ("lookups".equals(segments[0])) {
+            String nom = segments.length == 2 ? decoderSegment(segments[1]) : null;
+            return Route.lookup(nom);
+        }
+        if (segments.length > 4) {
             throw ApiException.introuvable("Route APJ inconnue.");
         }
         String resource = segments[0];
-        String id = null;
-        String action = null;
-        if (segments.length >= 2 && !segments[1].isEmpty()
-                && !"actions".equals(segments[1])) {
-            id = decoderSegment(segments[1]);
+        if (segments.length == 1) {
+            return new Route(resource, null, null, false, null);
         }
-        if (segments.length == 3 && "actions".equals(segments[1])) {
-            action = segments[2];
-        } else if (segments.length == 4
-                && "actions".equals(segments[2])) {
-            action = segments[3];
-        } else if (segments.length == 3) {
-            throw ApiException.introuvable("Route APJ inconnue.");
-        } else if (segments.length == 4
-                && (!"actions".equals(segments[2]) || segments[3].isEmpty())) {
+        if (segments.length == 2) {
+            if ("actions".equals(segments[1])) {
+                throw ApiException.introuvable("Route APJ inconnue.");
+            }
+            return new Route(resource, validerId(decoderSegment(segments[1])),
+                    null, false, null);
+        }
+        if (segments.length == 3) {
+            if ("actions".equals(segments[1])) {
+                String action = decoderSegment(segments[2]);
+                if (action.isEmpty()) {
+                    throw ApiException.introuvable("Route APJ inconnue.");
+                }
+                return new Route(resource, null, action, false, null);
+            }
             throw ApiException.introuvable("Route APJ inconnue.");
         }
-        if (id != null && !id.matches("[A-Za-z0-9-]{1,128}")) {
+        if ("actions".equals(segments[2])) {
+            String id = validerId(decoderSegment(segments[1]));
+            String action = decoderSegment(segments[3]);
+            if (action.isEmpty()) {
+                throw ApiException.introuvable("Route APJ inconnue.");
+            }
+            return new Route(resource, id, action, false, null);
+        }
+        throw ApiException.introuvable("Route APJ inconnue.");
+    }
+
+    private static String validerId(String id) throws ApiException {
+        if (id == null || !id.matches(PATTERN_ID)) {
             throw ApiException.requeteInvalide("Identifiant APJ invalide.");
         }
-        return new Route(resource, id, action);
+        return id;
+    }
+
+    private static String decoderSegment(String valeur) {
+        try {
+            return URLDecoder.decode(valeur, "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void executerLookup(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Route route, Contexte contexte) throws Exception {
+        contexte.operation = Operation.LOOKUP;
+        if (!"GET".equals(req.getMethod())) {
+            resp.setHeader("Allow", "GET");
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        if (route.lookupName != null) {
+            ApjRegistre.LookupDefinition definition = ApjRegistre.trouverLookup(route.lookupName);
+            String terme = lireTerme(req);
+            int limite = lireLimite(req);
+            ApjRestService service = new ApjRestService(utilisateur);
+            Connection connection = null;
+            JsonObject resultat;
+            try {
+                connection = service.ouvrir();
+                ClassMAPTable filtre = ApjRegistre.instancier(definition.classeModele);
+                filtre.setValChamp(definition.champRecherche, terme);
+                String tri = " ORDER BY " + definition.champRecherche + " ASC, "
+                        + definition.champValeur + " ASC";
+                ApjRestService.PageResult page = service.rechercher(
+                        filtre, 1, limite, tri, connection);
+                resultat = convertirLookup(page, definition);
+                service.validerTransaction(connection);
+            } catch (Exception e) {
+                service.annulerTransaction(connection);
+                throw e;
+            } finally {
+                service.fermer(connection);
+            }
+            ecrireJson(resp, HttpServletResponse.SC_OK, resultat);
+            return;
+        }
+        throw ApiException.introuvable("Ressource de lookup inconnue.");
+    }
+
+    private static JsonObject convertirLookup(ApjRestService.PageResult page,
+            ApjRegistre.LookupDefinition definition) throws Exception {
+        JsonArray items = new JsonArray();
+        List<ClassMAPTable> rows = page.getRows();
+        for (int i = 0; i < rows.size(); i++) {
+            ClassMAPTable modele = rows.get(i);
+            String valeur = texteChamp(modele, definition.champValeur);
+            if (valeur == null) {
+                throw new IllegalStateException("Valeur de lookup absente.");
+            }
+            String libelle = construireLibelle(modele, definition);
+            if (libelle == null || libelle.isEmpty()) {
+                libelle = valeur;
+            }
+            JsonObject item = new JsonObject();
+            item.addProperty("value", valeur);
+            item.addProperty("label", libelle);
+            items.add(item);
+        }
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        return json;
+    }
+
+    private static String construireLibelle(ClassMAPTable modele,
+            ApjRegistre.LookupDefinition definition) throws Exception {
+        if (definition.champsLibelle == null || definition.champsLibelle.length == 0) {
+            return null;
+        }
+        String premier = texteChamp(modele, definition.champsLibelle[0]);
+        if (premier != null && !premier.trim().isEmpty()) {
+            return premier.trim();
+        }
+        StringBuilder resultat = new StringBuilder();
+        for (int i = 1; i < definition.champsLibelle.length; i++) {
+            String morceau = texteChamp(modele, definition.champsLibelle[i]);
+            if (morceau == null || morceau.trim().isEmpty()) {
+                continue;
+            }
+            if (resultat.length() > 0) {
+                resultat.append(' ');
+            }
+            resultat.append(morceau.trim());
+        }
+        return resultat.length() == 0 ? null : resultat.toString();
+    }
+
+    private static String texteChamp(ClassMAPTable modele, String champ) throws Exception {
+        Object valeur = RequeteJson.valeurChamp(modele, champ);
+        return valeur == null ? null : String.valueOf(valeur);
+    }
+
+    private static String lireTerme(HttpServletRequest req) throws ApiException {
+        String[] termes = req.getParameterValues("q");
+        if (termes == null || termes.length != 1) {
+            throw ApiException.requeteInvalide("Le paramètre q est obligatoire.");
+        }
+        String terme = termes[0] == null ? "" : termes[0].trim();
+        if (terme.length() < 2) {
+            throw ApiException.requeteInvalide(
+                    "Le terme de recherche doit contenir au moins 2 caractères.");
+        }
+        if (terme.length() > LONGUEUR_MAX_RECHERCHE) {
+            throw ApiException.requeteInvalide(
+                    "Le terme de recherche ne doit pas dépasser "
+                            + LONGUEUR_MAX_RECHERCHE + " caractères.");
+        }
+        if (terme.indexOf('%') >= 0 || terme.indexOf('_') >= 0
+                || terme.indexOf('*') >= 0 || terme.indexOf(',') >= 0) {
+            throw ApiException.requeteInvalide(
+                    "Le terme de recherche contient un caractère réservé.");
+        }
+        return terme;
+    }
+
+    private static int lireLimite(HttpServletRequest req) throws ApiException {
+        String[] limites = req.getParameterValues("limit");
+        if (limites == null) {
+            return LIMITE_DEFAUT;
+        }
+        if (limites.length != 1) {
+            throw ApiException.requeteInvalide("Le paramètre limit doit être fourni une seule fois.");
+        }
+        try {
+            int limite = Integer.parseInt(limites[0]);
+            if (limite >= 1 && limite <= LIMITE_MAX) {
+                return limite;
+            }
+        } catch (NumberFormatException ignored) {
+            // Message commun ci-dessous.
+        }
+        throw ApiException.requeteInvalide(
+                "Le paramètre limit doit être un entier entre 1 et " + LIMITE_MAX + ".");
     }
 
     private void rechercher(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ResourceDefinition resource) throws Exception {
+            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            Contexte contexte) throws Exception {
+        contexte.operation = Operation.LECTURE;
         validerParametresRecherche(req, resource);
         int page = lirePage(req.getParameter("page"));
         int pageSize = lirePageSize(req.getParameter("pageSize"));
         String tri = construireTri(req, resource);
-        ClassMAPTable filtre = resource.filtre.creer();
-        Map<String, Object> valeursFiltres = lireFiltres(req, resource, filtre);
-
-        if (filtre instanceof LogementLib) {
-            ApjRestService.PageResult generic = rechercherLogements(
-                    valeursFiltres, resource.champsFiltrage,
-                    page, pageSize, tri, utilisateur);
-            JsonArray rows = new JsonArray();
-            for (ClassMAPTable row : generic.getRows()) {
-                rows.add(versJson(row));
+        ClassMAPTable modeleReference = ApjRegistre.instancier(resource.classeLecture);
+        LinkedHashMap<String, Object> valeurs = lireFiltres(req, resource, modeleReference);
+        ClassMAPTable filtre = ApjRegistre.instancier(resource.classeLecture);
+        StringBuilder apresWhere = new StringBuilder();
+        Iterator<Map.Entry<String, Object>> it = valeurs.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Object> entree = it.next();
+            String champ = entree.getKey();
+            Object valeur = entree.getValue();
+            ApjRegistre.FiltreDefinition definition = resource.filtres.get(champ);
+            if (definition.type == ApjRegistre.TypeFiltre.TEXTE) {
+                filtre.setValChamp(champ, valeur);
+            } else if (definition.type == ApjRegistre.TypeFiltre.SELECT) {
+                filtre.addAttributRecherchePrecis(champ);
+                filtre.setValChamp(champ, valeur);
+            } else if (definition.type == ApjRegistre.TypeFiltre.DATE) {
+                apresWhere.append(" AND TRUNC(").append(champ)
+                        .append(") = TO_DATE('").append(String.valueOf(valeur))
+                        .append("','YYYY-MM-DD')");
+            } else if (definition.type == ApjRegistre.TypeFiltre.NOMBRE) {
+                apresWhere.append(" AND ").append(champ).append(" = ")
+                        .append(formaterNombreSql(valeur));
+            } else if (definition.type == ApjRegistre.TypeFiltre.BOOLEEN) {
+                apresWhere.append(" AND ").append(champ).append(" = ")
+                        .append(Boolean.TRUE.equals(valeur) ? "1" : "0");
             }
-            JsonObject body = new JsonObject();
-            body.add("rows", rows);
-            body.addProperty("page", page);
-            body.addProperty("pageSize", pageSize);
-            body.addProperty("total", generic.getTotal());
-            ecrireJson(resp, HttpServletResponse.SC_OK, body);
-            return;
         }
-        if (filtre instanceof ActeLib) {
-            ApjRestService.PageResult resultat = rechercherActes(
-                    valeursFiltres, resource.champsFiltrage,
-                    page, pageSize, tri, utilisateur);
+        apresWhere.append(tri);
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject body;
+        try {
+            connection = service.ouvrir();
+            ApjRestService.PageResult resultat = service.rechercher(
+                    filtre, page, pageSize, apresWhere.toString(), connection);
             JsonArray rows = new JsonArray();
-            for (ClassMAPTable row : resultat.getRows()) {
-                rows.add(versJson(row));
+            List<ClassMAPTable> lignes = resultat.getRows();
+            for (int i = 0; i < lignes.size(); i++) {
+                rows.add(RequeteJson.versJson(lignes.get(i), resource.champsLecture));
             }
-            JsonObject body = new JsonObject();
+            body = new JsonObject();
             body.add("rows", rows);
             body.addProperty("page", page);
             body.addProperty("pageSize", pageSize);
             body.addProperty("total", resultat.getTotal());
-            ecrireJson(resp, HttpServletResponse.SC_OK, body);
-            return;
+            service.validerTransaction(connection);
+        } catch (Exception e) {
+            service.annulerTransaction(connection);
+            throw e;
+        } finally {
+            service.fermer(connection);
         }
-
-        for (Map.Entry<String, Object> valeur : valeursFiltres.entrySet()) {
-            TypeFiltre type = resource.champsFiltrage.get(valeur.getKey());
-            if (type != TypeFiltre.TEXTE) {
-                filtre.addAttributRecherchePrecis(valeur.getKey());
-            }
-            if (valeur.getValue() instanceof String) {
-                setEchappe(filtre, valeur.getKey(), (String) valeur.getValue());
-            } else {
-                filtre.setValChamp(valeur.getKey(), valeur.getValue());
-            }
-        }
-
-        ApjRestService service = new ApjRestService(utilisateur);
-        ApjRestService.PageResult resultat = service.dansTransaction(
-                connection -> service.rechercher(filtre, page, pageSize, tri, connection));
-
-        JsonArray rows = new JsonArray();
-        for (ClassMAPTable row : resultat.getRows()) {
-            rows.add(versJson(row));
-        }
-        JsonObject body = new JsonObject();
-        body.add("rows", rows);
-        body.addProperty("page", page);
-        body.addProperty("pageSize", pageSize);
-        body.addProperty("total", resultat.getTotal());
         ecrireJson(resp, HttpServletResponse.SC_OK, body);
     }
 
-    private static void validerParametresRecherche(
-            HttpServletRequest req, ResourceDefinition resource) throws ApiException {
-        for (Map.Entry<String, String[]> parametre : req.getParameterMap().entrySet()) {
+    private static void validerParametresRecherche(HttpServletRequest req,
+            ApjRegistre.RessourceDefinition resource) throws ApiException {
+        Iterator<Map.Entry<String, String[]>> it = req.getParameterMap().entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, String[]> parametre = it.next();
             String nom = parametre.getKey();
             if (!"page".equals(nom) && !"pageSize".equals(nom)
                     && !"sort".equals(nom) && !"order".equals(nom)
-                    && !resource.champsFiltrage.containsKey(nom)) {
+                    && !resource.filtres.containsKey(nom)) {
                 throw ApiException.requeteInvalide(
                         "Le paramètre de recherche \"" + nom + "\" n'est pas autorisé.");
             }
@@ -716,8 +544,8 @@ public class ApjServlet extends HttpServlet {
         }
     }
 
-    private static String construireTri(
-            HttpServletRequest req, ResourceDefinition resource) throws ApiException {
+    private static String construireTri(HttpServletRequest req,
+            ApjRegistre.RessourceDefinition resource) throws ApiException {
         String champ = req.getParameter("sort");
         String ordre = req.getParameter("order");
         if (champ == null || champ.trim().isEmpty()) {
@@ -725,15 +553,22 @@ public class ApjServlet extends HttpServlet {
                 throw ApiException.requeteInvalide(
                         "Le paramètre order nécessite un champ sort autorisé.");
             }
-            return "";
+            return " ORDER BY id DESC";
         }
         champ = champ.trim();
-        if (!resource.champsTri.contains(champ)) {
+        boolean autorise = false;
+        for (int i = 0; i < resource.champsTri.length; i++) {
+            if (resource.champsTri[i].equals(champ)) {
+                autorise = true;
+                break;
+            }
+        }
+        if (!autorise) {
             throw ApiException.requeteInvalide(
                     "Le champ de tri \"" + champ + "\" n'est pas autorisé.");
         }
         String direction = ordre == null || ordre.trim().isEmpty()
-                ? "ASC" : ordre.trim().toUpperCase(java.util.Locale.ROOT);
+                ? "ASC" : ordre.trim().toUpperCase(Locale.ROOT);
         if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
             throw ApiException.requeteInvalide("Le paramètre order doit valoir asc ou desc.");
         }
@@ -741,65 +576,78 @@ public class ApjServlet extends HttpServlet {
                 + ("id".equals(champ) ? "" : ", id ASC");
     }
 
-    private static Map<String, Object> lireFiltres(HttpServletRequest req,
-            ResourceDefinition resource, ClassMAPTable modele) throws Exception {
-        Map<String, Object> valeurs = new LinkedHashMap<String, Object>();
-        for (Map.Entry<String, TypeFiltre> definition : resource.champsFiltrage.entrySet()) {
-            String valeur = req.getParameter(definition.getKey());
+    private static LinkedHashMap<String, Object> lireFiltres(HttpServletRequest req,
+            ApjRegistre.RessourceDefinition resource, ClassMAPTable modele)
+            throws Exception {
+        LinkedHashMap<String, Object> valeurs = new LinkedHashMap<String, Object>();
+        Iterator<Map.Entry<String, ApjRegistre.FiltreDefinition>> it =
+                resource.filtres.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, ApjRegistre.FiltreDefinition> entree = it.next();
+            String nom = entree.getKey();
+            String valeur = req.getParameter(nom);
             if (valeur == null) {
                 continue;
             }
             valeur = valeur.trim();
             if (valeur.isEmpty()) {
-                throw ApiException.champInvalide(
-                        definition.getKey(), "Le filtre ne peut pas être vide.");
+                throw ApiException.champInvalide(nom, "Le filtre ne peut pas être vide.");
             }
             if (valeur.length() > 255) {
-                throw ApiException.champInvalide(
-                        definition.getKey(), "Le filtre ne doit pas dépasser 255 caractères.");
+                throw ApiException.champInvalide(nom,
+                        "Le filtre ne doit pas dépasser 255 caractères.");
             }
-            valeurs.put(definition.getKey(),
-                    parserValeurFiltre(modele, definition.getKey(), definition.getValue(), valeur));
+            valeurs.put(nom, parserValeurFiltre(modele, nom, entree.getValue().type, valeur));
         }
         return valeurs;
     }
 
     private static Object parserValeurFiltre(ClassMAPTable modele, String champ,
-            TypeFiltre type, String valeur) throws Exception {
+            ApjRegistre.TypeFiltre type, String valeur) throws Exception {
         Field field = modele.getFieldByName(champ);
-        Class<?> javaType = field.getType();
-        switch (type) {
-            case TEXTE:
-            case SELECT:
-                if (javaType != String.class) {
-                    throw new IllegalStateException(
-                            "Le filtre " + champ + " doit être déclaré sur un champ texte.");
-                }
-                return valeur;
-            case NOMBRE:
-                return parserNombre(champ, javaType, valeur);
-            case DATE:
-                if (javaType != java.sql.Date.class) {
-                    throw new IllegalStateException(
-                            "Le filtre " + champ + " doit être déclaré sur une date SQL.");
-                }
-                try {
-                    return java.sql.Date.valueOf(LocalDate.parse(valeur));
-                } catch (DateTimeParseException e) {
-                    throw ApiException.champInvalide(
-                            champ, "La date doit respecter le format ISO aaaa-mm-jj.");
-                }
-            case BOOLEEN:
-                if (javaType != boolean.class && javaType != Boolean.class) {
-                    throw new IllegalStateException(
-                            "Le filtre " + champ + " doit être déclaré sur un booléen.");
-                }
-                if ("true".equalsIgnoreCase(valeur)) return Boolean.TRUE;
-                if ("false".equalsIgnoreCase(valeur)) return Boolean.FALSE;
-                throw ApiException.champInvalide(champ, "La valeur doit être true ou false.");
-            default:
-                throw new IllegalStateException("Type de filtre APJ non pris en charge.");
+        if (field == null) {
+            throw new IllegalStateException(
+                    "Le champ de filtre " + champ + " est introuvable dans "
+                            + modele.getClass().getName() + ".");
         }
+        Class<?> javaType = field.getType();
+        if (type == ApjRegistre.TypeFiltre.TEXTE
+                || type == ApjRegistre.TypeFiltre.SELECT) {
+            if (javaType != String.class) {
+                throw new IllegalStateException(
+                        "Le filtre " + champ + " doit être déclaré sur un champ texte.");
+            }
+            return valeur;
+        }
+        if (type == ApjRegistre.TypeFiltre.NOMBRE) {
+            return parserNombre(champ, javaType, valeur);
+        }
+        if (type == ApjRegistre.TypeFiltre.DATE) {
+            if (javaType != java.sql.Date.class) {
+                throw new IllegalStateException(
+                        "Le filtre " + champ + " doit être déclaré sur une date SQL.");
+            }
+            try {
+                return java.sql.Date.valueOf(LocalDate.parse(valeur));
+            } catch (DateTimeParseException e) {
+                throw ApiException.champInvalide(
+                        champ, "La date doit respecter le format ISO aaaa-mm-jj.");
+            }
+        }
+        if (type == ApjRegistre.TypeFiltre.BOOLEEN) {
+            if (javaType != boolean.class && javaType != Boolean.class) {
+                throw new IllegalStateException(
+                        "Le filtre " + champ + " doit être déclaré sur un booléen.");
+            }
+            if ("true".equalsIgnoreCase(valeur)) {
+                return Boolean.TRUE;
+            }
+            if ("false".equalsIgnoreCase(valeur)) {
+                return Boolean.FALSE;
+            }
+            throw ApiException.champInvalide(champ, "La valeur doit être true ou false.");
+        }
+        throw new IllegalStateException("Type de filtre APJ non pris en charge.");
     }
 
     private static Object parserNombre(String champ, Class<?> type, String valeur)
@@ -819,545 +667,605 @@ public class ApjServlet extends HttpServlet {
                 return Byte.valueOf(nombre.byteValueExact());
             }
             if (type == double.class || type == Double.class) {
-                double result = nombre.doubleValue();
-                if (Double.isFinite(result)) return Double.valueOf(result);
+                double resultat = nombre.doubleValue();
+                if (Double.isFinite(resultat)) {
+                    return Double.valueOf(resultat);
+                }
             } else if (type == float.class || type == Float.class) {
-                float result = nombre.floatValue();
-                if (Float.isFinite(result)) return Float.valueOf(result);
+                float resultat = nombre.floatValue();
+                if (Float.isFinite(resultat)) {
+                    return Float.valueOf(resultat);
+                }
             } else if (type == BigDecimal.class) {
                 return nombre;
             } else {
                 throw new IllegalStateException(
                         "Le filtre numérique " + champ + " n'a pas de type pris en charge.");
             }
-        } catch (NumberFormatException | ArithmeticException e) {
+        } catch (NumberFormatException e) {
+            throw ApiException.champInvalide(champ, "Le filtre doit être un nombre valide.");
+        } catch (ArithmeticException e) {
             throw ApiException.champInvalide(champ, "Le filtre doit être un nombre valide.");
         }
         throw ApiException.champInvalide(champ, "Le filtre doit être un nombre fini.");
     }
 
-    private void obtenir(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ResourceDefinition resource, String id)
+    private static String formaterNombreSql(Object valeur) {
+        if (valeur instanceof BigDecimal) {
+            return ((BigDecimal) valeur).toPlainString();
+        }
+        if (valeur instanceof Double) {
+            return BigDecimal.valueOf(((Double) valeur).doubleValue()).toPlainString();
+        }
+        if (valeur instanceof Float) {
+            return BigDecimal.valueOf(((Float) valeur).doubleValue()).toPlainString();
+        }
+        return String.valueOf(valeur);
+    }
+
+    private void obtenir(HttpServletResponse resp, UserEJBBean utilisateur,
+            ApjRegistre.RessourceDefinition resource, String id, Contexte contexte)
             throws Exception {
-        if (resource.modele.creer() instanceof Logement) {
-            ApjRestService service = new ApjRestService(utilisateur);
-            JsonObject logement = service.dansTransaction(connection -> {
-                LogementLib detail = lireLogementLibDirect(connection, id);
-                if (detail == null) return null;
-                JsonObject json = versJson(detail);
-                json.add("occupants", lireOccupantsActuels(connection, id));
-                return json;
-            });
-            if (logement == null) {
-                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-            }
-            ecrireJson(resp, HttpServletResponse.SC_OK, logement);
-            return;
-        }
+        contexte.operation = Operation.LECTURE;
         ApjRestService service = new ApjRestService(utilisateur);
-        ClassMAPTable objet = service.dansTransaction(
-                connection -> service.obtenir(resource.filtre.creer(), id, connection));
-        if (objet == null) {
-            throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-        }
-        ecrireJson(resp, HttpServletResponse.SC_OK, versJson(objet));
-    }
-
-    private void obtenirMaîtreDetail(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, String id) throws Exception {
-        ApjRestService service = new ApjRestService(utilisateur);
-        JsonObject response = service.dansTransaction(connection -> {
-            Acte filtre = new Acte();
-            ClassMAPTable objet = service.obtenir(filtre, id, connection);
-            if (objet == null) {
-                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-            }
-            JsonArray details = lireDetails(connection, service, id);
-            JsonObject body = new JsonObject();
-            body.add("parent", versJson(objet));
-            body.add("details", details);
-            return body;
-        });
-        ecrireJson(resp, HttpServletResponse.SC_OK, response);
-    }
-
-    private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, String id) throws Exception {
-        JsonObject payload = lireCorps(req);
-        for (Map.Entry<String, JsonElement> entree : payload.entrySet()) {
-            if (!"parent".equals(entree.getKey())
-                    && !"lignesAjoutees".equals(entree.getKey())
-                    && !"lignesModifiees".equals(entree.getKey())
-                    && !"lignesSupprimees".equals(entree.getKey())) {
-                throw ApiException.validation(Collections.singletonMap(
-                        entree.getKey(),
-                        Collections.singletonList("Champ non autorisé.")));
-            }
-        }
-        JsonObject parent = objetObligatoire(payload, "parent");
-        JsonArray ajoutees = tableau(payload, "lignesAjoutees");
-        JsonArray modifiees = tableau(payload, "lignesModifiees");
-        JsonArray supprimees = tableau(payload, "lignesSupprimees");
-
-        ResourceDefinition resource = RESSOURCES.get("actes");
-        RequeteJson parentBody = new RequeteJson(
-                parent, resource.champsEcriture.toArray(new String[0]));
-
-        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject body;
         try {
-            JsonObject response = service.dansTransaction(connection -> {
-                Acte acte;
-                ActePersonne[] filles;
-                if (id == null) {
-                    acte = new Acte();
-                    resource.ecriture.appliquer(acte, parentBody);
-                    parentBody.verifier();
-                    filles = construireAjouts(ajoutees);
-                    ClassMAPTable resultat = cast(
-                            service.creerAvecFilles(acte, "idacte", filles, connection));
-                    JsonArray details = lireDetails(connection, service, resultat.getTuppleID());
-                    JsonObject body = new JsonObject();
-                    body.add("parent", versJson(resultat));
-                    body.add("details", details);
-                    return body;
-                }
-
-                ClassMAPTable existant = service.obtenir(new Acte(), id, connection);
-                if (existant == null) {
-                    throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-                }
-                acte = (Acte) existant;
-                resource.ecriture.appliquer(acte, parentBody);
-                parentBody.verifier();
-
-                java.util.Set<String> idsSupprimes = lireIds(supprimees);
-                java.util.Map<String, String> modifications = lireModifications(modifiees);
-                ActePersonne[] existantes = lireLignesActe(connection, service, id);
-                java.util.List<ActePersonne> conservées =
-                        new java.util.ArrayList<ActePersonne>();
-                java.util.Set<String> idsExistants = new java.util.HashSet<String>();
-
-                for (ActePersonne ligne : existantes) {
-                    String ligneId = ligne.getTuppleID();
-                    idsExistants.add(ligneId);
-                    if (idsSupprimes.contains(ligneId)) continue;
-                    String idPersonne = modifications.get(ligneId);
-                    if (idPersonne != null) {
-                        ligne.setIdpersonne(idPersonne);
-                    }
-                    conservées.add(ligne);
-                }
-                for (String ligneId : idsSupprimes) {
-                    if (!idsExistants.contains(ligneId)) {
-                        throw ApiException.requeteInvalide(
-                                "La ligne supprimée \"" + ligneId + "\" n'appartient pas à cet acte.");
-                    }
-                }
-                for (String ligneId : modifications.keySet()) {
-                    if (!idsExistants.contains(ligneId)) {
-                        throw ApiException.requeteInvalide(
-                                "La ligne modifiée \"" + ligneId + "\" n'appartient pas à cet acte.");
-                    }
-                }
-
-                for (JsonElement element : ajoutees) {
-                    if (!element.isJsonObject()) {
-                        throw ApiException.requeteInvalide(
-                                "Chaque ligne ajoutée doit être un objet JSON.");
-                    }
-                    RequeteJson ligneBody = new RequeteJson(
-                            element.getAsJsonObject(), "idpersonne");
-                    String idPersonne = ligneBody.chaineObligatoire("idpersonne");
-                    ligneBody.verifier();
-                    ActePersonne ligne = new ActePersonne();
-                    ligne.setIdpersonne(idPersonne.trim());
-                    conservées.add(ligne);
-                }
-
-                filles = conservées.toArray(new ActePersonne[conservées.size()]);
-                ClassMAPTable resultat = cast(
-                        service.modifierAvecFilles(acte, "idacte", filles, connection));
-                JsonArray details = lireDetails(connection, service, id);
-                JsonObject body = new JsonObject();
-                body.add("parent", versJson(resultat));
-                body.add("details", details);
-                return body;
-            });
-            ecrireJson(resp,
-                    id == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK,
-                    response);
-        } catch (ValidationException e) {
-            throw validation(e);
-        } catch (ApiException e) {
-            throw e;
+            connection = service.ouvrir();
+            body = chargerDetail(service, connection, resource, id, null);
+            service.validerTransaction(connection);
         } catch (Exception e) {
-            if (ApjRestService.estValidation(e)) {
-                throw validation(e);
-            }
+            service.annulerTransaction(connection);
             throw e;
+        } finally {
+            service.fermer(connection);
         }
+        ecrireJson(resp, HttpServletResponse.SC_OK, body);
     }
 
     private void creer(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ResourceDefinition resource) throws Exception {
+            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            Contexte contexte) throws Exception {
+        contexte.operation = Operation.CREATION;
         JsonObject payload = lireCorps(req);
-        RequeteJson body = new RequeteJson(
-                payload, resource.champsEcriture.toArray(new String[0]));
-        ClassMAPTable cible = resource.modele.creer();
+        ClassMAPTable modele = ApjRegistre.instancier(resource.classeModele);
+        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modele);
+        body.verifier();
+        body.appliquer(modele);
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject json;
+        String nouvelId;
         try {
-            resource.ecriture.appliquer(cible, body);
-            body.verifier();
-            ApjRestService service = new ApjRestService(utilisateur);
-            ClassMAPTable resultat = service.dansTransaction(
-                    connection -> cast(service.creer(cible, connection)));
-            resp.setHeader("Location",
-                    req.getContextPath() + req.getServletPath() + "/"
-                            + encodeSegment(resultat.getTuppleID()));
-            ecrireJson(resp, HttpServletResponse.SC_CREATED, versJson(resultat));
-        } catch (ValidationException e) {
-            throw validation(e);
-        } catch (ApiException e) {
-            throw e;
+            connection = service.ouvrir();
+            Object cree = service.creer(modele, connection);
+            if (!(cree instanceof ClassMAPTable)) {
+                throw new IllegalStateException("La création APJ n'a pas retourné d'objet.");
+            }
+            nouvelId = ((ClassMAPTable) cree).getTuppleID();
+            ClassMAPTable lecture = service.obtenir(
+                    ApjRegistre.instancier(resource.classeLecture), nouvelId, connection);
+            if (lecture == null) {
+                throw new IllegalStateException("Objet APJ créé introuvable après relecture.");
+            }
+            body.appliquerChampsNuls(lecture);
+            json = RequeteJson.versJson(lecture, resource.champsLecture);
+            service.validerTransaction(connection);
         } catch (Exception e) {
-            if (ApjRestService.estValidation(e)) {
-                throw validation(e);
-            }
-            if (ApjRestService.estViolationIntegrite(e)) {
-                throw ApiException.conflit("Impossible de créer la ressource.");
-            }
-            String message = e.getMessage();
-            if (message != null && message.toLowerCase().contains("longitude")) {
-                throw ApiException.champInvalide(
-                        "longitude", "La longitude doit être comprise entre -180 et 180.");
-            }
-            if (message != null && message.toLowerCase().contains("latitude")) {
-                throw ApiException.champInvalide(
-                        "latitude", "La latitude doit être comprise entre -90 et 90.");
-            }
+            service.annulerTransaction(connection);
             throw e;
+        } finally {
+            service.fermer(connection);
         }
+        resp.setHeader("Location",
+                req.getContextPath() + req.getServletPath() + "/" + resource.nom
+                        + "/" + encodeSegment(nouvelId));
+        ecrireJson(resp, HttpServletResponse.SC_CREATED, json);
     }
 
     private void modifier(HttpServletRequest req, HttpServletResponse resp,
-            UserEJBBean utilisateur, ResourceDefinition resource, String id)
-            throws Exception {
+            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            String id, Contexte contexte) throws Exception {
+        contexte.operation = Operation.MODIFICATION;
         JsonObject payload = lireCorps(req);
-        RequeteJson body = new RequeteJson(
-                payload, resource.champsEcriture.toArray(new String[0]));
+        ClassMAPTable modeleReference = ApjRegistre.instancier(resource.classeModele);
+        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modeleReference);
         ApjRestService service = new ApjRestService(utilisateur);
-        if (resource.modele.creer() instanceof Logement) {
-            try {
-                ClassMAPTable resultat = service.dansTransaction(connection -> {
-                    Logement existant = lireLogementDirect(connection, id);
-                    if (existant == null) return null;
-                    resource.ecriture.appliquer(existant, body);
-                    body.verifier();
-                    service.modifier(existant, connection);
-                    return (ClassMAPTable) existant;
-                });
-                if (resultat == null) {
-                    throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-                }
-                ecrireJson(resp, HttpServletResponse.SC_OK, versJson(resultat));
-            } catch (ValidationException e) {
-                throw validation(e);
-            } catch (ApiException e) {
-                throw e;
-            } catch (Exception e) {
-                if (ApjRestService.estValidation(e)) throw validation(e);
-                String message = e.getMessage();
-                if (message != null && message.toLowerCase().contains("longitude")) {
-                    throw ApiException.champInvalide(
-                            "longitude", "La longitude doit être comprise entre -180 et 180.");
-                }
-                if (message != null && message.toLowerCase().contains("latitude")) {
-                    throw ApiException.champInvalide(
-                            "latitude", "La latitude doit être comprise entre -90 et 90.");
-                }
-                throw e;
-            }
-            return;
-        }
+        Connection connection = null;
+        JsonObject json;
         try {
-            ClassMAPTable resultat = service.dansTransaction(connection -> {
-                ClassMAPTable existant = service.obtenir(resource.modele.creer(), id, connection);
-                if (existant == null) {
-                    return null;
-                }
-                resource.ecriture.appliquer(cast(existant), body);
-                body.verifier();
-                return cast(service.modifier(cast(existant), connection));
-            });
-            if (resultat == null) {
-                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+            connection = service.ouvrir();
+            ClassMAPTable existant = service.obtenir(
+                    ApjRegistre.instancier(resource.classeModele), id, connection);
+            if (existant == null) {
+                throw introuvable(id);
             }
-            ecrireJson(resp, HttpServletResponse.SC_OK, versJson(resultat));
-        } catch (ValidationException e) {
-            throw validation(e);
-        } catch (ApiException e) {
-            throw e;
+            body.verifier();
+            body.appliquer(existant);
+            service.modifier(existant, connection);
+            ClassMAPTable lecture = service.obtenir(
+                    ApjRegistre.instancier(resource.classeLecture), id, connection);
+            if (lecture == null) {
+                throw new IllegalStateException("Objet APJ modifié introuvable après relecture.");
+            }
+            body.appliquerChampsNuls(lecture);
+            json = RequeteJson.versJson(lecture, resource.champsLecture);
+            service.validerTransaction(connection);
         } catch (Exception e) {
-            if (ApjRestService.estValidation(e)) {
-                throw validation(e);
-            }
-            if (ApjRestService.estViolationIntegrite(e)) {
-                throw ApiException.conflit("Impossible de modifier la ressource.");
-            }
+            service.annulerTransaction(connection);
             throw e;
+        } finally {
+            service.fermer(connection);
         }
+        ecrireJson(resp, HttpServletResponse.SC_OK, json);
     }
 
     private void supprimer(HttpServletResponse resp, UserEJBBean utilisateur,
-            ResourceDefinition resource, String id) throws Exception {
+            ApjRegistre.RessourceDefinition resource, String id, Contexte contexte)
+            throws Exception {
+        contexte.operation = Operation.SUPPRESSION;
         ApjRestService service = new ApjRestService(utilisateur);
-        if (resource.modele.creer() instanceof Logement) {
-            boolean supprime;
-            try {
-                supprime = service.dansTransaction(connection -> {
-                    Logement existant = lireLogementDirect(connection, id);
-                    if (existant == null) return Boolean.FALSE;
-                    utilisateur.verifierAutorisation("delete", existant);
-                    String refUser = utilisateur.getUser().getTuppleID();
-                    return Boolean.valueOf(
-                            existant.deleteToTableWithHisto(refUser, connection) == 1);
-                });
-            } catch (Exception e) {
-                if (e instanceof AuthException) throw e;
-                if (ApjRestService.estValidation(e)
-                        || ApjRestService.estReferencee(e)
-                        || ApjRestService.estViolationIntegrite(e)
-                        || (e.getMessage() != null
-                        && e.getMessage().toLowerCase(java.util.Locale.ROOT)
-                                .contains("ne peut pas être supprimé"))) {
-                    throw ApiException.conflit(
-                            "Le logement est référencé et ne peut pas être supprimé.");
-                }
-                throw e;
-            }
-            if (!supprime) {
-                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
-            }
-            resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
-            return;
-        }
+        Connection connection = null;
         try {
-            boolean supprime = service.dansTransaction(connection -> {
-                ClassMAPTable existant = service.obtenir(resource.modele.creer(), id, connection);
-                if (existant == null) {
-                    return Boolean.FALSE;
-                }
-                service.supprimer(cast(existant), connection);
-                return Boolean.TRUE;
-            });
-            if (!supprime) {
-                throw ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+            connection = service.ouvrir();
+            ClassMAPTable existant = service.obtenir(
+                    ApjRegistre.instancier(resource.classeModele), id, connection);
+            if (existant == null) {
+                throw introuvable(id);
             }
-        } catch (ValidationException e) {
-            throw ApiException.conflit(ApjRestService.messageValidation(e));
+            service.supprimer(existant, connection);
+            service.validerTransaction(connection);
         } catch (Exception e) {
-            if (ApjRestService.estValidation(e)) {
-                throw ApiException.conflit(ApjRestService.messageValidation(e));
-            }
-            if (ApjRestService.estReferencee(e) || ApjRestService.estViolationIntegrite(e)) {
-                throw ApiException.conflit(
-                        "La ressource \"" + id + "\" est référencée et ne peut pas être supprimée.");
-            }
+            service.annulerTransaction(connection);
             throw e;
+        } finally {
+            service.fermer(connection);
         }
         resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+    }
+
+    private void executerAction(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            String id, ApjRegistre.ActionRessource action, Contexte contexte)
+            throws Exception {
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject body;
+        try {
+            connection = service.ouvrir();
+            ClassMAPTable existant = service.obtenir(
+                    ApjRegistre.instancier(resource.classeModele), id, connection);
+            if (existant == null) {
+                throw introuvable(id);
+            }
+            String idResultat = id;
+            if (action.type == ApjRegistre.TypeAction.VALIDER) {
+                utilisateur.verifierAutorisation("validate", existant);
+                if (!(existant instanceof ClassEtat)
+                        || ((ClassEtat) existant).getEtat() != ConstanteEtat.getEtatCreer()) {
+                    throw ApiException.champInvalide("etat",
+                            "Seul un objet à l'état créé peut être validé.");
+                }
+                Object resultat = service.valider(existant, connection);
+                if (resultat instanceof ClassMAPTable) {
+                    idResultat = ((ClassMAPTable) resultat).getTuppleID();
+                }
+            } else if (action.type == ApjRegistre.TypeAction.ANNULER) {
+                utilisateur.verifierAutorisation("update", existant);
+                if (!(existant instanceof ClassEtat)
+                        || ((ClassEtat) existant).getEtat() >= ConstanteEtat.getEtatValider()) {
+                    throw ApiException.champInvalide("etat",
+                            "Un objet validé ne peut pas être annulé.");
+                }
+                Object resultat = service.annuler(existant, connection);
+                if (resultat instanceof ClassMAPTable) {
+                    idResultat = ((ClassMAPTable) resultat).getTuppleID();
+                }
+            } else {
+                throw new IllegalStateException("Type d'action APJ non pris en charge.");
+            }
+            body = chargerDetail(service, connection, resource, idResultat, null);
+            service.validerTransaction(connection);
+        } catch (Exception e) {
+            service.annulerTransaction(connection);
+            throw e;
+        } finally {
+            service.fermer(connection);
+        }
+        ecrireJson(resp, HttpServletResponse.SC_OK, body);
+    }
+
+    private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, ApjRegistre.RessourceDefinition resource,
+            String id, Contexte contexte) throws Exception {
+        JsonObject payload = lireCorps(req);
+        validerPayloadDetails(payload);
+        JsonObject parentJson = objetObligatoire(payload, "parent");
+        JsonArray ajoutees = tableau(payload, "lignesAjoutees");
+        JsonArray modifiees = tableau(payload, "lignesModifiees");
+        JsonArray supprimees = tableau(payload, "lignesSupprimees");
+        ApjRegistre.RessourceDefinition enfant =
+                ApjRegistre.trouverInterne(resource.detailEnfant);
+        String liaison = liaisonMasterDetail(resource, enfant);
+        ClassMAPTable modeleParentRef = ApjRegistre.instancier(resource.classeModele);
+        RequeteJson parentBody = new RequeteJson(
+                parentJson, resource.champsEcriture, modeleParentRef);
+
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject response;
+        String idResultat = id;
+        try {
+            connection = service.ouvrir();
+            if (id == null) {
+                if (modifiees.size() > 0 || supprimees.size() > 0) {
+                    throw ApiException.requeteInvalide(
+                            "Aucune ligne ne peut être modifiée ou supprimée lors d'une création.");
+                }
+                parentBody.verifier();
+                ClassMAPTable parent = ApjRegistre.instancier(resource.classeModele);
+                parentBody.appliquer(parent);
+                ClassMAPTable[] filles = construireAjouts(ajoutees, enfant);
+                Object cree = service.creerAvecFilles(parent, liaison, filles, connection);
+                if (!(cree instanceof ClassMAPTable)) {
+                    throw new IllegalStateException(
+                            "La création maître-détail APJ n'a pas retourné d'objet.");
+                }
+                idResultat = ((ClassMAPTable) cree).getTuppleID();
+                response = chargerDetail(service, connection, resource, idResultat, parentBody);
+            } else {
+                ClassMAPTable existant = service.obtenir(
+                        ApjRegistre.instancier(resource.classeModele), id, connection);
+                if (existant == null) {
+                    throw introuvable(id);
+                }
+                parentBody.verifier();
+                parentBody.appliquer(existant);
+                ArrayList<ClassMAPTable> existantes = lireLignesEnfant(
+                        service, connection, enfant, liaison, id);
+                ArrayList<String> idsSupprimes = lireIdsSupprimes(supprimees);
+                LinkedHashMap<String, RequeteJson> modifications =
+                        lireModifications(modifiees, enfant);
+                verifierAppartenance(idsSupprimes, modifications, existantes);
+                ArrayList<ClassMAPTable> filles = new ArrayList<ClassMAPTable>();
+                for (int i = 0; i < existantes.size(); i++) {
+                    ClassMAPTable ligne = existantes.get(i);
+                    String ligneId = ligne.getTuppleID();
+                    if (idsSupprimes.contains(ligneId)) {
+                        continue;
+                    }
+                    RequeteJson modification = modifications.get(ligneId);
+                    if (modification != null) {
+                        modification.appliquer(ligne);
+                    }
+                    filles.add(ligne);
+                }
+                ClassMAPTable[] ajouts = construireAjouts(ajoutees, enfant);
+                for (int i = 0; i < ajouts.length; i++) {
+                    filles.add(ajouts[i]);
+                }
+                ClassMAPTable[] tableauFilles =
+                        filles.toArray(new ClassMAPTable[filles.size()]);
+                service.modifierAvecFilles(existant, liaison, tableauFilles, connection);
+                response = chargerDetail(service, connection, resource, idResultat, parentBody);
+            }
+            service.validerTransaction(connection);
+        } catch (Exception e) {
+            service.annulerTransaction(connection);
+            throw e;
+        } finally {
+            service.fermer(connection);
+        }
+        if (id == null) {
+            resp.setHeader("Location",
+                    req.getContextPath() + req.getServletPath() + "/" + resource.nom
+                            + "/" + encodeSegment(idResultat));
+        }
+        ecrireJson(resp,
+                id == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK,
+                response);
+    }
+
+    private static void validerPayloadDetails(JsonObject payload) throws ApiException {
+        Iterator<Map.Entry<String, JsonElement>> it = payload.entrySet().iterator();
+        while (it.hasNext()) {
+            String cle = it.next().getKey();
+            if (!"parent".equals(cle) && !"lignesAjoutees".equals(cle)
+                    && !"lignesModifiees".equals(cle) && !"lignesSupprimees".equals(cle)) {
+                throw ApiException.champInvalide(cle, "Champ non autorisé.");
+            }
+        }
     }
 
     private static JsonObject objetObligatoire(JsonObject payload, String champ)
             throws ApiException {
         JsonElement element = payload.get(champ);
         if (element == null || element.isJsonNull() || !element.isJsonObject()) {
-            throw ApiException.validation(Collections.singletonMap(
-                    champ, Collections.singletonList("Le champ " + champ + " doit être un objet.")));
+            throw ApiException.champInvalide(champ,
+                    "Le champ " + champ + " doit être un objet.");
         }
         return element.getAsJsonObject();
     }
 
     private static JsonArray tableau(JsonObject payload, String champ) throws ApiException {
         JsonElement element = payload.get(champ);
-        if (element == null) return new JsonArray();
+        if (element == null) {
+            return new JsonArray();
+        }
         if (!element.isJsonArray()) {
-            throw ApiException.validation(Collections.singletonMap(
-                    champ, Collections.singletonList("Le champ " + champ + " doit être un tableau.")));
+            throw ApiException.champInvalide(champ,
+                    "Le champ " + champ + " doit être un tableau.");
         }
         return element.getAsJsonArray();
     }
 
-    private static ActePersonne[] construireAjouts(JsonArray ajoutees) throws Exception {
-        java.util.List<ActePersonne> resultats = new java.util.ArrayList<ActePersonne>();
-        for (JsonElement element : ajoutees) {
-            if (!element.isJsonObject()) {
-                throw ApiException.requeteInvalide(
-                        "Chaque ligne ajoutée doit être un objet JSON.");
-            }
-            RequeteJson ligneBody = new RequeteJson(
-                    element.getAsJsonObject(), "idpersonne");
-            String idPersonne = ligneBody.chaineObligatoire("idpersonne");
-            ligneBody.verifier();
-            ActePersonne ligne = new ActePersonne();
-            ligne.setIdpersonne(idPersonne.trim());
-            resultats.add(ligne);
+    private static String liaisonMasterDetail(ApjRegistre.RessourceDefinition parent,
+            ApjRegistre.RessourceDefinition enfant) throws Exception {
+        ClassMAPTable modeleParent = ApjRegistre.instancier(parent.classeModele);
+        ClassMAPTable modeleEnfant = ApjRegistre.instancier(enfant.classeModele);
+        if (!(modeleParent instanceof ClassMere) || !(modeleEnfant instanceof ClassFille)) {
+            throw new IllegalStateException(
+                    "La relation maître-détail APJ est mal déclarée pour " + parent.nom + ".");
         }
-        return resultats.toArray(new ActePersonne[resultats.size()]);
+        ClassMere mere = (ClassMere) modeleParent;
+        ClassFille fille = (ClassFille) modeleEnfant;
+        String nomClasseFille = mere.getNomClasseFille();
+        String nomClasseMere = fille.getNomClasseMere();
+        String liaisonFille = mere.getLiaisonFille();
+        String liaisonMere = fille.getLiaisonMere();
+        if (nomClasseFille == null || !nomClasseFille.equals(enfant.classeModele)
+                || nomClasseMere == null || !nomClasseMere.equals(parent.classeModele)
+                || liaisonFille == null || liaisonFille.trim().isEmpty()
+                || liaisonMere == null || !liaisonFille.equals(liaisonMere)) {
+            throw new IllegalStateException(
+                    "La relation maître-détail APJ est incohérente pour " + parent.nom + ".");
+        }
+        return liaisonFille;
     }
 
-    private static java.util.Set<String> lireIds(JsonArray supprimees) throws ApiException {
-        java.util.Set<String> ids = new java.util.LinkedHashSet<String>();
-        for (JsonElement element : supprimees) {
-            if (!element.isJsonPrimitive() || !((JsonPrimitive) element).isString()) {
-                throw ApiException.requeteInvalide(
-                        "Chaque identifiant supprimé doit être une chaîne.");
-            }
-            String id = element.getAsString();
-            if (!id.matches("[A-Za-z0-9-]{1,128}")) {
-                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
-            }
-            ids.add(id);
+    private static JsonObject chargerDetail(ApjRestService service, Connection connection,
+            ApjRegistre.RessourceDefinition resource, String id, RequeteJson overlay)
+            throws Exception {
+        ClassMAPTable lecture = service.obtenir(
+                ApjRegistre.instancier(resource.classeLecture), id, connection);
+        if (lecture == null) {
+            throw introuvable(id);
         }
-        return ids;
+        if (overlay != null) {
+            overlay.appliquerChampsNuls(lecture);
+        }
+        JsonObject parentJson = RequeteJson.versJson(lecture, resource.champsLecture);
+        if (resource.detailEnfant != null) {
+            JsonArray details = lireDetails(service, connection, resource, id);
+            JsonObject body = new JsonObject();
+            body.add("parent", parentJson);
+            body.add("details", details);
+            return body;
+        }
+        for (int i = 0; i < resource.relations.length; i++) {
+            ApjRegistre.RelationLiee relation = resource.relations[i];
+            parentJson.add(relation.nom, lireRelation(service, connection, relation, id));
+        }
+        return parentJson;
     }
 
-    private static java.util.Map<String, String> lireModifications(JsonArray modifiees)
-            throws ApiException {
-        java.util.Map<String, String> modifications =
-                new java.util.LinkedHashMap<String, String>();
-        for (JsonElement element : modifiees) {
-            if (!element.isJsonObject()) {
-                throw ApiException.requeteInvalide(
-                        "Chaque ligne modifiée doit être un objet JSON.");
-            }
-            RequeteJson ligneBody = new RequeteJson(
-                    element.getAsJsonObject(), "id", "idpersonne");
-            String id = ligneBody.chaineObligatoire("id");
-            String idPersonne = ligneBody.chaineObligatoire("idpersonne");
-            ligneBody.verifier();
-            if (!id.matches("[A-Za-z0-9-]{1,128}")) {
-                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
-            }
-            modifications.put(id.trim(), idPersonne.trim());
-        }
-        return modifications;
-    }
-
-    private static ActePersonne[] lireLignesActe(Connection connection,
-            ApjRestService service, String idActe) throws Exception {
-        ActePersonne filtre = new ActePersonne();
-        filtre.setIdacte(idActe);
+    private static JsonArray lireDetails(ApjRestService service, Connection connection,
+            ApjRegistre.RessourceDefinition parent, String idParent) throws Exception {
+        ApjRegistre.RessourceDefinition enfant =
+                ApjRegistre.trouverInterne(parent.detailEnfant);
+        String liaison = liaisonMasterDetail(parent, enfant);
+        ClassMAPTable filtre = ApjRegistre.instancier(enfant.classeLecture);
+        filtre.addAttributRecherchePrecis(liaison);
+        filtre.setValChamp(liaison, idParent);
         Object[] objets = service.rechercherTout(filtre, connection);
-        java.util.List<ActePersonne> lignes = new java.util.ArrayList<ActePersonne>();
+        JsonArray details = new JsonArray();
         if (objets != null) {
-            for (Object objet : objets) {
-                if (objet instanceof ActePersonne) {
-                    lignes.add((ActePersonne) objet);
+            for (int i = 0; i < objets.length; i++) {
+                if (objets[i] instanceof ClassMAPTable) {
+                    details.add(RequeteJson.versJson(
+                            (ClassMAPTable) objets[i], enfant.champsLecture));
                 }
             }
-        }
-        return lignes.toArray(new ActePersonne[lignes.size()]);
-    }
-
-    private static JsonArray lireDetails(Connection connection,
-            ApjRestService service, String idActe) throws Exception {
-        JsonArray details = new JsonArray();
-        for (ActePersonne ligne : lireLignesActe(connection, service, idActe)) {
-            JsonObject json = new JsonObject();
-            json.addProperty("id", ligne.getTuppleID());
-            json.addProperty("idacte", ligne.getIdacte());
-            json.addProperty("idpersonne", ligne.getIdpersonne());
-            details.add(json);
         }
         return details;
     }
 
-    private static void setEchappe(ClassMAPTable modele, String champ, String valeur)
-            throws Exception {
-        modele.setValChamp(champ, valeur.replace("'", "''"));
+    private static JsonArray lireRelation(ApjRestService service, Connection connection,
+            ApjRegistre.RelationLiee relation, String idParent) throws Exception {
+        ClassMAPTable filtre = ApjRegistre.instancier(relation.classeModele);
+        filtre.addAttributRecherchePrecis(relation.champLiaison);
+        filtre.setValChamp(relation.champLiaison, idParent);
+        Object[] objets = service.rechercherTout(filtre, relation.apresWhere, connection);
+        JsonArray resultat = new JsonArray();
+        if (objets != null) {
+            for (int i = 0; i < objets.length; i++) {
+                if (objets[i] instanceof ClassMAPTable) {
+                    resultat.add(RequeteJson.versJson(
+                            (ClassMAPTable) objets[i], relation.champsLecture));
+                }
+            }
+        }
+        return resultat;
     }
 
-    private static JsonObject versJson(ClassMAPTable modele) {
-        JsonObject json = new JsonObject();
-        json.addProperty("id", modele.getTuppleID());
-        if (modele instanceof Commune) {
-            json.addProperty("nom", ((Commune) modele).getNom());
-        }
-        if (modele instanceof Fokontany) {
-            Fokontany fokontany = (Fokontany) modele;
-            json.addProperty("idcommune", fokontany.getIdcommune());
-            json.addProperty("nom", fokontany.getNom());
-            if (modele instanceof FokontanyLib) {
-                FokontanyLib detail = (FokontanyLib) modele;
-                json.addProperty("communelib", detail.getCommunelib());
-                json.addProperty("nombrelogements", detail.getNombrelogements());
+    private static ArrayList<ClassMAPTable> lireLignesEnfant(ApjRestService service,
+            Connection connection, ApjRegistre.RessourceDefinition enfant,
+            String liaison, String idParent) throws Exception {
+        ClassMAPTable filtre = ApjRegistre.instancier(enfant.classeModele);
+        filtre.addAttributRecherchePrecis(liaison);
+        filtre.setValChamp(liaison, idParent);
+        Object[] objets = service.rechercherTout(filtre, connection);
+        ArrayList<ClassMAPTable> lignes = new ArrayList<ClassMAPTable>();
+        if (objets != null) {
+            for (int i = 0; i < objets.length; i++) {
+                if (objets[i] instanceof ClassMAPTable) {
+                    lignes.add((ClassMAPTable) objets[i]);
+                }
             }
         }
-        if (modele instanceof Logement) {
-            Logement logement = (Logement) modele;
-            json.addProperty("idfokontany", logement.getIdfokontany());
-            json.addProperty("nom", logement.getNom());
-            if (logement.getLongitude() == null) {
-                json.add("longitude", JsonNull.INSTANCE);
-            } else {
-                json.addProperty("longitude", logement.getLongitude());
-            }
-            if (logement.getLatitude() == null) {
-                json.add("latitude", JsonNull.INSTANCE);
-            } else {
-                json.addProperty("latitude", logement.getLatitude());
-            }
-            if (modele instanceof LogementLib) {
-                LogementLib detail = (LogementLib) modele;
-                json.addProperty("fokontanylib", detail.getFokontanylib());
-                json.addProperty("idcommune", detail.getIdcommune());
-                json.addProperty("communelib", detail.getCommunelib());
-                json.addProperty("nombrepersonnes", detail.getNombrepersonnes());
-            }
-        }
-        if (modele instanceof Acte) {
-            Acte acte = (Acte) modele;
-            json.addProperty("idtypeacte", acte.getIdtypeacte());
-            json.addProperty("idcommune", acte.getIdcommune());
-            json.addProperty("iddemandeur", acte.getIddemandeur());
-            json.addProperty("dateacte",
-                    acte.getDateacte() == null ? null : acte.getDateacte().toString());
-            json.addProperty("dateevenement",
-                    acte.getDateevenement() == null ? null : acte.getDateevenement().toString());
-            json.addProperty("idlogement", acte.getIdlogement());
-            json.addProperty("designation", acte.getDesignation());
-            json.addProperty("montant", acte.getMontant());
-            if (modele instanceof ActeLib) {
-                ActeLib detail = (ActeLib) modele;
-                json.addProperty("typeactelib", detail.getTypeactelib());
-                json.addProperty("communelib", detail.getCommunelib());
-                json.addProperty("demandeurlib", detail.getDemandeurlib());
-                json.addProperty("etatlib", detail.getEtatlib());
-            }
-        }
-        return json;
+        return lignes;
     }
 
-    private static int lirePage(String brut) throws ApiException {
-        if (brut == null) return 1;
-        try {
-            int valeur = Integer.parseInt(brut.trim());
-            if (valeur >= 1) return valeur;
-        } catch (NumberFormatException ignore) {
+    private static ClassMAPTable[] construireAjouts(JsonArray ajoutees,
+            ApjRegistre.RessourceDefinition enfant) throws Exception {
+        ArrayList<ClassMAPTable> resultats = new ArrayList<ClassMAPTable>();
+        ClassMAPTable modeleRef = ApjRegistre.instancier(enfant.classeModele);
+        for (int i = 0; i < ajoutees.size(); i++) {
+            JsonElement element = ajoutees.get(i);
+            if (element == null || !element.isJsonObject()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque ligne ajoutée doit être un objet JSON.");
+            }
+            RequeteJson ligneBody = new RequeteJson(
+                    element.getAsJsonObject(), enfant.champsEcriture, modeleRef);
+            ligneBody.verifier();
+            ClassMAPTable ligne = ApjRegistre.instancier(enfant.classeModele);
+            ligneBody.appliquer(ligne);
+            resultats.add(ligne);
         }
-        throw ApiException.requeteInvalide(
-                "Le paramètre page doit être un entier supérieur ou égal à 1.");
+        return resultats.toArray(new ClassMAPTable[resultats.size()]);
     }
 
-    private static int lirePageSize(String brut) throws ApiException {
-        if (brut == null) return 25;
-        try {
-            int valeur = Integer.parseInt(brut.trim());
-            if (TAILLES_PAGE.contains(Integer.valueOf(valeur))) return valeur;
-        } catch (NumberFormatException ignore) {
+    private static ArrayList<String> lireIdsSupprimes(JsonArray supprimees)
+            throws ApiException {
+        ArrayList<String> ids = new ArrayList<String>();
+        for (int i = 0; i < supprimees.size(); i++) {
+            JsonElement element = supprimees.get(i);
+            if (element == null || !element.isJsonPrimitive()
+                    || !((JsonPrimitive) element).isString()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque identifiant supprimé doit être une chaîne.");
+            }
+            String id = element.getAsString().trim();
+            if (!id.matches(PATTERN_ID)) {
+                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+            }
+            if (!ids.contains(id)) {
+                ids.add(id);
+            }
         }
-        throw ApiException.requeteInvalide(
-                "Le paramètre pageSize doit valoir 25, 50, 100 ou 200.");
+        return ids;
+    }
+
+    private static LinkedHashMap<String, RequeteJson> lireModifications(JsonArray modifiees,
+            ApjRegistre.RessourceDefinition enfant) throws Exception {
+        ApjRegistre.ChampEcriture[] specs =
+                new ApjRegistre.ChampEcriture[enfant.champsEcriture.length + 1];
+        specs[0] = new ApjRegistre.ChampEcriture("id", true, 128);
+        for (int i = 0; i < enfant.champsEcriture.length; i++) {
+            specs[i + 1] = enfant.champsEcriture[i];
+        }
+        ClassMAPTable modeleRef = ApjRegistre.instancier(enfant.classeModele);
+        LinkedHashMap<String, RequeteJson> modifications =
+                new LinkedHashMap<String, RequeteJson>();
+        for (int i = 0; i < modifiees.size(); i++) {
+            JsonElement element = modifiees.get(i);
+            if (element == null || !element.isJsonObject()) {
+                throw ApiException.requeteInvalide(
+                        "Chaque ligne modifiée doit être un objet JSON.");
+            }
+            RequeteJson ligneBody = new RequeteJson(
+                    element.getAsJsonObject(), specs, modeleRef);
+            ligneBody.verifier();
+            String id = ligneBody.valeurTexte("id");
+            if (id == null || !id.matches(PATTERN_ID)) {
+                throw ApiException.requeteInvalide("Identifiant de ligne invalide.");
+            }
+            if (modifications.containsKey(id)) {
+                throw ApiException.requeteInvalide(
+                        "La ligne modifiée \"" + id + "\" est fournie plusieurs fois.");
+            }
+            modifications.put(id, ligneBody);
+        }
+        return modifications;
+    }
+
+    private static void verifierAppartenance(ArrayList<String> idsSupprimes,
+            LinkedHashMap<String, RequeteJson> modifications,
+            ArrayList<ClassMAPTable> existantes) throws ApiException {
+        for (int i = 0; i < idsSupprimes.size(); i++) {
+            String id = idsSupprimes.get(i);
+            if (!contientLigne(existantes, id)) {
+                throw ApiException.requeteInvalide(
+                        "La ligne supprimée \"" + id
+                                + "\" n'appartient pas à cet enregistrement.");
+            }
+        }
+        Iterator<String> it = modifications.keySet().iterator();
+        while (it.hasNext()) {
+            String id = it.next();
+            if (!contientLigne(existantes, id)) {
+                throw ApiException.requeteInvalide(
+                        "La ligne modifiée \"" + id
+                                + "\" n'appartient pas à cet enregistrement.");
+            }
+        }
+    }
+
+    private static boolean contientLigne(ArrayList<ClassMAPTable> existantes, String id) {
+        for (int i = 0; i < existantes.size(); i++) {
+            if (id.equals(existantes.get(i).getTuppleID())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private ApiException mapperErreur(Operation operation, Exception e) {
+        if (ApjRestService.estValidation(e)) {
+            if (operation == Operation.SUPPRESSION) {
+                return ApiException.conflit(ApjRestService.messageValidation(e));
+            }
+            return validation(e);
+        }
+        if (ApjRestService.estViolationIntegrite(e) || ApjRestService.estReferencee(e)) {
+            if (operation == Operation.SUPPRESSION) {
+                return ApiException.conflit(
+                        "La ressource est référencée et ne peut pas être supprimée.");
+            }
+            if (operation == Operation.CREATION) {
+                return ApiException.conflit(
+                        "Impossible de créer la ressource (conflit d'intégrité).");
+            }
+            return ApiException.conflit(
+                    "Impossible de modifier la ressource (conflit d'intégrité).");
+        }
+        boolean erreurTechnique = ApjRestService.estErreurBase(e)
+                || e instanceof SQLException || e instanceof RuntimeException;
+        if (operation == Operation.SUPPRESSION) {
+            if (erreurTechnique) {
+                return ApiException.interne();
+            }
+            String message = messageUtile(e);
+            if (message != null) {
+                return ApiException.conflit(message);
+            }
+            return ApiException.conflit(
+                    "La ressource est référencée et ne peut pas être supprimée.");
+        }
+        if (operation == Operation.LOOKUP || erreurTechnique) {
+            return ApiException.interne();
+        }
+        String message = messageUtile(e);
+        if (message == null) {
+            message = "Valeur invalide.";
+        }
+        String minuscule = message.toLowerCase(Locale.ROOT);
+        if (minuscule.contains("longitude")) {
+            return ApiException.champInvalide("longitude", message);
+        }
+        if (minuscule.contains("latitude")) {
+            return ApiException.champInvalide("latitude", message);
+        }
+        return ApiException.champInvalide("global", message);
+    }
+
+    private static String messageUtile(Throwable e) {
+        String message = e == null ? null : e.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            return null;
+        }
+        return message;
     }
 
     private static JsonObject lireCorps(HttpServletRequest req)
@@ -1378,35 +1286,62 @@ public class ApjServlet extends HttpServlet {
         }
     }
 
+    private static int lirePage(String brut) throws ApiException {
+        if (brut == null) {
+            return 1;
+        }
+        try {
+            int valeur = Integer.parseInt(brut.trim());
+            if (valeur >= 1) {
+                return valeur;
+            }
+        } catch (NumberFormatException ignored) {
+            // Message commun ci-dessous.
+        }
+        throw ApiException.requeteInvalide(
+                "Le paramètre page doit être un entier supérieur ou égal à 1.");
+    }
+
+    private static int lirePageSize(String brut) throws ApiException {
+        if (brut == null) {
+            return 25;
+        }
+        try {
+            int valeur = Integer.parseInt(brut.trim());
+            for (int i = 0; i < TAILLES_PAGE.length; i++) {
+                if (TAILLES_PAGE[i] == valeur) {
+                    return valeur;
+                }
+            }
+        } catch (NumberFormatException ignored) {
+            // Message commun ci-dessous.
+        }
+        throw ApiException.requeteInvalide(
+                "Le paramètre pageSize doit valoir 25, 50, 100 ou 200.");
+    }
+
+    private static ApiException introuvable(String id) {
+        return ApiException.introuvable("La ressource \"" + id + "\" est introuvable.");
+    }
+
     private static ApiException validation(Throwable e) {
         String champ = ApjRestService.champValidation(e);
         if (champ == null || champ.trim().isEmpty()) {
             champ = "global";
         }
-        Map<String, java.util.List<String>> errors =
-                new LinkedHashMap<String, java.util.List<String>>();
-        errors.put(champ, Collections.singletonList(ApjRestService.messageValidation(e)));
+        List<String> messages = new ArrayList<String>();
+        messages.add(ApjRestService.messageValidation(e));
+        Map<String, List<String>> errors = new LinkedHashMap<String, List<String>>();
+        errors.put(champ, messages);
         return ApiException.validation(errors);
-    }
-
-    private static String decoderSegment(String valeur) {
-        try {
-            return java.net.URLDecoder.decode(valeur, "UTF-8");
-        } catch (Exception e) {
-            return "";
-        }
     }
 
     private static String encodeSegment(String valeur) {
         try {
-            return java.net.URLEncoder.encode(valeur, "UTF-8").replace("+", "%20");
+            return URLEncoder.encode(valeur, "UTF-8").replace("+", "%20");
         } catch (Exception e) {
             return valeur;
         }
-    }
-
-    private static ClassMAPTable cast(Object objet) {
-        return (ClassMAPTable) objet;
     }
 
     private static void ecrireJson(HttpServletResponse resp, int status,

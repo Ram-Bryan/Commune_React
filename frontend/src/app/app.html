@@ -2,7 +2,7 @@
   <div class="commune-app" [class.commune-navigation-open]="menuMobileOuvert()">
     <aside class="app-sidebar" aria-label="Navigation Commune">
       <header class="commune-sidebar-header">
-        <a class="commune-sidebar-brand" routerLink="/apj/commune">
+        <a class="commune-sidebar-brand" routerLink="/">
           <span class="brand-mark" aria-hidden="true">GC</span>
           <span><strong>Gestion communale</strong></span>
         </a>
@@ -19,19 +19,19 @@
       </header>
       <nav id="communeNavigation" class="sidebar-submenu-panel" aria-label="Registres">
         <section class="sidebar-menu-root">
-          <h2>Commune</h2>
+          <h2>Registres</h2>
           <details class="menu-group" open>
-            <summary>Registres</summary>
+            <summary>Ressources</summary>
             <ul class="menu-tree">
-              <li><a routerLink="/apj/commune" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }">Communes</a></li>
-              <li><a routerLink="/apj/fokontany" routerLinkActive="active">Fokontany</a></li>
-              <li><a routerLink="/apj/logements" routerLinkActive="active">Logements</a></li>
-            </ul>
-          </details>
-          <details class="menu-group" open>
-            <summary>Actes</summary>
-            <ul class="menu-tree">
-              <li><a routerLink="/apj/actes" routerLinkActive="active">Actes</a></li>
+              @for (ressource of ressourcesMenu; track ressource.name) {
+                <li>
+                  <a
+                    [routerLink]="['/apj', ressource.name]"
+                    routerLinkActive="active"
+                    [routerLinkActiveOptions]="{ exact: false }"
+                  >{{ ressource.pages.recherche?.title ?? ressource.label }}</a>
+                </li>
+              }
             </ul>
           </details>
         </section>
@@ -41,14 +41,16 @@
     <main class="app-main">
       <header class="commune-utilitybar">
         <nav class="commune-breadcrumb" aria-label="Fil d'Ariane">
-          <a routerLink="/apj/commune">Commune</a>
-          <span aria-hidden="true">›</span>
-          @if (breadcrumbAction) {
-            <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+          <a routerLink="/">Accueil</a>
+          @if (nomRessourceVisible) {
             <span aria-hidden="true">›</span>
-            <strong>{{ breadcrumbAction }} {{ breadcrumbLabelSingulier }}</strong>
-          } @else {
-            <strong>{{ breadcrumbLabel }}</strong>
+            @if (breadcrumbAction) {
+              <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+              <span aria-hidden="true">›</span>
+              <strong>{{ breadcrumbAction }}</strong>
+            } @else {
+              <strong>{{ breadcrumbLabel }}</strong>
+            }
           }
         </nav>
         <div class="commune-utility-actions">

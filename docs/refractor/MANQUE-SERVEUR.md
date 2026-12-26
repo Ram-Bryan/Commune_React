@@ -10,11 +10,21 @@ Ce document liste simplement les problèmes actuels :
 
 Les points sont classés du plus important au moins important pour le MVP.
 
+> État actuel : l'analyse ci-dessous décrit les manques initiaux. La cible
+> principale est maintenant mise en œuvre : un seul `ApjServlet` générique
+> avec `ApjRegistre`, les modèles et `UserEJB`, les lookups, les actions
+> explicites, le maître/détail, le core Angular générique, les routes
+> `/apj/:resource` et les descriptions regroupées dans les fichiers
+> `.meta.ts`. Les anciens servlets/services, `apj.resources`, les routes
+> `/api/v1/communes`, les pages héritées et le mock API ont été supprimés.
+> Les points encore ouverts sont signalés au fil du document (tests
+> d'intégration et exécution des tests frontend notamment).
+
 ---
 
 ## Point très important — le modèle Java est déjà le service
 
-Dans le backend actuel, il n’y a pas de couche `Service` séparée pour chaque table. Ce n’est pas un manque.
+Dans le backend, il n’y a pas de couche `Service` séparée pour chaque table. Ce n’est pas un manque.
 
 Les classes de `java/commune` étendent `ClassMAPTable` (ou `ClassMere`, `ClassEtat`, etc.) et contiennent déjà :
 
@@ -35,9 +45,9 @@ Le package `user` contient `UserEJB` et `UserEJBBean`. C’est lui qui orchestre
 - les contrôles d’autorisation avec `ActionRole` ;
 - les opérations maître / détail : `createObjectMultiple`, `updateObjectMultiple`, `deleteObjectMultiple`.
 
-Donc le refactor serveur ne consiste **pas** à créer des services comme `CommuneService`, `FokotanyService`, etc. avec du SQL ou un service par table. Le vrai travail est de créer la couche HTTP (`ApjServlet`) qui appelle les objets du modèle et `UserEJB`.
+Donc le refactor serveur ne consiste **pas** à créer des services comme `CommuneService`, `FokotanyService`, etc. avec du SQL ou un service par table. Le vrai travail était de créer la couche HTTP (`ApjServlet`) qui appelle les objets du modèle et `UserEJB`.
 
-Le `CommuneService` côté serveur (`commune/api/CommuneService.java`) est juste un test. Il ne doit **pas** exister dans la cible. Il fait du SQL manuel pour les communes et ne suit pas la logique APJ. Il faudra le supprimer après la migration vers `ApjServlet` + `UserEJB`.
+Le prototype `CommuneService` côté serveur (`commune/api/CommuneService.java`) faisait du SQL manuel pour les communes et ne suivait pas la logique APJ. Il a été supprimé avec `CommuneServlet` après la migration vers `ApjServlet` + `UserEJB` ; il ne doit pas réapparaître dans la cible.
 
 ---
 
@@ -69,20 +79,20 @@ Le `CommuneService` côté serveur (`commune/api/CommuneService.java`) est juste
 
 ## 1. Serveur — L’API ne connaît que les communes
 
-### Constat
+### Constat initial
 
-Le serveur expose seulement :
+Au départ, le serveur exposait seulement :
 
 ```text
 /api/v1/communes
 /api/v1/communes/{id}
 ```
 
-L’API actuelle `CommuneServlet` (`/api/v1/communes/*`) est encore un test pour les communes. Elle s’appuie sur `CommuneService` côté serveur (`commune/api/`), qui est aussi un test et ne doit pas exister dans la cible : il fait du SQL manuel, ce qui est contre la façon APJ. C’est un prototype jetable, pas un exemple à copier pour les autres ressources.
+L’ancien `CommuneServlet` (`/api/v1/communes/*`) était un prototype pour les communes. Il s’appuyait sur le `CommuneService` côté serveur (`commune/api/`), qui faisait du SQL manuel, ce qui est contre la façon APJ. Les deux ont été supprimés.
 
 Les autres modèles existent déjà dans `java/commune` :
 
-- `Fokotany`
+- `Fokontany`
 - `Logement`
 - `Personne`
 - `Acte`
@@ -95,7 +105,7 @@ Ils étendent `ClassMAPTable` et contiennent déjà leurs règles :
 - `controlerDelete` ;
 - parfois `createObject` ou `updateObject`.
 
-Mais ils ne sont pas exposés par une API générique. Et l’API actuelle n’utilise pas `UserEJB`.
+Ils ne sont plus servis par des servlets dédiés : tout passe par le registre explicite de `ApjRegistre` et par `UserEJB`.
 
 ### Pourquoi c’est un problème
 
@@ -109,41 +119,27 @@ Pour ajouter une nouvelle ressource, il faut recopier :
 
 On perd l’avantage du framework Java/APJ : le modèle et `UserEJB` savent déjà faire le CRUD, les transactions et les validations.
 
-### Solution
+### Solution retenue
 
-Créer un seul servlet générique :
+Un seul servlet générique a été créé :
 
 ```text
 commune/api/ApjServlet.java
 /api/v1/apj/*
 ```
 
-Au MVP, utiliser un fichier de configuration simple :
+Le choix retenu est un registre explicite, plus simple et plus sûr qu'un scan
+automatique de paquet ou une propriété `apj.resources` : `ApjRegistre` déclare
+les ressources (`communes`, `fokontany`, `logements`, `actes`), leurs champs
+d'écriture, filtres, relations, actions et lookups. Les ressources et lookups
+exposés sont journalisés au démarrage. `apj.resources` a été retiré.
 
-```properties
-apj.resources=*
-```
+Pas besoin de fichier `CommuneResource` par ressource. Un traitement
+spécialisé n'existe que pour les besoins génériques concrets (maître/détail,
+valeurs nulles, actions) ; aucune classe, table ou SQL ne vient du navigateur.
 
-`ApjServlet` cherche les classes dans le paquet `commune` qui :
-
-- étendent `ClassMAPTable` ;
-- ne sont pas abstraites ;
-- ne sont pas des vues `*Lib` ;
-- ont un constructeur vide utilisable.
-
-Il affiche la liste trouvée dans les logs au démarrage.
-
-Plus tard, on remplace dans le fichier :
-
-```properties
-apj.resources=communes,fokontany,logements
-```
-
-Sans changer le code.
-
-Pas besoin de fichier `CommuneResource` par ressource. Un handler spécial seulement si une ressource a un comportement particulier.
-
-Pour chaque opération, `ApjServlet` ne fait pas de SQL. Il fait simplement :
+Pour chaque opération, `ApjServlet` ne fait pas de SQL dans la couche HTTP. Il
+passe par `ApjRestService`, les modèles et `UserEJB` :
 
 ```java
 u.createObject(objet);
@@ -161,28 +157,18 @@ Dans les anciens JSP, l’utilisateur connecté est déjà dans la session :
 UserEJB u = (UserEJB) request.getSession().getAttribute("u");
 ```
 
-`ApjServlet` doit faire pareil. Il récupère `UserEJB` une fois par requête.
+`ApjServlet` récupère `UserEJB` une fois par requête via `SessionApj`. Un
+endpoint JSON (`AuthServlet`) fournit login/logout/session et place le bean en
+session pour Angular, comme le JSP.
 
-Au MVP, deux cas :
-
-1. **L’application passe par le login JSP existant.**
-   `testLogin.jsp` met `u` dans la session. `ApjServlet` récupère le même `u` dans la session.
-
-2. **Angular a besoin d’un login par API.**
-   Ajouter plus tard un petit endpoint de login. Cet endpoint appelle `u.testLogin(...)` et met `u` en session, comme le JSP. Ensuite `ApjServlet` réutilise ce `u`.
-
-Si `u` est absent :
-
-- en mode normal : répondre `401` avec `ApiProblem` ;
-- en mode développement local seulement : on peut créer un `new UserEJBBean()` de secours. Ce n’est pas une sécurité de production. Il faut le retirer ou le protéger avant le déploiement.
-
-Ne pas créer un `new UserEJBBean()` à chaque opération comme solution finale. On perdrait l’utilisateur connecté, le `iduser`, les rôles et la session.
+Si `u` est absent, l'API répond `401` avec `ApiProblem` et ne continue pas. Il
+n'y a pas de `new UserEJBBean()` de secours.
 
 Le servlet fait donc :
 
 1. récupérer `UserEJB` depuis la session ;
 2. créer l’objet du modèle avec son constructeur vide ;
-3. remplir seulement les champs autorisés depuis le JSON ;
+3. remplir seulement les champs autorisés depuis le JSON (`RequeteJson`) ;
 4. appeler `u.createObject`, `u.updateObject`, `u.deleteObject` ;
 5. laisser `UserEJB` faire le `commit`, le `rollback`, `etat`, `iduser` et les contrôles.
 
@@ -190,13 +176,13 @@ Le servlet fait donc :
 
 ## 2. Serveur — Réponses et erreurs spécifiques aux communes
 
-### Constat
+### Constat initial
 
-Les formats `PageResult`, `ApiProblem` et `ApiException` existent déjà pour les communes.
+Les formats `PageResult`, `ApiProblem` et `ApiException` existaient déjà pour les communes.
 
-Mais ils sont utilisés dans la partie spécifique aux communes.
+Mais ils étaient utilisés dans la partie spécifique aux communes.
 
-Il n’y a pas encore un contrat générique commun à toutes les ressources.
+Il n’existait pas encore un contrat générique commun à toutes les ressources.
 
 ### Pourquoi c’est un problème
 
@@ -207,16 +193,17 @@ Le client Angular générique doit recevoir toujours la même forme :
 
 Sinon chaque écran devra traiter les réponses différemment.
 
-### Solution
+### Solution retenue
 
-Créer un petit utilitaire commun pour :
+Un petit utilitaire commun a été créé pour :
 
 - écrire le JSON ;
 - écrire une liste paginée ;
 - écrire `ApiProblem` ;
 - convertir une exception en erreur HTTP propre.
 
-Toutes les routes de `ApjServlet` utilisent ce même format.
+Toutes les routes actives passent par ce même format ; les anciennes routes
+dédiées ont été supprimées.
 
 ---
 
@@ -265,28 +252,28 @@ Ne jamais accepter `classe`, `nomtable` ou `acte` comme nom libre venant du navi
 
 ## 4. Angular — Un service API par ressource
 
-### Constat
+### Constat initial
 
-Le `CommuneService` Angular appelle directement :
+L’ancien `CommuneService` Angular appelait directement :
 
 ```text
 /api/v1/communes
 ```
 
-Les autres DTO existent dans `commune-api.models.ts`, mais il n’y a pas de service générique pour toutes les ressources.
+Les autres DTO existaient dans `commune-api.models.ts`, mais il n’y avait pas de service générique pour toutes les ressources.
 
-### Pourquoi c’est un problème
+### Pourquoi c’était un problème
 
-Pour chaque nouvelle ressource, il faudra recopier :
+Pour chaque nouvelle ressource, il fallait recopier :
 
 - les méthodes HTTP ;
 - la construction des paramètres ;
 - la conversion des erreurs ;
 - la pagination.
 
-### Solution
+### Solution retenue
 
-Créer un service générique :
+Le service générique existe :
 
 ```text
 core/apj/services/apj-resource.service.ts
@@ -298,21 +285,22 @@ Avec des méthodes simples :
 - `obtenir(resource, id)` ;
 - `creer(resource, data)` ;
 - `modifier(resource, id, data)` ;
-- `supprimer(resource, id)`.
+- `supprimer(resource, id)` ;
+- `obtenirMaitreDetail(resource, id)` et `sauvegarderMaitreDetail(...)`.
 
-Plus tard, le `CommuneService` Angular peut être supprimé ou gardé seulement pour des actions très spécifiques.
+L’ancien `CommuneService` Angular et l’ancien endpoint `/api/v1/communes` ont été supprimés.
 
 ---
 
 ## 5. Angular — Le core affiche mais ne charge rien
 
-### Constat
+### Constat initial
 
-Les composants `core/affichage` sont des composants d’affichage.
+Les composants `core/affichage` étaient des composants d’affichage : ils
+recevaient des données et émettaient des événements.
 
-Ils reçoivent des données et émettent des événements.
-
-Mais le chargement HTTP, les erreurs, la pagination et la navigation sont encore dans chaque page métier.
+Le chargement HTTP, les erreurs, la pagination et la navigation restaient dans
+chaque page métier.
 
 ### Pourquoi c’est un problème
 
@@ -324,13 +312,14 @@ Chaque nouvelle liste ou fiche doit recopier :
 - la protection contre les réponses arrivées dans le désordre ;
 - la navigation après sauvegarde.
 
-### Solution
+### Solution retenue
 
-Créer des pages génériques :
+Les pages génériques existent :
 
 - `ApjPageRechercheComponent` ;
 - `ApjPageConsulteComponent` ;
-- `ApjPageInsertComponent`.
+- `ApjPageInsertComponent` ;
+- `ApjPageInsertMultipleComponent`.
 
 Elles utilisent :
 
@@ -344,19 +333,19 @@ Les pages métier ne gardent que la description et les cas particuliers.
 
 ## 6. Angular — Formulaires trop simples
 
-### Constat
+### Constat initial
 
-Le formulaire actuel utilise `ngModel`.
+Le formulaire utilisait `ngModel`.
 
-Les valeurs sont stockées comme du texte :
+Les valeurs étaient stockées comme du texte :
 
 ```ts
 Record<string, string>
 ```
 
-Il y a une seule erreur globale.
+Il y avait une seule erreur globale.
 
-La validation compte surtout sur le `required` HTML.
+La validation comptait surtout sur le `required` HTML.
 
 ### Pourquoi c’est un problème
 
@@ -370,9 +359,9 @@ Il faut gérer :
 - les erreurs par champ ;
 - les erreurs venant du serveur.
 
-### Solution
+### Solution retenue
 
-Utiliser des formulaires typés :
+Des formulaires typés sont en place :
 
 - `FormGroup` ;
 - une validation par champ ;
@@ -384,16 +373,17 @@ Utiliser des formulaires typés :
 
 ## 7. Angular — Description répétée et incomplète
 
-### Constat
+### Constat initial
 
-Dans `commune-affichages.config.ts`, les champs sont répétés pour :
+Dans les anciennes configurations d'affichage (`commune-affichages.config.ts`),
+les champs étaient répétés pour :
 
 - la recherche ;
 - les colonnes ;
 - le formulaire ;
 - la fiche.
 
-Le modèle `ChampAffichage` est trop petit. Il manque :
+Le modèle `ChampAffichage` était trop petit. Il manquait :
 
 - `visible` par écran ;
 - `disabled` ;
@@ -403,20 +393,20 @@ Le modèle `ChampAffichage` est trop petit. Il manque :
 - les lookups ;
 - les conditions simples.
 
-Et le résultat de recherche s’appelle `PageRecherche<T>`, alors que `PageRecherche` doit être le nom de la description de l’écran.
+Et le résultat de recherche s’appelait `PageRecherche<T>`, alors que `PageRecherche` devait être le nom de la description de l’écran.
 
-### Pourquoi c’est un problème
+### Pourquoi c’était un problème
 
-Les champs peuvent diverger entre les écrans.
+Les champs pouvaient diverger entre les écrans.
 
 Un même champ peut être visible sur la fiche et caché dans le formulaire, sans devoir être redéclaré.
 
-Le nom `PageRecherche<T>` va entrer en conflit avec le vrai modèle de page.
+Le nom `PageRecherche<T>` entrait en conflit avec le vrai modèle de page.
 
-### Solution
+### Solution retenue
 
-1. Renommer le résultat en `PageResult<T>`.
-2. Créer les modèles :
+1. Le résultat de recherche s'appelle `PageResult<T>`.
+2. Les modèles existent :
    - `ResourceMeta` ;
    - `ChampMeta` ;
    - `ChampVue` ;
@@ -425,44 +415,47 @@ Le nom `PageRecherche<T>` va entrer en conflit avec le vrai modèle de page.
    - `PageInsert` ;
    - `Formulaire` ;
    - `ActionMeta`.
-3. Déclarer chaque champ une seule fois dans `commune.meta.ts`.
-4. Chaque écran choisit ses champs et ses options dans `commune.pages.ts`.
+3. Chaque champ est déclaré une seule fois dans le fichier `.meta.ts` de la
+   ressource (par exemple `commune.meta.ts`).
+4. Chaque écran choisit ses champs et ses options dans le même fichier
+   (descripteurs `pages` intégrés). Les anciens fichiers `commune.pages.ts` et
+   `fokontany.pages.ts` ont été supprimés.
 
 ---
 
 ## 8. Angular — Pas d’actions dans l’interface
 
-### Constat
+### Constat initial
 
-La fiche a seulement un bouton « Modifier ».
+La fiche avait seulement un bouton « Modifier ».
 
-Le tableau a seulement des liens.
+Le tableau avait seulement des liens.
 
-Il n’y a pas :
+Il n’y avait pas :
 
 - de bouton Supprimer ;
 - de confirmation ;
 - d’action `valider` ;
 - d’action selon l’état.
 
-Le service Angular `CommuneService.supprimer` existe, mais il n’est pas utilisé par un bouton générique.
+Le service Angular `CommuneService.supprimer` existait, mais n’était pas utilisé par un bouton générique.
 
-### Pourquoi c’est un problème
+### Pourquoi c’était un problème
 
 Le MVP doit pouvoir lancer des actions simples et métier depuis les écrans.
 
-### Solution
+### Solution retenue
 
-Créer :
+Les éléments génériques existent :
 
 - `ActionMeta` ;
 - `ApjActionService` ;
 - `ApjActionBarComponent`.
 
-Actions de départ :
+Actions disponibles :
 
 - supprimer avec confirmation ;
-- puis `valider`, `annuler`, etc.
+- `valider`, `annuler` pour les ressources qui les déclarent.
 
 Le bouton peut être caché selon l’état ou le rôle, mais le serveur vérifie toujours l’autorisation.
 
@@ -472,11 +465,11 @@ Le bouton peut être caché selon l’état ou le rôle, mais le serveur vérifi
 
 ## 9. Serveur — Listes sans tri ni filtres avancés
 
-### Constat
+### Constat initial
 
-La recherche des communes gère surtout le nom.
+La recherche des communes gérait surtout le nom.
 
-Il manque :
+Il manquait :
 
 - `sort` ;
 - `order` ;
@@ -484,31 +477,34 @@ Il manque :
 - filtres nombre ;
 - choix libre de `pageSize` au-delà de la liste actuelle.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
-Sans support serveur, Angular ne peut pas trier ou filtrer correctement.
+Sans support serveur, Angular ne pouvait pas trier ou filtrer correctement.
 
-### Solution
+### Solution retenue
 
-Ajouter des paramètres génériques :
+Les paramètres génériques sont pris en charge :
 
 ```text
 page, pageSize, sort, order, champ=valeur
 ```
 
-Le serveur vérifie que les champs utilisés sont autorisés, puis construit une requête SQL paramétrée.
+Le serveur vérifie que les champs utilisés sont déclarés dans `ApjRegistre`,
+valide les valeurs typées, puis laisse `CGenUtil` / les modèles construire la
+recherche, sans SQL libre venant du navigateur. Les tailles de page acceptées
+restent `25`, `50`, `100` et `200`.
 
 ---
 
 ## 10. Serveur — Pas de lookup serveur
 
-### Constat
+### Constat initial
 
-Les listes déroulantes utilisent des options statiques passées à la main.
+Les listes déroulantes utilisaient des options statiques passées à la main.
 
-Il n’y a pas d’endpoint pour chercher les valeurs d’une autre ressource.
+Il n’y avait pas d’endpoint pour chercher les valeurs d’une autre ressource.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
 Les formulaires ont besoin de chercher :
 
@@ -517,9 +513,9 @@ Les formulaires ont besoin de chercher :
 - un type d’acte ;
 - etc.
 
-### Solution
+### Solution retenue
 
-Ajouter :
+L’endpoint est fusionné dans `ApjServlet` (plus de `LookupServlet` dédié) :
 
 ```text
 GET /api/v1/apj/lookups/{resource}?q=...&limit=20
@@ -535,15 +531,18 @@ Réponse simple :
 }
 ```
 
+Les lookups autorisés (`communes`, `fokontany`, `logements`, `personnes`,
+`types-actes`) sont déclarés dans `ApjRegistre`.
+
 ---
 
 ## 11. Angular — Listes et tableaux incomplets
 
-### Constat
+### Constat initial
 
-Le tableau actuel gère la pagination simple.
+Le tableau gérait la pagination simple.
 
-Il manque :
+Il manquait :
 
 - le tri ;
 - le choix de la taille de page ;
@@ -552,29 +551,30 @@ Il manque :
 - la suppression depuis la liste ;
 - la confirmation.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
 Les agents doivent pouvoir traiter les données sans ouvrir chaque fiche.
 
-### Solution
+### Solution retenue
 
-Étendre les modèles de colonnes et de recherche, puis ajouter ces fonctions dans le tableau générique.
+Les modèles de colonnes et de recherche ont été étendus, et ces fonctions
+sont implémentées dans le tableau générique.
 
 ---
 
 ## 12. Angular — Lookups codés en dur
 
-### Constat
+### Constat initial
 
-Il n’y a pas de composant de lookup avec recherche serveur.
+Il n’y avait pas de composant de lookup avec recherche serveur.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
 Les listes de communes, fokontany ou types d’acte peuvent être grandes ou changer.
 
-### Solution
+### Solution retenue
 
-Créer :
+Ces éléments existent :
 
 - `ApjLookupService` ;
 - un composant de lookup ;
@@ -587,9 +587,9 @@ Créer :
 
 ## 13. Angular — Routes écrites à la main
 
-### Constat
+### Constat initial
 
-Les routes sont écrites pour les communes :
+Les routes étaient écrites pour les communes :
 
 ```text
 /commune/communes
@@ -598,15 +598,15 @@ Les routes sont écrites pour les communes :
 /commune/communes/:id/modifier
 ```
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
-Chaque nouvelle ressource demande de recopier les routes.
+Chaque nouvelle ressource demandait de recopier les routes.
 
 Mais tout rendre générique sans contrôle serait dangereux.
 
-### Solution
+### Solution retenue
 
-Créer des routes génériques :
+Les routes génériques sont les seules routes de gestion :
 
 ```text
 /apj/:resource
@@ -615,19 +615,21 @@ Créer des routes génériques :
 /apj/:resource/:id/modifier
 ```
 
-Avec un guard qui vérifie que la ressource existe et que l’utilisateur a la capacité nécessaire.
-
-Garder des routes explicites pour les écrans particuliers.
+Un guard vérifie que la ressource existe et que l’utilisateur a la capacité
+nécessaire. Les routes et pages dupliquées Communes/Fokontany ont été
+supprimées. La route d'accueil redirige dynamiquement vers la première
+ressource listable, et le menu / les fils d'Ariane utilisent le registre
+Angular.
 
 ---
 
 ## 14. Serveur + Angular — Pas de maître / détail
 
-### Constat
+### Constat initial
 
-Le core Angular n’a pas de formulaire avec lignes enfants.
+Le core Angular n’avait pas de formulaire avec lignes enfants.
 
-Côté serveur, `UserEJBBean` a déjà les méthodes pour le maître / détail :
+Côté serveur, `UserEJBBean` avait déjà les méthodes pour le maître / détail :
 
 - `createObjectMultiple(...)` ;
 - `updateObjectMultiple(...)` ;
@@ -635,44 +637,50 @@ Côté serveur, `UserEJBBean` a déjà les méthodes pour le maître / détail :
 
 `Acte` étend déjà `ClassMere` et `ActePersonne` étend `ClassFille`.
 
-Ce qui manque, c’est une API JSON générique pour recevoir le parent et les lignes enfants et appeler ces méthodes.
+Ce qui manquait, c’était une API JSON générique pour recevoir le parent et les lignes enfants et appeler ces méthodes.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
 Certains écrans réels ont un objet principal avec une liste de détails.
 
-### Solution
+### Solution retenue
 
 Angular :
 
 - `PageInsertMultiple` ;
-- `FormArray` ;
+- `FormArray` / `FormRecord` ;
 - ajout et suppression de lignes ;
-- payload clair avec lignes ajoutées, modifiées et supprimées.
+- payload clair avec lignes ajoutées, modifiées et supprimées ;
+- fiche de détail consommant `{ parent, details }`.
 
 Serveur :
 
-- action explicite `save-with-details` ;
-- remplir les objets `ClassMere` et `ClassFille` depuis le JSON ;
-- appeler `UserEJB` pour créer, modifier ou supprimer les lignes ;
-- laisser `UserEJB` faire la transaction et le rollback ;
-- ne pas réécrire la logique de transaction dans le servlet.
+- action explicite `save-with-details`, déclarée dans `ApjRegistre` ;
+- remplissage des objets `ClassMere` et `ClassFille` depuis le JSON ;
+- appel de `UserEJB` pour créer, modifier ou supprimer les lignes ;
+- transaction et rollback laissés à `UserEJB` ;
+- relation maître/détail déduite des métadonnées `ClassMere`/`ClassFille`, sans
+  exposer la ressource enfant comme route publique.
+
+Le pilote `Acte + ActePersonne` est implémenté ; les tests d'intégration
+complets de rollback et de cycle de vie restent à exécuter sur
+Tomcat/Oracle.
 
 ---
 
 ## 15. Serveur + Angular — Pas de tests automatiques
 
-### Constat
+### Constat initial
 
-Il n’y a pas de tests ciblés autour du core frontend et de l’API générique.
+Il n’y avait pas de tests ciblés autour du core frontend et de l’API générique.
 
-### Pourquoi c’est important
+### Pourquoi c’était important
 
 Une erreur dans le core peut casser plusieurs écrans en même temps.
 
-### Solution
+### Solution retenue
 
-Ajouter des tests simples :
+Des tests ciblés ont été ajoutés :
 
 - liste et pagination ;
 - recherche ;
@@ -682,7 +690,13 @@ Ajouter des tests simples :
 - action serveur ;
 - guard de route ;
 - lookup ;
-- transaction maître / détail.
+- maître / détail (services, formulaire et fiche) ;
+- `backend/test-api.sh` côté API (smoke-tests).
+
+État d'exécution : le build frontend passe, mais `npm test -- --watch=false`
+ne démarre pas dans l'environnement local car `vitest` et `jsdom` sont absents
+de `node_modules` et l'installation n'est pas disponible hors ligne. Les
+smoke-tests backend restent à lancer sur un Tomcat/Oracle actif.
 
 ---
 
@@ -709,6 +723,7 @@ Pas nécessaire pour le MVP :
 - Les composants d’affichage Angular de base sont réutilisables.
 - Les signals et la protection contre les réponses HTTP dans le désordre sont déjà utilisés.
 
-À supprimer côté serveur : `CommuneService` dans `commune/api/` est juste un test. Il ne fait pas partie de la cible. Après la migration vers `ApjServlet` + `UserEJB`, on le supprime.
-
-À ne pas confondre avec `CommuneService` côté Angular, qui est le service HTTP du client et qui sera remplacé par `ApjResourceService`.
+Les prototypes `CommuneService` côté serveur (`commune/api/`) et côté Angular
+ont été supprimés : ils ne font pas partie de la cible. Le serveur passe par
+`ApjServlet` + `ApjRestService` + `UserEJB`, et le client par
+`ApjResourceService`.
