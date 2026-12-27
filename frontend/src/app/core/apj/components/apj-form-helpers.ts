@@ -1,8 +1,18 @@
-import { AbstractControl, FormControl, FormRecord } from '@angular/forms';
-import { ChampMeta, ChampVue } from '../models';
+import { AbstractControl, FormControl, FormRecord, ValidatorFn } from '@angular/forms';
+import { ChampMeta, ChampVue, champVisible } from '../models';
 import { validateursChamp, valeurInitialeChamp } from './apj-form-validation';
 
 export type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
+
+export function champSoumis(
+  vue: ChampVue,
+  valeurs: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    vue.submit !== false &&
+    (vue.visibleSi === undefined || champVisible(vue, valeurs))
+  );
+}
 
 export function champEstObligatoire(meta: ChampMeta, vue: ChampVue): boolean {
   return (
@@ -20,6 +30,14 @@ export function libelleInitialChamp(
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 
+export function validateursControleChamp(
+  meta: ChampMeta,
+  vue: ChampVue,
+  valeurs: Readonly<Record<string, unknown>>,
+): ValidatorFn[] {
+  return champVisible(vue, valeurs) ? validateursChamp(meta, vue) : [];
+}
+
 export function creerControleChamp(
   meta: ChampMeta,
   vue: ChampVue,
@@ -30,7 +48,7 @@ export function creerControleChamp(
     : valeurInitialeChamp(meta);
   return new FormControl<unknown>(
     { value: initial, disabled: !!vue.disabled || !!vue.readonly },
-    { validators: validateursChamp(meta, vue) },
+    { validators: validateursControleChamp(meta, vue, valeurs) },
   );
 }
 
@@ -43,11 +61,48 @@ export function configurerControleChamp(
   const initial = Object.hasOwn(valeurs, vue.name)
     ? valeurs[vue.name]
     : valeurInitialeChamp(meta);
-  control.setValidators(validateursChamp(meta, vue));
+  control.setValidators(validateursControleChamp(meta, vue, valeurs));
   control.setValue(initial, { emitEvent: false });
   if (vue.disabled || vue.readonly) control.disable({ emitEvent: false });
   else control.enable({ emitEvent: false });
   control.updateValueAndValidity({ emitEvent: false });
+}
+
+export function rafraichirValidateursChamp(
+  control: AbstractControl<unknown>,
+  meta: ChampMeta,
+  vue: ChampVue,
+  valeurs: Readonly<Record<string, unknown>>,
+): void {
+  control.setValidators(validateursControleChamp(meta, vue, valeurs));
+  control.updateValueAndValidity({ emitEvent: false });
+}
+
+export function construireFormRecord(
+  form: ApjFormRecord,
+  champs: readonly ChampVue[],
+  metaDe: (name: string) => ChampMeta,
+  valeurs: Readonly<Record<string, unknown>> = {},
+): Record<string, string> {
+  for (const name of Object.keys(form.controls)) form.removeControl(name);
+  const libelles: Record<string, string> = {};
+  for (const champ of champs) {
+    const meta = metaDe(champ.name);
+    form.addControl(champ.name, creerControleChamp(meta, champ, valeurs));
+    const champLibelle = meta.lookup?.initialLabelField;
+    if (champLibelle) {
+      const libelle = libelleInitialChamp(champLibelle, valeurs);
+      if (libelle) libelles[champ.name] = libelle;
+    }
+  }
+  const valeursEffectives = form.getRawValue();
+  for (const champ of champs) {
+    const control = form.controls[champ.name];
+    if (control) {
+      rafraichirValidateursChamp(control, metaDe(champ.name), champ, valeursEffectives);
+    }
+  }
+  return libelles;
 }
 
 export function effacerErreurServeur(control: AbstractControl<unknown>): void {

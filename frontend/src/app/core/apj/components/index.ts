@@ -6,6 +6,7 @@ export * from './apj-formulaire.component';
 export * from './apj-form-validation';
 export * from './apj-generation';
 export * from './apj-lookup.component';
+export * from './apj-master-detail';
 export * from './apj-resource-page.component';
 export * from './apj-route-error.component';
 export * from './apj-page-consulte.component';

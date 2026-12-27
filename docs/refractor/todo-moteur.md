@@ -1,16 +1,21 @@
 # Todo du moteur Angular — Priorités 1 et 2
 
-> État actualisé : le core APJ est générique et relié à l'API
-> `/api/v1/apj/*`. Les routes `/apj/:resource` sont les seules routes de
-> gestion, le menu et les fils d'Ariane viennent du registre de descriptions.
+> État actualisé au 27/12/2026 : le core APJ est générique et relié à l'API
+> `/api/v1/apj/*`. Les routes `/apj/:resource` sont les routes de gestion
+> standard, le menu et les fils d'Ariane viennent du registre de descriptions.
 > Les lookups, les actions, le formulaire maître / détail et la liste liée de
-> la fiche Logement sont implémentés. Les anciennes pages, routes, le moteur
-> mort et le mock API ont été supprimés. Le build Angular et les tests du core
-> passent (`npm test` : 21/21, vérifié le 27/12/2026 ; `npm run build` OK).
+> la fiche Logement sont implémentés. Les champs conditionnels (`visibleSi`)
+> pilotent l'affichage, la validation et le payload ; les colonnes et actions
+> acceptent aussi leurs conditions. Les helpers maître / détail sont
+> réutilisables et les routes dédiées peuvent utiliser `data.apjResource` avec
+> le guard du moteur. Les anciennes pages, routes, le moteur mort et le mock
+> API ont été supprimés. Le build Angular et les tests du core passent
+> (`npm test` : 33/33, vérifié le 27/12/2026 ; `npm run build` OK).
 > Côté backend, les catalogues, personnes, résidences/mariages,
 > l'enrichissement `points` et `GET /api/v1/apj/dashboard` sont prêts, mais les
-> écrans frontend correspondants, la carte et le tableau de bord restent à
-> construire.
+> écrans métier frontend correspondants, l'écran Acte dédié (architecture
+> Option B décrite dans `frontend/todo-frontend-projet.md`), la carte et le
+> tableau de bord restent à construire.
 >
 > Ce document couvre le moteur Angular générique et la migration des écrans
 > standards. Le suivi détaillé des écrans métier frontend se trouve dans
@@ -272,7 +277,7 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
   - [x] formulaire avec erreur par champ ;
   - [x] action Supprimer avec confirmation.
 - [x] Exécuter les tests du core après les dernières modifications :
-  `npm test` passe (21/21 tests, vérifié le 27/12/2026).
+  `npm test` passe (33/33 tests, vérifié le 27/12/2026).
 
 ### Résultat attendu
 
@@ -515,7 +520,17 @@ spécifiques dupliquées.
 Le core frontend sait construire et valider le formulaire maître/détail, puis
 envoyer un payload métier. Le pilote transactionnel Acte/ActePersonne est
 implémenté et testé côté API ; côté frontend, les tests d’erreur d’action et de
-retour à la fiche après modification réelle restent à compléter.
+retour à la fiche après modification réelle sont couverts dans
+`apj-core.spec.ts`.
+
+Les helpers réutilisables sont exposés dans
+`frontend/src/app/core/apj/components/apj-master-detail.ts`
+(`empreinteValeurs`, `creerSnapshotLigne`, `creerSnapshotsLignes`,
+`construirePayloadMaitreDetail`, `verifierReponseMaitreDetail`) et dans
+`apj-form-helpers.ts` (`champSoumis`, `validateursControleChamp`,
+`rafraichirValidateursChamp`, `construireFormRecord`). Ils permettront à
+l’écran Acte dédié (Option B) de composer le moteur sans dupliquer la logique
+maître/détail ni le filtrage des champs conditionnels.
 
 ---
 
@@ -524,10 +539,10 @@ retour à la fiche après modification réelle restent à compléter.
 ### À faire
 
 - [x] Vérifier que le projet a un lanceur de tests frontend.
-- [ ] Ajouter des tests unitaires ciblés pour les modèles :
-  - [ ] visibilité d’un champ selon l’écran ;
-  - [ ] validation simple ;
-  - [ ] colonne triable et condition simple.
+- [x] Ajouter des tests unitaires ciblés pour les modèles :
+  - [x] visibilité d’un champ selon l’écran ;
+  - [x] validation simple ;
+  - [x] colonne triable et condition simple.
 - [x] Ajouter des tests pour `ApjResourceService` :
   - [x] URL et paramètres de recherche ;
   - [x] pagination et tri ;
@@ -544,17 +559,17 @@ retour à la fiche après modification réelle restent à compléter.
   - [x] rendu de la fiche maître / détail.
 - [x] Ajouter des tests pour `ApjActionService` :
   - [x] succès et confirmation annulée ;
-  - [ ] erreur serveur.
+  - [x] erreur serveur.
 - [x] Ajouter un test de parcours simple :
   - [x] ouvrir la liste Acte ;
   - [x] rechercher depuis les critères génériques ;
   - [x] ouvrir la fiche ;
   - [x] charger le formulaire maître/détail ;
   - [x] enregistrer une création maître/détail ;
-  - [ ] vérifier le retour à la fiche après modification réelle.
+  - [x] vérifier le retour à la fiche après modification réelle.
 - [x] Lancer les tests avant et après chaque étape :
   - [x] `npm run build` passe ;
-  - [x] `npm test` passe (21/21 tests, vérifié le 27/12/2026).
+  - [x] `npm test` passe (33/33 tests, vérifié le 27/12/2026).
 
 ### Résultat attendu
 
@@ -571,8 +586,8 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
 - [x] Les routes et pages dupliquées ont été supprimées ; les écrans
   spécialisés futurs pourront avoir des routes explicites si nécessaire.
 - [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
-- [ ] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
-- [x] Les tests frontend actuels passent (`npm test` : 21/21, vérifié le
+- [x] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
+- [x] Les tests frontend actuels passent (`npm test` : 33/33, vérifié le
   27/12/2026).
 - [x] Le build frontend (`npm run build`) passe après le nettoyage.
 - [x] Les routes et endpoints anciens encore utiles ont été retirés du
@@ -598,8 +613,10 @@ Ces points restent en Priorité 3.
 ## Après le moteur — écrans métier restant à ajouter
 
 Le moteur générique est prêt à les porter ; le suivi détaillé est dans
-[`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md).
-En résumé :
+[`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md),
+qui précise notamment l’architecture Option B de l’écran Acte dédié (écran
+spécifique composant les briques génériques, sans framework de schéma dynamique
+dans le core). En résumé :
 
 - [ ] `ResourceMeta` et écrans pour `sexes`, `types-actes`,
   `types-actes-champs`, `types-actes-necessaires`, `personnes`, `residences`

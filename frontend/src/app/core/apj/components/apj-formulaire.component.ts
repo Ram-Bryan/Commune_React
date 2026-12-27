@@ -6,10 +6,12 @@ import { metaDuChamp } from './apj-field-mapping';
 import { ApjFormFieldComponent } from './apj-form-field.component';
 import {
   champEstObligatoire,
+  champSoumis,
   configurerControleChamp,
   creerControleChamp,
   effacerErreurServeur,
   libelleInitialChamp,
+  rafraichirValidateursChamp,
 } from './apj-form-helpers';
 import { SuiviGenerations } from './apj-generation';
 import { erreursChamp } from './apj-form-validation';
@@ -126,6 +128,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
       if (libelle) this.libelles[champ.name] = libelle;
     }
     this.initialiserGenerations();
+    this.rafraichirValidateurs();
     for (const [name, messages] of Object.entries(this.serverErrors)) {
       const control = this.form.controls[name];
       if (control && messages.length) {
@@ -161,9 +164,11 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     const meta = this.meta(name);
     if (meta.generation) {
       this.generations.signalerSaisie(name, value);
+      this.rafraichirValidateurs();
       return;
     }
     this.generations.appliquer(this.form, (field) => this.meta(field), this.contexteGeneration());
+    this.rafraichirValidateurs();
   }
 
   erreurs(name: string): string[] {
@@ -176,9 +181,10 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const values = this.form.getRawValue();
+    const valeursBrutes = { ...values };
     for (const champ of this.champs) {
       if (
-        champ.submit === false ||
+        !champSoumis(champ, valeursBrutes) ||
         (this.meta(champ.name).type === 'hidden' && values[champ.name] === '')
       ) {
         delete values[champ.name];
@@ -194,6 +200,15 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
       (name) => this.meta(name),
       this.contexteGeneration(),
     );
+  }
+
+  private rafraichirValidateurs(): void {
+    const valeurs = this.form.getRawValue();
+    for (const champ of this.champs) {
+      const control = this.form.controls[champ.name];
+      if (!control) continue;
+      rafraichirValidateursChamp(control, this.meta(champ.name), champ, valeurs);
+    }
   }
 
   private contexteGeneration() {

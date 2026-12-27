@@ -11,7 +11,7 @@ import type {
   Lien,
   ResourceMeta,
 } from '../models';
-import { champVisible } from '../models';
+import { champVisible, conditionChampVraie } from '../models';
 
 export function champsDuMeta<T extends object>(
   resource: ResourceMeta<T>,
@@ -46,18 +46,24 @@ export function champsDuMeta<T extends object>(
 export function colonnesAffichage<T extends object>(
   resource: ResourceMeta<T>,
   colonnes: readonly Colonne<T>[],
+  valeurs: Readonly<Record<string, unknown>> = {},
 ): ColonneAffichage<T>[] {
-  return colonnes.map((colonne) => {
-    const label = colonne.label ?? metaDuChamp(resource, String(colonne.key)).label;
-    return {
-      key: colonne.key,
-      label,
-      format: colonne.format,
-      sortable: colonne.sortable,
-      align: colonne.align,
-      width: colonne.width,
-    };
-  });
+  return colonnes
+    .filter(
+      (colonne) =>
+        !colonne.visibleSi || conditionChampVraie(colonne.visibleSi, valeurs),
+    )
+    .map((colonne) => {
+      const label = colonne.label ?? metaDuChamp(resource, String(colonne.key)).label;
+      return {
+        key: colonne.key,
+        label,
+        format: colonne.format,
+        sortable: colonne.sortable,
+        align: colonne.align,
+        width: colonne.width,
+      };
+    });
 }
 
 export function liensAffichage<T extends object>(

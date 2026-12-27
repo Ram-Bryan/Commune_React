@@ -6,7 +6,11 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications de référence : `npm test` (21/21) et `npm run build` OK.
+> Vérifications de référence : `npm test` (33/33) et `npm run build` OK.
+> Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
+> conditionnelle, le filtrage du payload (`champSoumis`), les helpers
+> maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
+> routes dédiées via `data.apjResource` (`apjResourceGuard`).
 
 ## Objectif
 
@@ -72,8 +76,11 @@ générique APJ, sans recréer de logique HTTP dans les pages :
 - [ ] Organiser le menu par groupes métier (Géographie, Actes, Personnes et
   familles, Référentiels, Tableau de bord) avec un ordre explicite, et ajouter
   les entrées Carte et Tableau de bord.
-- [ ] Adapter le fil d'Ariane, la redirection d'accueil et le guard pour les
-  routes dédiées (`/dashboard`, `/carte`), sans casser `/apj/:resource...`.
+- [ ] Adapter le fil d'Ariane, la redirection d'accueil et les routes dédiées
+  (`/dashboard`, `/carte`, saisie Acte) sans casser `/apj/:resource...`. Le
+  guard du moteur accepte déjà `data.apjResource` et `data.apjRequiresId` ; il
+  reste à déclarer les routes et le shell (les routes dédiées plus spécifiques
+  doivent être déclarées avant les routes génériques).
 - [ ] Ajouter les types TypeScript manquants (réponse du tableau de bord) et
   clarifier l'organisation des modèles par ressource.
 - [ ] Compléter les fiches existantes avec les champs utiles déjà fournis par
@@ -112,6 +119,40 @@ lookups et erreurs serveur (`ApiProblem.errors`) sont déjà gérés par le core
 
 ## Étape 3 — Saisie d'acte pilotée par les tables `TYPE_ACTE*`
 
+### Architecture retenue — Option B
+
+L'écran de saisie Acte est un **écran dédié** qui orchestre les tables de
+configuration (`TYPE_ACTE`, `TYPE_ACTE_CHAMP`, `TYPE_ACTE_NECESSAIRE`) et
+compose les briques génériques du moteur. Il ne faut **pas** créer un composant
+par type ou par opération d'acte, ni ajouter pour l'instant un framework de
+formulaire dynamique au core (Option A différée jusqu'à un second besoin réel).
+
+- Le moteur reste la seule source des widgets et de la mécanique de formulaire :
+  réutiliser `ApjFormFieldComponent`, `ApjChampComponent`, `ApjLookupComponent`,
+  `ApjFormulaireComponent`, `ApjPageInsertMultipleComponent` si pertinent,
+  `apj-form-helpers`, `SuiviGenerations`, `ApjPageState`, `ApjResourceService`
+  et `apj-master-detail` (`construirePayloadMaitreDetail`,
+  `creerSnapshotsLignes`, `verifierReponseMaitreDetail`,
+  `sauvegarderMaitreDetail`).
+- Ne faire aucun `HttpClient` direct dans l'écran Acte : passer par
+  `ApjResourceService` / `ApjLookupService` et la configuration `ResourceMeta`.
+- `TYPE_ACTE_CHAMP.nomchamp` désigne un champ déclaré dans `acte.meta.ts`
+  (`ChampMeta`). La configuration du type décide quels champs sont affichés et
+  obligatoires ; les champs masqués sont exclus du payload via
+  `champSoumis` / les helpers maître/détail.
+- Garder la liste et la fiche Acte sur les routes génériques
+  `/apj/:resource...` (enrichies via `acte.meta.ts` : champs, colonnes,
+  actions). Pour la saisie dédiée, déclarer les routes
+  `/apj/actes/nouvelle` et `/apj/actes/:id/modifier` avant les routes
+  génériques, avec le guard du moteur :
+  - nouvelle : `data: { apjResource: 'actes', apjCapability: 'create' }` ;
+  - modification : `data: { apjResource: 'actes', apjCapability: 'update', apjRequiresId: true }`.
+- Les règles métier (préconditions, actes requis, effets du visa) restent
+  exclusivement côté serveur ; l'écran ne fait que le préremplissage, les
+  contrôles visuels et l'affichage des erreurs `ApiProblem.errors`.
+
+### Travail à faire
+
 - [ ] Charger la configuration du type d'acte sélectionné :
   - `TYPE_ACTE` : libellé, `operation`, `prix`, `personnesmin`,
     `personnesmax`, `ageminimum`, `ciblepossible` ;
@@ -120,7 +161,9 @@ lookups et erreurs serveur (`ApiProblem.errors`) sont déjà gérés par le core
   - `TYPE_ACTE_NECESSAIRE` (`types-actes-necessaires` filtré par `idtypemere`) :
     actes requis, affichés à l'agent ; le serveur garde le contrôle et la
     création des actes requis.
-- [ ] Construire le formulaire dynamiquement :
+- [ ] Déclarer les routes dédiées de saisie Acte avec le guard du moteur et
+  brancher l'écran dédié (sans casser les routes génériques liste/fiche).
+- [ ] Construire le formulaire à partir de la configuration du type :
   - n'afficher que les champs spécifiques configurés ; rendre obligatoires ceux
     marqués `obligatoire = 1` ; masquer et nettoyer les autres ;
   - adapter le nombre de lignes « personnes concernées » à `personnesmin` /

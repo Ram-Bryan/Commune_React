@@ -198,14 +198,34 @@ transversales (personne décédée, cardinalité, cibles ou documents requis).
 
 ### Étape D — étendre l’interface seulement si nécessaire
 
-Le frontend Angular actuel possède le formulaire générique APJ pour les actes
-(`acte.meta.ts`), sans écran métier dédié à chaque opération. L’ancienne page
-`Saisie.cshtml` est historique et absente du dépôt.
+Le frontend Angular possède le moteur générique APJ et le pilote maître/détail
+Acte (`acte.meta.ts`). L’écran de saisie dédié aux actes reste à construire
+selon l’architecture retenue (**Option B**) détaillée dans
+[`frontend/todo-frontend-projet.md`](../frontend/todo-frontend-projet.md) :
+
+- un écran Acte dédié orchestre `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
+  `TYPE_ACTE_NECESSAIRE` ; il compose les briques génériques du moteur
+  (`ApjFormFieldComponent`, `ApjChampComponent`, `ApjLookupComponent`,
+  `apj-form-helpers`, `apj-master-detail`, `SuiviGenerations`, `ApjPageState`,
+  `ApjResourceService`, `sauvegarderMaitreDetail`) ;
+- aucun composant n’est créé par type ou opération d’acte et aucun framework de
+  schéma dynamique n’est ajouté au core pour l’instant (Option A différée) ;
+- `TYPE_ACTE_CHAMP.nomchamp` référence un champ déclaré dans `acte.meta.ts` ;
+  la configuration du type décide visibilité et caractère obligatoire, et les
+  champs masqués sont exclus du payload ;
+- la liste et la fiche Acte restent portées par les routes génériques
+  `/apj/:resource...` ; les routes de saisie dédiées
+  (`/apj/actes/nouvelle`, `/apj/actes/:id/modifier`) utilisent le guard du
+  moteur via `data.apjResource = 'actes'` et sont déclarées avant les routes
+  génériques.
+
+L’ancienne page `Saisie.cshtml` est historique et absente du dépôt.
 
 Si la nouvelle opération nécessite :
 
 - un formulaire dédié ou des listes référentielles : étendre la configuration
-  `ResourceMeta` ou créer un composant Angular ;
+  `ResourceMeta` / `acte.meta.ts` ou créer un composant Angular spécifique
+  réutilisant le moteur (sans dupliquer un formulaire par type) ;
 - une validation instantanée, un préremplissage ou une sélection de famille :
   l’ajouter côté Angular **et** refaire le contrôle côté serveur ;
 - une nouvelle API pour charger des données : définir une route ou une
@@ -242,9 +262,10 @@ dans cette table ne remplace pas l’implémentation du métier de l’acte requ
 En règle générale, un nouveau type ou une nouvelle opération ne doit pas
 nécessiter de contrôleur HTTP spécifique : le CRUD et le visa passent par
 l’API APJ générique (`save-with-details`, actions explicites `valider` et
-`annuler` déclarées par `@ApjAction`). `ApjServlet` se limite au routage, à la
-lecture JSON et à la traduction des erreurs ; aucune requête SQL métier n’y est
-ajoutée.
+`annuler` déclarées par `@ApjAction`). L’écran Acte dédié lit la configuration
+du type sans code dédié par type d’acte. `ApjServlet` se limite au routage, à
+la lecture JSON et à la traduction des erreurs ; aucune requête SQL métier n’y
+est ajoutée.
 
 Une route ou une action dédiée ne se justifie que si le flux ne peut pas être
 représenté par le formulaire APJ standard. Toute écriture de plusieurs objets

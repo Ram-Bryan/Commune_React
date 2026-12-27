@@ -19,7 +19,6 @@ import {
   ChampMeta,
   ChampVue,
   ContexteGeneration,
-  LigneDetail,
   PayloadMaitreDetail,
   ReponseMaitreDetail,
 } from '../models';
@@ -28,12 +27,19 @@ import { ApjFormFieldComponent } from './apj-form-field.component';
 import {
   ApjFormRecord,
   champEstObligatoire,
-  creerControleChamp,
+  construireFormRecord,
   effacerErreurServeur,
   libelleInitialChamp,
+  rafraichirValidateursChamp,
 } from './apj-form-helpers';
 import { SuiviGenerations } from './apj-generation';
 import { erreursChamp } from './apj-form-validation';
+import {
+  construirePayloadMaitreDetail,
+  creerSnapshotLigne,
+  SnapshotLigneDetail,
+  verifierReponseMaitreDetail,
+} from './apj-master-detail';
 
 @Component({
   selector: 'apj-page-insert-multiple',
@@ -291,7 +297,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   readonly form = new FormGroup({ parent: this.parentForm, details: this.details });
   private readonly resources = inject(ApjResourceService);
   private readonly metadata = inject(ApjMetaService);
-  private snapshots: { id: string; empreinte: string }[] = [];
+  private snapshots: SnapshotLigneDetail[] = [];
   private deletedIds: string[] = [];
   private clesLignes: string[] = [];
   private compteurLignes = 0;
@@ -363,7 +369,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.detailResource;
     if (this.id) {
       this.state.executer(
-        this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(map(verifierReponse)),
+        this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(
+          map(verifierReponseMaitreDetail),
+        ),
         (response) => this.initialiser(response),
       );
     } else {
@@ -427,9 +435,11 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     const meta = this.metaForForm(form, name);
     if (form === this.parentForm && meta.generation) {
       this.generations.signalerSaisie(name, value);
+      this.rafraichirValidateurs(form);
       return;
     }
     this.appliquerGenerations();
+    this.rafraichirValidateurs(form);
   }
 
   ajouterLigne(): void {
@@ -438,6 +448,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.enregistrerCleLigne(ligne);
     this.details.push(ligne);
     this.appliquerGenerations();
+    this.rafraichirValidateurs(this.parentForm);
   }
 
   cleLigne(ligne: ApjFormRecord): string {
@@ -457,6 +468,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.details.removeAt(index);
     this.clesLignes.splice(index, 1);
     this.appliquerGenerations();
+    this.rafraichirValidateurs(this.parentForm);
   }
 
   enregistrer(): void {
@@ -469,7 +481,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.state.executer(
       this.resources
         .sauvegarderMaitreDetail(this.resource, this.id, payload)
-        .pipe(map(verifierReponse)),
+        .pipe(map(verifierReponseMaitreDetail)),
       (response) => this.sauvegarde.emit(response.parent),
     );
   }
@@ -483,16 +495,15 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     for (const detail of response.details) {
       const ligne = this.creerForm(this.detailResource, this.page.detailFields, detail);
       this.enregistrerCleLigne(ligne);
-      const id = ligne.getRawValue()['id'];
-      if (typeof id === 'string' && id) {
-        this.snapshots.push({ id, empreinte: empreinte(ligne.getRawValue()) });
-      }
+      const snapshot = creerSnapshotLigne(ligne.getRawValue());
+      if (snapshot) this.snapshots.push(snapshot);
       this.details.push(ligne);
     }
     while (this.details.length < (this.resource.masterDetail?.minRows ?? 0)) {
       this.ajouterLigne();
     }
     this.initialiserGenerationsParent();
+    this.rafraichirValidateurs(this.parentForm);
   }
 
   private enregistrerCleLigne(_ligne: ApjFormRecord): void {
@@ -516,56 +527,40 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     champs: readonly ChampVue[],
     values: Readonly<Record<string, unknown>>,
   ): void {
-    for (const name of Object.keys(form.controls)) form.removeControl(name);
-    const libelles: Record<string, string> = {};
+    const libelles = construireFormRecord(
+      form,
+      champs,
+      (name) => metaDuChamp(resource, name),
+      values,
+    );
     this.libellesParForm.set(form, libelles);
-    for (const champ of champs) {
-      const meta = metaDuChamp(resource, champ.name);
-      form.addControl(champ.name, creerControleChamp(meta, champ, values));
-      const champLibelle = meta.lookup?.initialLabelField;
-      if (champLibelle) {
-        const libelle = libelleInitialChamp(champLibelle, values);
-        if (libelle) libelles[champ.name] = libelle;
-      }
-    }
   }
 
   private construirePayload(): PayloadMaitreDetail {
-    const lignesAjoutees: LigneDetail[] = [];
-    const lignesModifiees: LigneDetail[] = [];
-    for (const ligne of this.details.controls) {
-      const current = ligne.getRawValue();
-      const values = { ...current };
-      for (const champ of this.page.detailFields) {
-        if (champ.submit === false) delete values[champ.name];
-      }
-      delete values[this.resource.masterDetail!.parentLinkField];
-      const id = current['id'];
-      if (typeof id !== 'string' || !id) {
-        delete values['id'];
-        lignesAjoutees.push(values);
-      } else if (this.snapshotDe(id) !== empreinte(current)) {
-        delete values['id'];
-        lignesModifiees.push({ ...values, id });
-      }
-    }
-    const parent = { ...this.parentForm.getRawValue() };
-    for (const champ of this.champsParent) {
-      if (champ.submit === false) delete parent[champ.name];
-    }
-    return {
-      parent,
-      lignesAjoutees,
-      lignesModifiees,
-      lignesSupprimees: this.deletedIds.slice(),
-    };
+    return construirePayloadMaitreDetail({
+      parent: this.parentForm.getRawValue(),
+      champsParent: this.champsParent,
+      lignes: this.details.controls.map((ligne) => ligne.getRawValue()),
+      champsDetail: this.page.detailFields,
+      parentLinkField: this.resource.masterDetail!.parentLinkField,
+      snapshots: this.snapshots,
+      lignesSupprimees: this.deletedIds,
+    });
   }
 
-  private snapshotDe(id: string): string | undefined {
-    for (const snapshot of this.snapshots) {
-      if (snapshot.id === id) return snapshot.empreinte;
+  private rafraichirValidateurs(form: ApjFormRecord): void {
+    const champs = form === this.parentForm ? this.champsParent : this.page.detailFields;
+    const valeurs = form.getRawValue();
+    for (const champ of champs) {
+      const control = form.controls[champ.name];
+      if (!control) continue;
+      rafraichirValidateursChamp(
+        control,
+        this.metaForForm(form, champ.name),
+        champ,
+        valeurs,
+      );
     }
-    return undefined;
   }
 
   private metaForForm(form: ApjFormRecord, name: string): ChampMeta {
@@ -600,41 +595,4 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       lignes,
     };
   }
-}
-
-function empreinte(values: Readonly<Record<string, unknown>>): string {
-  const cles: string[] = [];
-  for (const key of Object.keys(values)) {
-    cles.push(key);
-  }
-  for (let i = 1; i < cles.length; i++) {
-    const courante = cles[i];
-    let position = i;
-    while (position > 0 && cles[position - 1] > courante) {
-      cles[position] = cles[position - 1];
-      position -= 1;
-    }
-    cles[position] = courante;
-  }
-  const entrees: unknown[][] = [];
-  for (const key of cles) {
-    entrees.push([key, values[key]]);
-  }
-  return JSON.stringify(entrees);
-}
-
-function verifierReponse(value: unknown): ReponseMaitreDetail {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('parent' in value) ||
-    !('details' in value) ||
-    typeof value.parent !== 'object' ||
-    value.parent === null ||
-    !Array.isArray(value.details) ||
-    !value.details.every((detail) => typeof detail === 'object' && detail !== null)
-  ) {
-    throw new TypeError('Réponse maître/détail invalide.');
-  }
-  return value as ReponseMaitreDetail;
 }

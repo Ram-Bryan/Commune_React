@@ -82,7 +82,7 @@ export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDe
   }
 
   get colonnes() {
-    return colonnesAffichage(this.resource, this.definition.columns);
+    return colonnesAffichage(this.resource, this.definition.columns, this.criteresActuels);
   }
 
   get liens() {

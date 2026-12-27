@@ -4,18 +4,44 @@ import { FormControl } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { ApiProblem } from '../api/api.models';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
 import { ApjChampComponent } from './components/apj-champ.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
-import { validateurDateIso } from './components/apj-form-validation';
+import { erreursChamp, validateurDateIso } from './components/apj-form-validation';
 import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { ApjPageConsulteComponent } from './components/apj-page-consulte.component';
-import { actionsSelonCapacites } from './components/apj-field-mapping';
+import { ApjPageInsertComponent } from './components/apj-page-insert.component';
+import { ApjResourcePageComponent } from './components/apj-resource-page.component';
+import { actionsSelonCapacites, colonnesAffichage, ficheAffichage } from './components/apj-field-mapping';
 import { ApjPageInsertMultipleComponent } from './components/apj-page-insert-multiple.component';
 import { champsDuMeta } from './components/apj-field-mapping';
-import { ActionMeta, ChampVue, ContexteGeneration, ResourceMeta } from './models';
-import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
+import { creerControleChamp } from './components/apj-form-helpers';
+import {
+  construirePayloadMaitreDetail,
+  creerSnapshotsLignes,
+  empreinteValeurs,
+  verifierReponseMaitreDetail,
+} from './components/apj-master-detail';
+import {
+  ActionMeta,
+  ChampMeta,
+  ChampVue,
+  Colonne,
+  ContexteGeneration,
+  ResourceMeta,
+  champVisible,
+  conditionChampVraie,
+} from './models';
+import {
+  APJ_ENDPOINT_ADAPTER,
+  ApjActionService,
+  ApjEndpointAdapter,
+  ApjLookupService,
+  ApjResourceService,
+} from './services';
 import { APJ_RESOURCE_REGISTRY } from './services';
 import { ApjRechercheComponent } from '../affichage/apj-recherche.component';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
@@ -232,6 +258,138 @@ const generatedResource: ResourceMeta<never> = {
   },
 };
 
+const conditionalDetailResource: ResourceMeta<never> = {
+  name: 'demande-lignes',
+  label: 'Ligne demande',
+  endpoint: '/demande-lignes',
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    { name: 'iddemande', label: 'Demande', type: 'hidden' },
+    {
+      name: 'personne',
+      label: 'Personne',
+      type: 'text',
+      validations: [{ type: 'required', message: 'La personne est obligatoire.' }],
+    },
+    {
+      name: 'dateDetail',
+      label: 'Date détail',
+      type: 'date',
+      validations: [{ type: 'required', message: 'La date détail est obligatoire.' }],
+    },
+  ],
+  pages: {},
+};
+
+const conditionalMasterDetailResource: ResourceMeta<never> = {
+  name: 'demandes',
+  label: 'Demande',
+  endpoint: '/apj/demandes',
+  masterDetail: {
+    detailResource: 'demande-lignes',
+    parentLinkField: 'iddemande',
+    minRows: 1,
+  },
+  fields: [
+    {
+      name: 'type',
+      label: 'Type',
+      type: 'select',
+      options: [
+        { value: 'NAISSANCE', label: 'Naissance' },
+        { value: 'AUTRE', label: 'Autre' },
+      ],
+      validations: [{ type: 'required', message: 'Le type est obligatoire.' }],
+    },
+    {
+      name: 'dateEvenement',
+      label: 'Date événement',
+      type: 'date',
+      validations: [{ type: 'required', message: 'La date est obligatoire.' }],
+    },
+  ],
+  pages: {
+    insertMultiple: {
+      title: 'Nouvelle demande',
+      parentForm: {
+        fields: [
+          { name: 'type', required: true },
+          {
+            name: 'dateEvenement',
+            required: true,
+            visibleSi: { champ: 'type', operateur: 'egal', valeur: 'NAISSANCE' },
+          },
+        ],
+      },
+      detailTitle: 'Lignes',
+      detailFields: [
+        { name: 'id', visible: false, submit: false },
+        { name: 'iddemande', visible: false, submit: false },
+        { name: 'personne', required: true },
+        {
+          name: 'dateDetail',
+          required: true,
+          visibleSi: { champ: 'personne', operateur: 'egal', valeur: 'P1' },
+        },
+      ],
+    },
+  },
+};
+
+const conditionalFormulaireResource: ResourceMeta<Record<string, unknown>> = {
+  name: 'form-conditionnel',
+  label: 'Formulaire conditionnel',
+  endpoint: '/form-conditionnel',
+  fields: [
+    {
+      name: 'type',
+      label: 'Type',
+      type: 'select',
+      options: [
+        { value: 'NAISSANCE', label: 'Naissance' },
+        { value: 'AUTRE', label: 'Autre' },
+      ],
+    },
+    {
+      name: 'dateEvenement',
+      label: 'Date événement',
+      type: 'date',
+      validations: [{ type: 'required', message: 'La date est obligatoire.' }],
+    },
+    {
+      name: 'commune',
+      label: 'Commune',
+      type: 'select',
+      lookup: {
+        resource: 'communes',
+        valueField: 'idcommune',
+        labelField: 'nom',
+        searchFields: ['nom'],
+      },
+    },
+    { name: 'commentaire', label: 'Commentaire', type: 'textarea' },
+    { name: 'actif', label: 'Actif', type: 'checkbox' },
+    { name: 'piece', label: 'Pièce', type: 'file' },
+  ],
+  pages: {},
+};
+
+const champsConditionnels: readonly ChampVue[] = [
+  { name: 'type', required: true },
+  {
+    name: 'dateEvenement',
+    required: true,
+    visibleSi: { champ: 'type', operateur: 'egal', valeur: 'NAISSANCE' },
+  },
+  {
+    name: 'commune',
+    visibleSi: { champ: 'type', operateur: 'egal', valeur: 'NAISSANCE' },
+  },
+  { name: 'commentaire' },
+  { name: 'actif' },
+  { name: 'piece' },
+];
+
 describe('APJ core', () => {
   let http: HttpTestingController;
 
@@ -249,6 +407,8 @@ describe('APJ core', () => {
             detailResource,
             generatedResource,
             generatedDetailResource,
+            conditionalMasterDetailResource,
+            conditionalDetailResource,
           ],
         },
       ],
@@ -1027,5 +1187,544 @@ describe('APJ core', () => {
     });
     request.flush({ parent: { id: 'ACT003' }, details: [] });
     fixture.destroy();
+  });
+
+  it('évalue les conditions et la visibilité d’un champ', () => {
+    expect(champVisible(undefined, {})).toBe(true);
+    expect(champVisible({ name: 'nom' }, {})).toBe(true);
+    expect(champVisible({ name: 'nom', visible: false }, { nom: 'X' })).toBe(false);
+
+    const conditionnel: ChampVue = {
+      name: 'dateEvenement',
+      visibleSi: { champ: 'type', operateur: 'egal', valeur: 'NAISSANCE' },
+    };
+    expect(champVisible(conditionnel, { type: 'NAISSANCE' })).toBe(true);
+    expect(champVisible(conditionnel, { type: 'AUTRE' })).toBe(false);
+    expect(champVisible(conditionnel, {})).toBe(false);
+
+    expect(
+      conditionChampVraie(
+        { champ: 'type', operateur: 'different', valeur: 'AUTRE' },
+        { type: 'NAISSANCE' },
+      ),
+    ).toBe(true);
+    expect(
+      conditionChampVraie(
+        { champ: 'nom', operateur: 'contient', valeur: 'ako' },
+        { nom: 'Rakoto' },
+      ),
+    ).toBe(true);
+    expect(
+      conditionChampVraie(
+        { champ: 'montant', operateur: 'superieurOuEgal', valeur: 10 },
+        { montant: 10 },
+      ),
+    ).toBe(true);
+    expect(
+      conditionChampVraie(
+        { champ: 'montant', operateur: 'inferieur', valeur: 10 },
+        { montant: 10 },
+      ),
+    ).toBe(false);
+    expect(
+      conditionChampVraie(
+        { champ: 'montant', operateur: 'superieur', valeur: 10 },
+        { montant: '20' },
+      ),
+    ).toBe(false);
+  });
+
+  it('applique les règles de validation simples et formate leurs erreurs', () => {
+    const meta: ChampMeta = {
+      name: 'population',
+      label: 'Population',
+      type: 'number',
+      validations: [
+        { type: 'min', valeur: 1, message: 'Population trop petite.' },
+        { type: 'max', valeur: 1000, message: 'Population trop grande.' },
+      ],
+    };
+    const control = creerControleChamp(meta, { name: 'population', required: true }, {});
+    expect(control.hasError('required')).toBe(true);
+    expect(erreursChamp(meta, control)).toEqual(['Population est obligatoire.']);
+
+    control.setValue(0);
+    expect(control.hasError('min')).toBe(true);
+    expect(erreursChamp(meta, control)).toContain('Population trop petite.');
+
+    control.setValue(1001);
+    expect(control.hasError('max')).toBe(true);
+    expect(erreursChamp(meta, control)).toContain('Population trop grande.');
+
+    control.setValue(42);
+    expect(control.valid).toBe(true);
+
+    const texteMeta: ChampMeta = {
+      name: 'code',
+      label: 'Code',
+      type: 'text',
+      validations: [
+        { type: 'minLength', valeur: 3, message: 'Code trop court.' },
+        { type: 'pattern', valeur: '^[A-Z]+$', message: 'Code invalide.' },
+      ],
+    };
+    const texte = creerControleChamp(texteMeta, { name: 'code' }, {});
+    texte.setValue('ab');
+    expect(erreursChamp(texteMeta, texte)).toEqual(['Code trop court.', 'Code invalide.']);
+  });
+
+  it('masque les champs conditionnels et désactive leur validation quand ils sont cachés', () => {
+    const fixture = TestBed.createComponent(ApjFormulaireComponent);
+    fixture.componentRef.setInput('resource', conditionalFormulaireResource);
+    fixture.componentRef.setInput('champs', champsConditionnels);
+    fixture.componentRef.setInput('valeurs', { type: 'AUTRE' });
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+
+    expect(component.form.controls['dateEvenement'].valid).toBe(true);
+    expect(fixture.debugElement.query(By.directive(ApjLookupComponent))).toBeNull();
+
+    const payloads: Record<string, unknown>[] = [];
+    component.enregistrer.subscribe((value) => payloads.push(value));
+    component.soumettre();
+    expect(payloads).toEqual([
+      { type: 'AUTRE', commentaire: '', actif: false, piece: null },
+    ]);
+
+    component.changer('type', 'NAISSANCE');
+    fixture.detectChanges(false);
+    expect(component.form.controls['dateEvenement'].hasError('required')).toBe(true);
+    expect(fixture.debugElement.query(By.directive(ApjLookupComponent))).not.toBeNull();
+    component.soumettre();
+    expect(payloads).toHaveLength(1);
+
+    component.changer('type', 'AUTRE');
+    component.changer('commentaire', 'RAS');
+    component.changer('actif', true);
+    fixture.detectChanges(false);
+    expect(component.form.controls['dateEvenement'].valid).toBe(true);
+    expect(fixture.debugElement.query(By.directive(ApjLookupComponent))).toBeNull();
+    component.soumettre();
+    expect(payloads).toHaveLength(2);
+    expect(payloads[1]).toEqual({
+      type: 'AUTRE',
+      commentaire: 'RAS',
+      actif: true,
+      piece: null,
+    });
+  });
+
+  it('rend les champs textarea, checkbox et file avec leurs valeurs typées', () => {
+    const fixture = TestBed.createComponent(ApjChampComponent);
+    let emise: unknown;
+    fixture.componentInstance.valeurChange.subscribe((value) => (emise = value));
+
+    fixture.componentRef.setInput('champ', {
+      name: 'actif',
+      label: 'Actif',
+      type: 'checkbox',
+    });
+    fixture.componentRef.setInput('vue', { name: 'actif' });
+    fixture.componentRef.setInput('valeur', false);
+    fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(emise).toBe(true);
+
+    fixture.componentRef.setInput('champ', {
+      name: 'commentaire',
+      label: 'Commentaire',
+      type: 'textarea',
+    });
+    fixture.componentRef.setInput('vue', { name: 'commentaire' });
+    fixture.componentRef.setInput('valeur', '');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea).not.toBeNull();
+    textarea.value = 'Texte libre';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(emise).toBe('Texte libre');
+
+    fixture.componentRef.setInput('champ', {
+      name: 'piece',
+      label: 'Pièce',
+      type: 'file',
+    });
+    fixture.componentRef.setInput('vue', { name: 'piece' });
+    fixture.componentRef.setInput('valeur', null);
+    fixture.detectChanges();
+    const fichier = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fichier).not.toBeNull();
+    emise = 'inchangée';
+    fichier.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(emise).toBeNull();
+    fixture.destroy();
+  });
+
+  it('retourne une erreur ApiProblem quand une action échoue côté serveur', () => {
+    const service = TestBed.inject(ApjActionService);
+    let erreur: ApiProblem | undefined;
+    service
+      .executer(
+        { id: 'valider', label: 'Valider', endpoint: '/apj/actes/{id}/actions/valider' },
+        'ACT/1',
+      )
+      .subscribe({
+        next: () => {
+          throw new Error('L’action aurait dû échouer.');
+        },
+        error: (error: ApiProblem) => (erreur = error),
+      });
+
+    const request = http.expectOne('/api/v1/apj/actes/ACT%2F1/actions/valider');
+    expect(request.request.method).toBe('POST');
+    request.flush(
+      { status: 409, title: 'Conflit', detail: 'Acte déjà validé.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(erreur).toMatchObject({ status: 409, detail: 'Acte déjà validé.' });
+  });
+
+  it('affiche l’erreur serveur d’une action dans la barre d’actions', () => {
+    const fixture = TestBed.createComponent(ApjActionBarComponent);
+    const action: ActionMeta<TestRow> = {
+      id: 'supprimer',
+      label: 'Supprimer',
+      endpoint: '/tests/{id}',
+      method: 'DELETE',
+    };
+    fixture.componentRef.setInput('actions', [action]);
+    fixture.componentRef.setInput('ligne', {
+      id: 'T1',
+      nom: 'Village',
+      population: null,
+      dateCreation: null,
+      active: true,
+    });
+    fixture.componentRef.setInput('id', 'T1');
+    fixture.detectChanges();
+
+    fixture.componentInstance.executer(action);
+    http
+      .expectOne('/api/v1/tests/T1')
+      .flush(
+        { status: 403, title: 'Interdit', detail: 'Suppression refusée.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    expect(fixture.componentInstance.erreur).toMatchObject({ status: 403 });
+    expect(fixture.componentInstance.messageErreur).toContain('Suppression refusée.');
+    expect(fixture.componentInstance.chargement).toBeNull();
+    fixture.destroy();
+  });
+
+  it('filtre les colonnes et la fiche selon leurs conditions simples', () => {
+    const colonnes: readonly Colonne<TestRow>[] = [
+      { key: 'id', label: 'ID', sortable: true },
+      {
+        key: 'nom',
+        visibleSi: { champ: 'active', operateur: 'egal', valeur: true },
+      },
+      {
+        key: 'population',
+        visibleSi: { champ: 'active', operateur: 'egal', valeur: false },
+      },
+    ];
+    expect(
+      colonnesAffichage(resource, colonnes, { active: true }).map((colonne) => colonne.key),
+    ).toEqual(['id', 'nom']);
+    expect(
+      colonnesAffichage(resource, colonnes, { active: false }).map((colonne) => colonne.key),
+    ).toEqual(['id', 'population']);
+    expect(colonnesAffichage(resource, colonnes).map((colonne) => colonne.key)).toEqual(['id']);
+
+    const ligne: TestRow = {
+      id: 'T1',
+      nom: 'Village',
+      population: 1200,
+      dateCreation: '2024-01-02',
+      active: false,
+    };
+    const fiche = ficheAffichage(resource, ligne, [
+      { name: 'nom' },
+      {
+        name: 'population',
+        visibleSi: { champ: 'active', operateur: 'egal', valeur: true },
+      },
+      {
+        name: 'dateCreation',
+        visibleSi: { champ: 'active', operateur: 'egal', valeur: false },
+      },
+    ]);
+    expect(fiche).toEqual([
+      { label: 'Nom', value: 'Village' },
+      { label: 'Date', value: '2024-01-02' },
+    ]);
+  });
+
+  it('construit un payload maître/détail réutilisable avec empreintes stables', () => {
+    expect(empreinteValeurs({ b: 2, a: 1 })).toBe(empreinteValeurs({ a: 1, b: 2 }));
+    const lignesInitiales = [
+      { id: 'L1', iddemande: 'D1', personne: 'P1' },
+      { id: 'L2', iddemande: 'D1', personne: 'P2' },
+    ];
+    const snapshots = creerSnapshotsLignes(lignesInitiales);
+    expect(snapshots).toEqual([
+      {
+        id: 'L1',
+        empreinte: empreinteValeurs({ id: 'L1', iddemande: 'D1', personne: 'P1' }),
+      },
+      {
+        id: 'L2',
+        empreinte: empreinteValeurs({ id: 'L2', iddemande: 'D1', personne: 'P2' }),
+      },
+    ]);
+
+    const payload = construirePayloadMaitreDetail({
+      parent: { id: 'D1', type: 'NAISSANCE', libelle: 'masqué' },
+      champsParent: [
+        { name: 'id', submit: false },
+        { name: 'type' },
+        { name: 'libelle', submit: false },
+      ],
+      lignes: [
+        { id: 'L1', iddemande: 'D1', personne: 'P1 modifiée' },
+        { id: 'L2', iddemande: 'D1', personne: 'P2' },
+        { iddemande: 'D1', personne: 'P3' },
+      ],
+      champsDetail: [
+        { name: 'id', submit: false },
+        { name: 'iddemande', submit: false },
+        { name: 'personne' },
+      ],
+      parentLinkField: 'iddemande',
+      snapshots,
+      lignesSupprimees: ['L9'],
+    });
+    expect(payload).toEqual({
+      parent: { type: 'NAISSANCE' },
+      lignesAjoutees: [{ personne: 'P3' }],
+      lignesModifiees: [{ id: 'L1', personne: 'P1 modifiée' }],
+      lignesSupprimees: ['L9'],
+    });
+
+    expect(verifierReponseMaitreDetail({ parent: {}, details: [] })).toEqual({
+      parent: {},
+      details: [],
+    });
+    expect(() => verifierReponseMaitreDetail({ parent: {}, details: null })).toThrow(
+      'Réponse maître/détail invalide.',
+    );
+  });
+
+  it('désactive la validation des champs conditionnels dans le formulaire maître/détail', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', conditionalMasterDetailResource);
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+
+    expect(component.parentForm.controls['dateEvenement'].valid).toBe(true);
+    expect(component.details.at(0).controls['dateDetail'].valid).toBe(true);
+
+    component.changer(component.parentForm, 'type', 'NAISSANCE');
+    expect(component.parentForm.controls['dateEvenement'].hasError('required')).toBe(true);
+
+    component.changer(component.parentForm, 'type', 'AUTRE');
+    expect(component.parentForm.controls['dateEvenement'].valid).toBe(true);
+
+    component.changer(component.details.at(0), 'personne', 'P1');
+    expect(component.details.at(0).controls['dateDetail'].hasError('required')).toBe(true);
+    component.enregistrer();
+    http.expectNone('/api/v1/apj/demandes/actions/save-with-details');
+
+    component.changer(component.details.at(0), 'personne', 'P2');
+    expect(component.details.at(0).controls['dateDetail'].valid).toBe(true);
+    component.enregistrer();
+    const request = http.expectOne('/api/v1/apj/demandes/actions/save-with-details');
+    expect(request.request.body).toEqual({
+      parent: { type: 'AUTRE' },
+      lignesAjoutees: [{ personne: 'P2' }],
+      lignesModifiees: [],
+      lignesSupprimees: [],
+    });
+    request.flush({ parent: { id: 'D1' }, details: [] });
+    fixture.destroy();
+  });
+
+  it('autorise les routes dédiées avec data.apjResource et vérifie l’identifiant', () => {
+    const router = TestBed.inject(Router);
+    const verifier = (
+      data: Record<string, unknown>,
+      params: Record<string, string> = {},
+    ) =>
+      TestBed.runInInjectionContext(() =>
+        apjResourceGuard(
+          {
+            data,
+            paramMap: convertToParamMap(params),
+          } as unknown as ActivatedRouteSnapshot,
+          { url: '/' } as RouterStateSnapshot,
+        ),
+      );
+
+    expect(
+      verifier({ apjResource: 'test', apjCapability: 'create' }),
+    ).toBe(true);
+    expect(
+      verifier(
+        { apjResource: 'test', apjCapability: 'update', apjRequiresId: true },
+        { id: 'ABC-1' },
+      ),
+    ).toBe(true);
+
+    const idAbsent = verifier(
+      { apjResource: 'test', apjCapability: 'update', apjRequiresId: true },
+    );
+    expect(idAbsent).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(idAbsent as UrlTree)).toContain('cause=id-invalide');
+
+    const inconnue = verifier({ apjResource: 'absente', apjCapability: 'create' });
+    expect(inconnue).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(inconnue as UrlTree)).toContain('cause=ressource-inconnue');
+
+    const interdite = verifier({ apjResource: 'test', apjCapability: 'delete' });
+    expect(interdite).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(interdite as UrlTree)).toContain('cause=action-interdite');
+  });
+
+});
+
+describe('APJ core et APJ_ENDPOINT_ADAPTER', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    const adapter: ApjEndpointAdapter = {
+      collectionUrl: (resource) =>
+        `/custom/${resource.endpoint.replace(/^\/+/, '')}`,
+      itemUrl: (resource, id) =>
+        `/custom/${resource.endpoint.replace(/^\/+/, '')}/${encodeURIComponent(id)}`,
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: APJ_ENDPOINT_ADAPTER, useValue: adapter },
+        { provide: APJ_RESOURCE_REGISTRY, useValue: [masterDetailResource] },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('construit les URLs maître/détail via l’adaptateur configuré', () => {
+    const service = TestBed.inject(ApjResourceService);
+    const payload = {
+      parent: { reference: 'R-1' },
+      lignesAjoutees: [],
+      lignesModifiees: [],
+      lignesSupprimees: [],
+    };
+
+    let fiche: unknown;
+    service.obtenirMaitreDetail(masterDetailResource, 'ACT/1').subscribe((value) => (fiche = value));
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/custom/apj/actes/ACT%2F1')
+      .flush({ parent: { id: 'ACT/1' }, details: [] });
+    expect(fiche).toEqual({ parent: { id: 'ACT/1' }, details: [] });
+
+    let creation: unknown;
+    service
+      .sauvegarderMaitreDetail(masterDetailResource, null, payload)
+      .subscribe((value) => (creation = value));
+    http
+      .expectOne(
+        (request) =>
+          request.method === 'POST' &&
+          request.url === '/custom/apj/actes/actions/save-with-details',
+      )
+      .flush({ parent: { id: 'ACT/2' }, details: [] });
+    expect(creation).toEqual({ parent: { id: 'ACT/2' }, details: [] });
+
+    let modification: unknown;
+    service
+      .sauvegarderMaitreDetail(masterDetailResource, 'ACT/2', payload)
+      .subscribe((value) => (modification = value));
+    http
+      .expectOne(
+        (request) =>
+          request.method === 'POST' &&
+          request.url === '/custom/apj/actes/ACT%2F2/actions/save-with-details',
+      )
+      .flush({ parent: { id: 'ACT/2' }, details: [] });
+    expect(modification).toEqual({ parent: { id: 'ACT/2' }, details: [] });
+  });
+});
+
+describe('APJ parcours de modification', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'apj/:resource/:id/modifier',
+            component: ApjResourcePageComponent,
+            data: { apjView: 'edit' },
+          },
+          {
+            path: 'apj/:resource/:id',
+            component: ApjResourcePageComponent,
+            data: { apjView: 'detail' },
+          },
+          {
+            path: 'apj/:resource',
+            component: ApjResourcePageComponent,
+            data: { apjView: 'list' },
+          },
+        ]),
+        { provide: APJ_RESOURCE_REGISTRY, useValue: [communeMeta] },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  it('charge la modification, enregistre puis revient à la fiche mise à jour', async () => {
+    await harness.navigateByUrl('/apj/communes/COM01/modifier');
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/communes/COM01')
+      .flush({ id: 'COM01', nom: 'Ancienne' });
+    harness.detectChanges();
+
+    const formulaire = harness.routeDebugElement!
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    expect(formulaire.form.controls['nom'].value).toBe('Ancienne');
+
+    formulaire.changer('nom', 'Nouvelle');
+    formulaire.soumettre();
+    const modification = http.expectOne(
+      (request) => request.method === 'PUT' && request.url === '/api/v1/apj/communes/COM01',
+    );
+    expect(modification.request.body).toEqual({ nom: 'Nouvelle' });
+    modification.flush({ id: 'COM01', nom: 'Nouvelle' });
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/communes/COM01')
+      .flush({ id: 'COM01', nom: 'Nouvelle' });
+    harness.detectChanges();
+    expect(harness.routeDebugElement!.nativeElement.textContent).toContain('Nouvelle');
   });
 });
