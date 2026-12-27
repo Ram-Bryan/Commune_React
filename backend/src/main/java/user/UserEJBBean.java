@@ -13,6 +13,7 @@ import historique.MapUtilisateur;
 import historique.MapUtilisateurServiceDirection;
 import historique.UtilisateurUtil;
 import java.sql.Connection;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -554,11 +555,11 @@ public class UserEJBBean implements UserEJB {
             ((ClassMere) mere).setFille(lieu.toArray(new ClassFille[lieu.size()]));
         }
 
-        // Le contrôle du parent doit voir les lignes proposées (nombre de
-        // personnes, unicité, etc.) avant toute écriture, sans appeler
-        // controlerUpdate qui est réservé au visa.
-        mere.controler(c);
-
+        // Les lignes retirées sont supprimées dans la transaction avant de
+        // valider les lignes proposées : ainsi une ligne remplacée par une
+        // autre portant la même personne n'entre pas en conflit avec la ligne
+        // en cours de suppression. Toute erreur ultérieure annule la
+        // transaction et restaure les suppressions.
         if (mereComplet != null) {
             Set<String> conserves = new HashSet<String>();
             if (fille != null) {
@@ -587,6 +588,8 @@ public class UserEJBBean implements UserEJB {
             }
         }
 
+        // Valider chaque ligne avant le parent permet d'associer une erreur
+        // de ligne à son index dans lignesAjoutees/lignesModifiees.
         if (mere instanceof ClassMere && fille != null) {
             for (int i = 0; i < fille.length; i++) {
                 ClassMAPTable f = fille[i];
@@ -600,6 +603,11 @@ public class UserEJBBean implements UserEJB {
                 }
             }
         }
+
+        // Le contrôle du parent doit voir les lignes proposées (nombre de
+        // personnes, unicité, etc.) avant toute écriture, sans appeler
+        // controlerUpdate qui est réservé au visa.
+        mere.controler(c);
 
         Object res = updateObject(mere, c);
         if (fille != null) {

@@ -64,6 +64,30 @@ WildFly n'est pas couvert par le parcours de mise en place actuel.
 Le build utilise le JDK de `JAVA_HOME` (ou celui du `PATH`) : compiler et
 exécuter le backend avec le même JDK et un driver Oracle compatible.
 
+Le parcours complet de mise en place, les smoke-tests API, la fixture de refus
+de rôle, les migrations Oracle et la copie locale de `bean.Champ` (nécessaire
+aux coordonnées nulles de `Logement`) sont détaillés dans
+[`docs/setup.md`](docs/setup.md). En résumé, sur Tomcat/Oracle local :
+
+```bash
+# Migrations (journal APJ_SCHEMA_MIGRATION)
+python3 sql/migrations/migrate.py status
+python3 sql/migrations/migrate.py verify
+
+# Smoke-tests avec contrôles SQL et compte de refus de rôle
+APJ_TEST_BASE_URL=http://localhost:8080/commune \
+APJ_TEST_ORACLE_CONTAINER=oracle \
+APJ_TEST_DENIED_USER=testrefus \
+APJ_TEST_DENIED_PASSWORD=testrefus \
+./backend/test-api.sh
+```
+
+Les migrations (`sql/migrations/`) ne rejouent jamais `4-schema.sql` ni
+`5-seed.sql` sur une base existante. La fixture
+[`sql/fixtures/denied-role.sql`](sql/fixtures/denied-role.sql) crée le compte
+de test `testrefus` (rôle `agent`, insertion/modification `LOGEMENT`, sans
+suppression) et reste limitée à ce compte.
+
 ## Structure
 
 ```text

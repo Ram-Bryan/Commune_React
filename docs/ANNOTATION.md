@@ -272,6 +272,12 @@ L'API renvoie alors une erreur `application/problem+json` avec
 maximale, champ obligatoire) sont aussi contrôlés génériquement à partir de
 `@ApjChamp`.
 
+Pour le maître-détail, les erreurs de ligne sont indexées sur l'ordre du
+tableau envoyé : `lignesAjoutees[i].champ` ou `lignesModifiees[i].champ` pour
+une validation métier, et `lignesAjoutees[i]`, `lignesModifiees[i]` ou
+`lignesSupprimees[i]` pour une erreur structurelle (ligne non objet, ligne
+étrangère au parent ou identifiant supprimé invalide).
+
 ## Ce qui est vérifié au démarrage
 
 Le registre (`ApjRegistre`) construit les définitions au chargement de

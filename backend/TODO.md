@@ -12,10 +12,10 @@ modèles et la façade APJ.
 > y compris les lookups. Les routes et services spécifiques
 > (`CommuneServlet`, `CommuneService`, `FokontanyServlet`, `LookupServlet`,
 > `AbstractCrudServlet`), les chemins JDBC dédiés et la propriété
-> `apj.resources` ont été supprimés. Les priorités restantes sont l'exécution
-> des smoke-tests sur un environnement Tomcat/Oracle, la couverture
-> d'intégration des droits et traces, les migrations Oracle et les ressources
-> métier encore absentes.
+> `apj.resources` ont été supprimés. Les smoke-tests sont exécutés sur
+> Tomcat/Oracle (droits, rollback, erreurs indexées et traces), les migrations
+> Oracle sont en place ; les priorités restantes sont les ressources métier
+> encore absentes.
 
 ## Règle d'architecture REST/APJ
 
@@ -59,10 +59,11 @@ modèles et la façade APJ.
     inconnus, les filtres typés Acte/Logement, les lookups, les actions
     explicites, le maître/détail Acte avec création et modification, et des cas
     Logement.
-  - [ ] Exécuter `backend/test-api.sh` sur un Tomcat/Oracle de test après
-    déploiement du WAR ; l'environnement d'exécution n'était pas disponible
-    pendant les dernières modifications.
-  - [ ] Compléter les cas d'intégration des droits, rollback et traces.
+  - [x] Exécuter `backend/test-api.sh` sur Tomcat/Oracle après déploiement du
+    WAR (exécuté sur `http://localhost:8080/commune` avec Oracle local).
+  - [x] Compléter les cas d'intégration des droits, rollback et traces
+    (champs indexés, rollback maître/détail, `valider`/`annuler`, `409` de
+    référence, `403` de rôle et vérifications `HISTORIQUE`).
 
 - [x] **Valider les décisions du contrat API**
   (`backend-contract-decisions`)
@@ -78,15 +79,21 @@ modèles et la façade APJ.
   - La suppression générique passe par `UserEJB.deleteObject` et respecte les
     contrôles de droit et `controlerDelete`.
   - [x] Les refus explicites de rôle remontent en `403`.
-  - [ ] Exécuter le test optionnel de refus de `backend/test-api.sh` avec un
-    compte non-superutilisateur ayant des règles `ACTIONROLE` qui n'autorisent
-    pas la suppression Logement ; compléter les cas rollback et traces.
+  - [x] Exécuter le test optionnel de refus de `backend/test-api.sh` avec le
+    compte non-superutilisateur `testrefus` (fixture
+    `sql/fixtures/denied-role.sql`) : insertion/modification Logement
+    autorisées, suppression Logement et création Commune refusées en `403`,
+    rollback et traces `HISTORIQUE` vérifiés.
 
-- [ ] **Versionner les évolutions du schéma Oracle**
+- [x] **Versionner les évolutions du schéma Oracle**
   (`backend-oracle-migrations`)
   - Définir une procédure sûre pour faire évoluer une base existante sans
     rejouer `4-schema.sql` ou `5-seed.sql`.
-  - Prévoir des migrations ordonnées, leurs préconditions et leur vérification.
+  - `sql/migrations/001_baseline.sql` et `sql/migrations/migrate.py` créent le
+    journal `APJ_SCHEMA_MIGRATION`, vérifient les préconditions, contrôlent
+    les checksums et appliquent les migrations par ordre croissant.
+  - Commandes documentées et testées sur Oracle local : `status`, `verify`,
+    `apply` (y compris refus d'un checksum modifié ou d'une version inconnue).
 
 ## 3. Authentification JSON
 
@@ -98,7 +105,10 @@ modèles et la façade APJ.
 - [x] **Implémenter l'authentification JSON**
   (`backend-auth-json`; dépend de `backend-auth-contract`)
   - `AuthServlet` et `SessionApj` gèrent la session et protègent l'API.
-  - [ ] Compléter les tests de droits métier par rôle.
+  - [x] Compléter les tests de droits métier par rôle : fixture
+    `sql/fixtures/denied-role.sql` et cas `APJ_TEST_DENIED_*` de
+    `backend/test-api.sh` (rôle `agent` limité à l'insertion/modification
+    Logement).
 
 ## 4. Ressources métier
 
@@ -114,8 +124,9 @@ modèles et la façade APJ.
   `backend-auth-json` et `backend-apj-rest-integration`)
   - Le CRUD, le filtre Fokontany, les occupants et les coordonnées nullables
     sont implémentés.
-  - [ ] Compléter les tests de références et de suppression d'un logement
-    utilisé.
+  - [x] Compléter les tests de références et de suppression d'un logement
+    utilisé (Acte lié et données de démonstration → `409`, traces et
+    suppression contrôlées).
 
 - [ ] **Exposer les catalogues de référence REST** (`backend-reference-api`;
   dépend de `backend-contract-decisions`, `backend-auth-json` et
@@ -140,8 +151,9 @@ modèles et la façade APJ.
     transaction ; la fiche renvoie `{ parent, details }`.
   - Les actions explicites `valider` et `annuler` vérifient les droits,
     l'état et appellent `UserEJB`.
-  - [ ] Tester le cycle de vie complet des actes (visa et autres transitions)
-    sur Tomcat/Oracle et compléter les tests de rollback.
+  - [x] Tester le cycle de vie des actes (`valider`, `annuler`, transitions
+    invalides, suppression d'un acte validé refusée) et le rollback d'une ligne
+    enfant invalide sur Tomcat/Oracle.
 
 - [ ] **Exposer résidence et mariage** (`backend-relations-api`;
   dépend de `backend-logement-api`, `backend-personne-api`,

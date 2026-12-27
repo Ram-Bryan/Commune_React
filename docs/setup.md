@@ -107,6 +107,105 @@ communes de démonstration pour tester ce cas. Les actions explicites
 (`valider`, `annuler`) et la sauvegarde maître/détail (`save-with-details`)
 sont appelées par `POST` depuis `/api/v1/apj/*`.
 
+## Smoke-tests API sur Tomcat/Oracle
+
+Le script [`backend/test-api.sh`](../backend/test-api.sh) crée et supprime ses
+propres données temporaires. Sans variable, il vise le proxy Angular
+`http://localhost:4200` et le compte `admin` / `test`. Pour le tester
+directement contre Tomcat sur le contexte `/commune` :
+
+```bash
+APJ_TEST_BASE_URL=http://localhost:8080/commune \
+./backend/test-api.sh
+```
+
+Le script vérifie la session (`401`), les ressources inconnues (`404`), le CRUD
+des communes, fokontany, logements et actes, les lookups, la pagination, le
+format `PageResult` / `ApiProblem`, les champs interdits (`etat`, `iduser`,
+`classe`, `nomtable`), les actions `valider` / `annuler`, les erreurs indexées
+du maître/détail, le rollback d'une sauvegarde en échec et les suppressions
+référencées (`409`). Les identifiants des données de démonstration ne sont pas
+modifiés.
+
+Variables utiles :
+
+- `APJ_TEST_USER` / `APJ_TEST_PASSWORD` : compte administrateur à utiliser
+  (par défaut `admin` / `test`) ;
+- `APJ_TEST_DENIED_USER` / `APJ_TEST_DENIED_PASSWORD` : compte non
+  superutilisateur pour le test de refus de rôle (les deux variables doivent
+  être définies ensemble) ;
+- `APJ_TEST_ORACLE_CONTAINER` : nom du conteneur Oracle (par exemple `oracle`)
+  pour activer les vérifications SQL des traces `HISTORIQUE`, le test réussi de
+  l'action `valider` et le nettoyage SQL de l'acte validé temporaire. Sans
+  cette variable, ces contrôles sont ignorés et le script affiche `SKIP` ;
+- `APJ_TEST_ORACLE_HOME`, `APJ_TEST_ORACLE_SID`, `APJ_TEST_ORACLE_USER` et
+  `APJ_TEST_ORACLE_PASSWORD` : surcharges de connexion SQL*Plus si nécessaire.
+
+## Fixture de refus de rôle
+
+Le fichier [`sql/fixtures/denied-role.sql`](../sql/fixtures/denied-role.sql)
+prépare un compte de test `testrefus` / `testrefus` (identifiant `2000`, rôle
+`agent`, rang 2) qui dispose des règles `ACTIONROLE` d'insertion et de
+modification sur `LOGEMENT`, mais pas de suppression. Il est idempotent et
+limité à ce compte de test : il ne modifie pas les droits du compte
+administrateur.
+
+Sur le conteneur Oracle local :
+
+```bash
+docker exec -i oracle bash -lc \
+  'export ORACLE_HOME=/u01/app/oracle/product/11.2.0/EE; export ORACLE_SID=EE; export PATH="$ORACLE_HOME/bin:$PATH"; sqlplus -s commune/Commune123' \
+  < sql/fixtures/denied-role.sql
+```
+
+Lancer ensuite les smoke-tests avec le compte refusé et les contrôles SQL :
+
+```bash
+APJ_TEST_BASE_URL=http://localhost:8080/commune \
+APJ_TEST_ORACLE_CONTAINER=oracle \
+APJ_TEST_DENIED_USER=testrefus \
+APJ_TEST_DENIED_PASSWORD=testrefus \
+./backend/test-api.sh
+```
+
+Le test vérifie que `testrefus` peut créer et modifier un logement, que la
+suppression de ce logement lui répond `403`, qu'aucune trace de suppression
+n'est écrite, puis que l'administrateur peut le supprimer.
+
+## Migrations Oracle
+
+Ne pas rejouer `4-schema.sql` ni `5-seed.sql` sur une base existante. Les
+évolutions ordonnées et vérifiées passent par `sql/migrations/` (voir
+[`sql/migrations/README.md`](../sql/migrations/README.md)) :
+
+```bash
+python3 sql/migrations/migrate.py status
+python3 sql/migrations/migrate.py verify
+python3 sql/migrations/migrate.py apply
+```
+
+`status` lit le journal `APJ_SCHEMA_MIGRATION` sans rien modifier, `verify`
+échoue s'il reste une migration en attente ou si un checksum diverge, et
+`apply` applique les migrations en attente dans l'ordre. Sur une base déjà
+initialisée avant le journal, lancer `apply` une fois : `001_baseline.sql`
+vérifie seulement les préconditions du socle existant et enregistre la
+baseline, sans modifier les données de démonstration. Le script utilise
+SQL*Plus local s'il est présent, sinon `docker exec` dans le conteneur Oracle
+`oracle` configurable par `APJ_ORACLE_CONTAINER`.
+
+## Coordonnées nulles de Logement
+
+`backend/src/main/java/bean/Champ.java` est une copie locale qui remplace la
+classe `bean.Champ` du framework APJ dans le WAR. Son `javaToSql()` déclare en
+type `Number` tous les types numériques Java (primitifs et enveloppes, `double`
+/ `Double`, `BigDecimal`, `BigInteger`) afin que les coordonnées `Double`
+nullables de `Logement` fonctionnent dans les recherches et écritures SQL
+génériques. La création et la modification acceptent `null` et enregistrent
+`NULL` en base ; les réponses de ces opérations renvoient `null`. La lecture SQL
+générique APJ (`CGenUtil`) convertit les nombres `NULL` en `0.0`, aussi les
+smoke-tests vérifient-ils le `NULL` réel en base via les contrôles Oracle
+optionnels. Ne supprimer cette copie que si le mapping est corrigé en amont.
+
 ## Démarrer et tester le frontend
 
 Dans un autre terminal :

@@ -26,16 +26,18 @@ dans la couche HTTP.
   JDBC dédiés du CRUD ont été supprimés. Les lookups sont fusionnés dans
   `ApjServlet`.
 - Logement est pris en charge génériquement, avec conservation des coordonnées
-  nulles à la création et à la modification.
+  nulles à la création et à la modification (et `NULL` en base).
 - Le maître/détail générique utilise `save-with-details` et la fiche renvoie
   `{ parent, details }`. Les actions déclarées côté serveur sont `valider` et
   `annuler` pour `actes`.
 - `backend/test-api.sh` contient les smoke-tests locaux ; ils couvrent
-  l'authentification, les erreurs, le CRUD, les filtres, les lookups, les
-  actions et le maître/détail. Leur exécution sur Tomcat/Oracle reste à refaire
-  après les dernières modifications.
-- La matrice complète des droits par rôle et les tests de rollback restent à
-  compléter.
+  l'authentification, les erreurs (`ApiProblem`), le CRUD, les filtres, les
+  lookups, les actions, le maître/détail, les erreurs de ligne indexées, le
+  rollback et les suppressions référencées. Ils ont été exécutés avec succès
+  contre Tomcat 9 et Oracle local (`APJ_TEST_BASE_URL=http://localhost:8080/commune`).
+- Les droits de rôle sont couverts par la fixture `sql/fixtures/denied-role.sql`
+  (compte `testrefus`) et les traces `HISTORIQUE` sont vérifiées en SQL avec
+  `APJ_TEST_ORACLE_CONTAINER=oracle`.
 
 La découverte est limitée aux modèles annotés : une classe sans `@ApjRessource`
 ou `@ApjLookup` n'est jamais exposée, et un champ sans `@ApjChamp` n'est ni lu
@@ -271,14 +273,15 @@ garde toujours le contrôle des actions autorisées.
 ### À faire
 
 - [x] Faire passer les écrans APJ Commune vers `/api/v1/apj/communes`.
-- [ ] Vérifier en intégration avec `Commune` + `UserEJB` :
+- [x] Vérifier en intégration avec `Commune` + `UserEJB` :
   - [x] liste paginée ;
   - [x] fiche ;
   - [x] création ;
   - [x] modification ;
   - [x] suppression ;
-  - [ ] `controlerDelete` bloque bien une commune référencée en conditions
-    réelles.
+  - [x] `controlerDelete` bloque bien une commune référencée en conditions
+    réelles (`409` sur `COM001` et sur une commune temporaire contenant un
+    fokontany).
 - [x] Supprimer `backend/src/main/java/commune/api/CommuneService.java`.
 - [x] Retirer `CommuneServlet` et ses entrées dans `web.xml`.
 - [x] Garder les formats et utilitaires utiles (`PageResult`, `ApiProblem`,
@@ -304,8 +307,9 @@ ressources. Il ne reste plus de prototype dédié dans le WAR.
 - [x] Le CRUD APJ générique fonctionne via les modèles et `UserEJB` pour les
   ressources prises en charge.
 - [x] Les routes APJ utilisent des réponses paginées et `ApiProblem`.
-- [ ] Les droits métier par rôle et les traces sont vérifiés par des tests
-  d'intégration de bout en bout.
+- [x] Les droits métier par rôle et les traces sont vérifiés par des tests
+  d'intégration de bout en bout (fixture `denied-role.sql`, `403` de rôle et
+  vérifications SQL `HISTORIQUE`).
 - [x] Le navigateur ne peut envoyer ni nom de classe, ni nom de table, ni SQL.
 - [x] Les écrans APJ et le registre serveur utilisent `/api/v1/apj/*`.
 - [x] L'ancien `CommuneServlet` / `CommuneService` a été supprimé.
@@ -400,8 +404,10 @@ le serveur, sans SQL libre et via un seul servlet.
 - [x] Renvoyer `401` sans session et `ApiProblem` pour les refus et erreurs.
 - [x] Aligner les identifiants de ressources du registre serveur et du
   `ResourceMeta` frontend (`communes`, `fokontany`, `logements`, `actes`).
-- [ ] Ajouter et exécuter des tests d'intégration complets pour les refus selon
-  rôle/capacité.
+- [x] Ajouter et exécuter des tests d'intégration pour les refus selon
+  rôle/capacité : `testrefus` peut insérer/modifier un Logement mais reçoit
+  `403` sur la suppression Logement et la création Commune ; aucune trace de
+  suppression n'est écrite.
 
 ### Résultat attendu
 
@@ -416,8 +422,10 @@ La liste blanche existe des deux côtés. Le serveur reste la vraie sécurité.
 - [x] Utiliser les méthodes déjà présentes dans `UserEJB` :
   - [x] `createObjectMultiple(...)` ;
   - [x] `updateObjectMultiple(...)` ;
-  - [ ] `deleteObjectMultiple(...)` (la suppression générique passe par
-    `UserEJB.deleteObject` et les enfants `ClassMere`).
+  - [x] `deleteObjectMultiple(...)` : la suppression générique passe par
+    `UserEJB.deleteObject`, qui supprime les enfants `ClassMere` dans la même
+    transaction ; le test couvre la suppression d'un brouillon `Acte` avec ses
+    lignes et ses traces.
 - [x] Déclarer côté serveur les relations maître / détail autorisées :
   - [x] pilote `Acte` (`ClassMere`) ;
   - [x] pilote `ActePersonne` (`ClassFille`) ;
@@ -450,7 +458,10 @@ La liste blanche existe des deux côtés. Le serveur reste la vraie sécurité.
   `controlerDelete`) et traduire les erreurs du modèle en `ApiProblem`.
 - [x] En cas d’erreur :
   - [x] retourner `ApiProblem` avec l’erreur ;
-  - [ ] associer automatiquement le numéro de ligne à chaque erreur métier.
+  - [x] associer automatiquement le numéro de ligne à chaque erreur métier
+    (`lignesAjoutees[i].champ`, `lignesModifiees[i].champ` et clés
+    structurelles `lignesAjoutees[i]` / `lignesModifiees[i]` /
+    `lignesSupprimees[i]`).
 - [x] En cas de succès :
   - [x] retourner `{ parent, details }` relu depuis le modèle de lecture.
 - [x] La fiche `GET /api/v1/apj/{resource}/{id}` renvoie `{ parent, details }`
@@ -489,21 +500,31 @@ maître/détail rechargée.
     inconnu, méthode non GET refusée avec `Allow: GET` ;
   - [x] actions : action inconnue refusée, méthode GET refusée, action `annuler`
     réussie, état invalide refusé ;
-  - [ ] fiche par id sur l'ensemble des ressources ;
-  - [ ] `controlerDelete` bloqué → `409` ;
+  - [x] fiche par id sur l'ensemble des ressources (`communes`, `fokontany`,
+    `logements`, `actes`, avec `404` sur identifiant inconnu) ;
+  - [x] `controlerDelete` bloqué → `409` (Commune, Fokontany, Logement, Acte
+    validé et références temporaires) ;
   - [x] validation `controler` → `400` (longitude hors limites) ;
-  - [ ] vérifier le format complet `PageResult` et `ApiProblem` sur chaque cas ;
-  - [ ] action `valider` réussie sur un acte créé ;
-  - [ ] `etat` et `iduser` remplis par `UserEJB` vérifiés explicitement ;
-  - [ ] pas de champ `classe` / `nomtable` accepté vérifié par un test dédié ;
+  - [x] vérifier le format complet `PageResult` (`rows`, `page`, `pageSize`,
+    `total`) et `ApiProblem` (`application/problem+json`, `status`, `title`,
+    `detail`/`errors`) sur chaque cas ;
+  - [x] action `valider` réussie sur un acte créé (`etat=11`, trace
+    `Validation`) ;
+  - [x] `etat` et `iduser` remplis par `UserEJB` vérifiés explicitement
+    (`etat=1`, `iduser` du connecté, refus des champs fournis par le client) ;
+  - [x] pas de champ `classe` / `nomtable` accepté vérifié par un test dédié ;
   - [x] tri et filtre autorisés ;
   - [x] tri ou filtre interdit refusé ;
-  - [ ] `pageSize` hors valeur autorisée refusé par un test dédié ;
-  - [ ] maître / détail avec `rollback` si une ligne échoue ;
-  - [ ] test optionnel de refus de rôle (`APJ_TEST_DENIED_USER`) exécuté.
-- [ ] Lancer les tests avant et après chaque étape. Les derniers changements
-  n'ont pas pu être exécutés contre Tomcat/Oracle ; lancer `backend/test-api.sh`
-  après déploiement du WAR.
+  - [x] `pageSize` hors valeur autorisée refusé par un test dédié (`10` → `400`) ;
+  - [x] maître / détail avec `rollback` si une ligne échoue (parent, ajout,
+    suppression de ligne et base inchangés) ;
+  - [x] test optionnel de refus de rôle (`APJ_TEST_DENIED_USER`) exécuté avec
+    `testrefus` (`403`, traces vérifiées) ;
+  - [x] erreurs indexées `lignesAjoutees[i]` / `lignesModifiees[i]` /
+    `lignesSupprimees[i]` couvertes.
+- [x] Lancer les tests sur Tomcat/Oracle après déploiement du WAR :
+  `backend/test-api.sh` passe avec le compte `admin` et avec le compte
+  `testrefus` (`APJ_TEST_ORACLE_CONTAINER=oracle`).
 
 ### Résultat attendu
 
@@ -519,14 +540,14 @@ transaction est détectée avant de casser les écrans.
 - [x] Les ressources, champs d'écriture et filtres sont limités par des listes
   blanches.
 - [x] L'endpoint de lookup répond au format `{ items: [{ value, label }] }`.
-- [ ] Les droits par rôle et le refus des actions interdites sont vérifiés par
+- [x] Les droits par rôle et le refus des actions interdites sont vérifiés par
   des tests d'intégration serveur.
 - [x] Le maître / détail fonctionne via `UserEJB` dans une transaction et la
   fiche expose `{ parent, details }`.
-- [ ] Tester explicitement le rollback d'une ligne enfant invalide.
-- [ ] Terminer et exécuter les tests serveur pour pagination, filtres, lookups,
+- [x] Tester explicitement le rollback d'une ligne enfant invalide.
+- [x] Terminer et exécuter les tests serveur pour pagination, filtres, lookups,
   droits, erreurs et actions.
-- [ ] Les smoke-tests API locaux passent après les dernières modifications.
+- [x] Les smoke-tests API locaux passent après les dernières modifications.
 
 ---
 
