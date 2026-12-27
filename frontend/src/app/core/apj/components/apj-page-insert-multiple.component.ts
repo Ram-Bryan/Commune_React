@@ -2,7 +2,6 @@ import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject } 
 import {
   AbstractControl,
   FormArray,
-  FormControl,
   FormGroup,
   FormRecord,
   ReactiveFormsModule,
@@ -23,28 +22,23 @@ import {
   LigneDetail,
   PayloadMaitreDetail,
   ReponseMaitreDetail,
-  conditionChampVraie,
 } from '../models';
-import { ApjChampComponent } from './apj-champ.component';
+import { metaDuChamp } from './apj-field-mapping';
+import { ApjFormFieldComponent } from './apj-form-field.component';
 import {
-  appliquerGeneration,
-  EtatChampGenere,
-  etatApresSaisieGeneree,
-  initialiserGeneration,
-} from './apj-generation';
-import { ApjLookupComponent } from './apj-lookup.component';
-import {
-  erreursChamp,
-  validateursChamp,
-  valeurInitialeChamp,
-} from './apj-form-validation';
-
-type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
+  ApjFormRecord,
+  champEstObligatoire,
+  creerControleChamp,
+  effacerErreurServeur,
+  libelleInitialChamp,
+} from './apj-form-helpers';
+import { SuiviGenerations } from './apj-generation';
+import { erreursChamp } from './apj-form-validation';
 
 @Component({
   selector: 'apj-page-insert-multiple',
   standalone: true,
-  imports: [ReactiveFormsModule, ApjChampComponent, ApjLookupComponent],
+  imports: [ReactiveFormsModule, ApjFormFieldComponent],
   template: `
     @if (state.loading()) {
       <p role="status">Chargement ou enregistrement…</p>
@@ -62,38 +56,17 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
         <div class="form-grid">
           @for (champVue of champsParent; track champVue.name) {
             @if (metaParent(champVue.name); as meta) {
-              @if (champVisible(champVue, parentForm.getRawValue())) {
-                <div class="form-field">
-                  @if (meta.lookup; as lookup) {
-                    <apj-lookup
-                      [lookup]="lookup"
-                      [label]="champVue.label ?? meta.label"
-                      [placeholder]="meta.placeholder ?? 'Rechercher…'"
-                      [valeur]="control(parentForm, champVue.name)?.value ?? null"
-                      [initialLabel]="libelleInitial(lookup.initialLabelField, parentForm.getRawValue())"
-                      [required]="obligatoire(meta, champVue)"
-                      [disabled]="champVue.disabled ?? false"
-                      [readOnly]="champVue.readonly ?? false"
-                      (optionChange)="changerOption(parentForm, champVue.name, $event)"
-                    />
-                  } @else {
-                    <apj-champ
-                      [champ]="meta"
-                      [vue]="champVue"
-                      [valeur]="control(parentForm, champVue.name)?.value ?? null"
-                      [valeurs]="parentForm.getRawValue()"
-                      (valeurChange)="changer(parentForm, champVue.name, $event)"
-                    />
-                  }
-                  @if (erreurs(parentForm, champVue.name).length) {
-                    <ul class="field-errors" role="alert">
-                      @for (message of erreurs(parentForm, champVue.name); track message) {
-                        <li>{{ message }}</li>
-                      }
-                    </ul>
-                  }
-                </div>
-              }
+              <apj-form-field
+                [champ]="meta"
+                [vue]="champVue"
+                [valeur]="control(parentForm, champVue.name)?.value ?? null"
+                [valeurs]="parentForm.getRawValue()"
+                [libelleInitial]="libelleInitial(meta.lookup?.initialLabelField, parentForm.getRawValue())"
+                [obligatoire]="obligatoire(meta, champVue)"
+                [erreurs]="erreurs(parentForm, champVue.name)"
+                (valeurChange)="changer(parentForm, champVue.name, $event)"
+                (optionChange)="changerOption(parentForm, champVue.name, $event)"
+              />
             }
           }
         </div>
@@ -116,38 +89,18 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
               <div class="detail-row">
                 @for (champVue of page.detailFields; track champVue.name) {
                   @if (metaDetail(champVue.name); as meta) {
-                    @if (champVisible(champVue, ligne.getRawValue()) && champVue.visible !== false) {
-                      <div class="detail-field">
-                        @if (meta.lookup; as lookup) {
-                          <apj-lookup
-                            [lookup]="lookup"
-                            [label]="champVue.label ?? meta.label"
-                            [placeholder]="meta.placeholder ?? 'Rechercher par nom ou identifiant…'"
-                            [valeur]="control(ligne, champVue.name)?.value ?? null"
-                            [initialLabel]="libelleInitial(lookup.initialLabelField, ligne.getRawValue())"
-                            [required]="obligatoire(meta, champVue)"
-                            [disabled]="champVue.disabled ?? false"
-                            [readOnly]="champVue.readonly ?? false"
-                            (optionChange)="changerOption(ligne, champVue.name, $event)"
-                          />
-                        } @else {
-                          <apj-champ
-                            [champ]="meta"
-                            [vue]="champVue"
-                            [valeur]="control(ligne, champVue.name)?.value ?? null"
-                            [valeurs]="ligne.getRawValue()"
-                            (valeurChange)="changer(ligne, champVue.name, $event)"
-                          />
-                        }
-                        @if (erreurs(ligne, champVue.name).length) {
-                          <ul class="field-errors" role="alert">
-                            @for (message of erreurs(ligne, champVue.name); track message) {
-                              <li>{{ message }}</li>
-                            }
-                          </ul>
-                        }
-                      </div>
-                    }
+                    <apj-form-field
+                      [champ]="meta"
+                      [vue]="champVue"
+                      [valeur]="control(ligne, champVue.name)?.value ?? null"
+                      [valeurs]="ligne.getRawValue()"
+                      [libelleInitial]="libelleInitial(meta.lookup?.initialLabelField, ligne.getRawValue())"
+                      [obligatoire]="obligatoire(meta, champVue)"
+                      [erreurs]="erreurs(ligne, champVue.name)"
+                      [lookupPlaceholder]="'Rechercher par nom ou identifiant…'"
+                      (valeurChange)="changer(ligne, champVue.name, $event)"
+                      (optionChange)="changerOption(ligne, champVue.name, $event)"
+                    />
                   }
                 }
                 <div class="detail-action">
@@ -343,7 +296,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   private clesLignes: string[] = [];
   private compteurLignes = 0;
   private libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
-  private readonly etatsGeneration = new Map<string, EtatChampGenere>();
+  private readonly generations = new SuiviGenerations();
 
   get page() {
     const definition = this.resource.pages.insertMultiple;
@@ -403,7 +356,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.snapshots = [];
     this.deletedIds = [];
     this.clesLignes = [];
-    this.etatsGeneration.clear();
+    this.generations.reinitialiser();
     this.libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
 
     if (!this.resource) return;
@@ -423,19 +376,15 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   metaParent(name: string): ChampMeta {
-    return metaDu(this.resource, name);
+    return metaDuChamp(this.resource, name);
   }
 
   metaDetail(name: string): ChampMeta {
-    return metaDu(this.detailResource, name);
+    return metaDuChamp(this.detailResource, name);
   }
 
   control(form: ApjFormRecord, name: string): AbstractControl<unknown> | null {
     return form.controls[name] ?? null;
-  }
-
-  champVisible(champ: ChampVue, values: Readonly<Record<string, unknown>>): boolean {
-    return champ.visible !== false && (!champ.visibleSi || conditionChampVraie(champ.visibleSi, values));
   }
 
   erreurs(form: ApjFormRecord, name: string): string[] {
@@ -445,15 +394,14 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   obligatoire(meta: ChampMeta, vue: ChampVue): boolean {
-    return vue.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false;
+    return champEstObligatoire(meta, vue);
   }
 
   libelleInitial(
     fieldName: string | undefined,
     values: Readonly<Record<string, unknown>>,
   ): string {
-    const value = fieldName ? values[fieldName] : null;
-    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+    return libelleInitialChamp(fieldName, values);
   }
 
   changerOption(form: ApjFormRecord, name: string, option: ApjLookupOption | null): void {
@@ -475,17 +423,10 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       const libelles = this.libellesParForm.get(form);
       if (libelles) delete libelles[name];
     }
-    if (control.errors?.['server']) {
-      const errors = { ...control.errors };
-      delete errors['server'];
-      control.setErrors(Object.keys(errors).length ? errors : null);
-    }
+    effacerErreurServeur(control);
     const meta = this.metaForForm(form, name);
     if (form === this.parentForm && meta.generation) {
-      const etat = this.etatsGeneration.get(name);
-      if (etat) {
-        this.etatsGeneration.set(name, etatApresSaisieGeneree(etat, value));
-      }
+      this.generations.signalerSaisie(name, value);
       return;
     }
     this.appliquerGenerations();
@@ -579,23 +520,12 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     const libelles: Record<string, string> = {};
     this.libellesParForm.set(form, libelles);
     for (const champ of champs) {
-      const meta = metaDu(resource, champ.name);
-      const initial = Object.hasOwn(values, champ.name)
-        ? values[champ.name]
-        : valeurInitialeChamp(meta);
-      form.addControl(
-        champ.name,
-        new FormControl<unknown>(
-          { value: initial, disabled: !!champ.disabled || !!champ.readonly },
-          { validators: validateursChamp(meta, champ) },
-        ),
-      );
+      const meta = metaDuChamp(resource, champ.name);
+      form.addControl(champ.name, creerControleChamp(meta, champ, values));
       const champLibelle = meta.lookup?.initialLabelField;
       if (champLibelle) {
-        const libelle = values[champLibelle];
-        if (typeof libelle === 'string' || typeof libelle === 'number') {
-          libelles[champ.name] = String(libelle);
-        }
+        const libelle = libelleInitialChamp(champLibelle, values);
+        if (libelle) libelles[champ.name] = libelle;
       }
     }
   }
@@ -643,40 +573,20 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   private initialiserGenerationsParent(): void {
-    this.etatsGeneration.clear();
-    for (const champVue of this.champsParent) {
-      const meta = metaDu(this.resource, champVue.name);
-      if (!meta.generation) continue;
-      const control = this.parentForm.controls[champVue.name];
-      if (!control) continue;
-      const { valeur, etat } = initialiserGeneration(
-        meta,
-        control.value,
-        this.contexteGeneration(),
-      );
-      this.etatsGeneration.set(champVue.name, etat);
-      if (valeur !== undefined && control.value !== valeur) {
-        control.setValue(valeur, { emitEvent: false });
-      }
-    }
+    this.generations.initialiser(
+      this.parentForm,
+      this.champsParent,
+      (name) => metaDuChamp(this.resource, name),
+      this.contexteGeneration(),
+    );
   }
 
   private appliquerGenerations(): void {
-    for (const [name, etat] of this.etatsGeneration) {
-      const control = this.parentForm.controls[name];
-      if (!control) continue;
-      const meta = metaDu(this.resource, name);
-      const resultat = appliquerGeneration(
-        meta,
-        etat,
-        control.value,
-        this.contexteGeneration(),
-      );
-      if (resultat.valeur !== undefined && control.value !== resultat.valeur) {
-        control.setValue(resultat.valeur);
-      }
-      this.etatsGeneration.set(name, resultat.etat);
-    }
+    this.generations.appliquer(
+      this.parentForm,
+      (name) => metaDuChamp(this.resource, name),
+      this.contexteGeneration(),
+    );
   }
 
   private contexteGeneration(): ContexteGeneration {
@@ -690,12 +600,6 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       lignes,
     };
   }
-}
-
-function metaDu(resource: ApjResourceDefinition, name: string): ChampMeta {
-  const meta = resource.fields.find((champ) => champ.name === name);
-  if (!meta) throw new Error(`Champ "${name}" absent de "${resource.name}".`);
-  return meta;
 }
 
 function empreinte(values: Readonly<Record<string, unknown>>): string {

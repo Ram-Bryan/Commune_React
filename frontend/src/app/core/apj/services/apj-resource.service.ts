@@ -11,7 +11,7 @@ export interface ApjEndpointResource {
   endpoint: string;
 }
 
-export interface ApjMasterDetailResource {
+export interface ApjMasterDetailResource extends ApjEndpointResource {
   name: string;
   masterDetail?: MasterDetailMeta;
 }
@@ -145,15 +145,15 @@ export class ApjResourceService {
   }
 
   private urlRessourceMaitreDetail(resource: ApjMasterDetailResource, id: string): string {
-    return `${API_BASE_URL}/apj/${encodeURIComponent(resource.name)}/${encodeURIComponent(id)}`;
+    return this.endpoints.itemUrl(resource, id);
   }
 
   private urlActionMaitreDetail(resource: ApjMasterDetailResource, id: string | null): string {
     if (id !== null && !id) {
       throw new Error('Identifiant maître/détail invalide.');
     }
-    const base = `${API_BASE_URL}/apj/${encodeURIComponent(resource.name)}`;
-    const parent = id === null ? base : `${base}/${encodeURIComponent(id)}`;
+    const base = this.endpoints.collectionUrl(resource);
+    const parent = id === null ? base : this.endpoints.itemUrl(resource, id);
     return `${parent}/actions/save-with-details`;
   }
 

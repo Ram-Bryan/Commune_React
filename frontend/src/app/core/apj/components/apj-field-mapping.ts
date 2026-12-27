@@ -1,5 +1,4 @@
 import type {
-  ChampType,
   ChampAffichage,
   FicheAffichage,
   ColonneAffichage,
@@ -7,13 +6,12 @@ import type {
 import type {
   ActionMeta,
   ChampMeta,
-  ChampMetaType,
   ChampVue,
   Colonne,
   Lien,
   ResourceMeta,
 } from '../models';
-import { conditionChampVraie } from '../models';
+import { champVisible } from '../models';
 
 export function champsDuMeta<T extends object>(
   resource: ResourceMeta<T>,
@@ -23,10 +21,7 @@ export function champsDuMeta<T extends object>(
   const resultat: ChampAffichage[] = [];
   const visibles: ChampVue[] = [];
   for (const champ of champs) {
-    if (
-      champ.visible !== false &&
-      (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs))
-    ) {
+    if (champVisible(champ, valeurs)) {
       visibles.push(champ);
     }
   }
@@ -36,7 +31,7 @@ export function champsDuMeta<T extends object>(
     resultat.push({
       name: champ.name,
       label: champ.label ?? meta.label,
-      type: typeAffichage(meta.type),
+      type: meta.type,
       placeholder: meta.placeholder,
       required:
         champ.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false,
@@ -110,10 +105,7 @@ export function ficheAffichage<T extends object>(
   }
   const visibles: ChampVue[] = [];
   for (const champ of champs) {
-    if (
-      champ.visible !== false &&
-      (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs))
-    ) {
+    if (champVisible(champ, valeurs)) {
       visibles.push(champ);
     }
   }
@@ -143,33 +135,10 @@ export function formulaireValeurs<T extends object>(
   );
 }
 
-export function champsFormulaire<T extends object>(
-  resource: ResourceMeta<T>,
-  champs: readonly ChampVue[],
-  valeurs: Readonly<Record<string, unknown>> = {},
-): ChampAffichage[] {
-  return champsDuMeta(resource, champs, valeurs);
-}
-
 export function metaDuChamp<T extends object>(resource: ResourceMeta<T>, name: string): ChampMeta {
   const meta = resource.fields.find((champ) => champ.name === name);
   if (!meta) {
     throw new Error(`Champ "${name}" absent de la ressource "${resource.name}".`);
   }
   return meta;
-}
-
-function typeAffichage(type: ChampMetaType): ChampType {
-  switch (type) {
-    case 'text':
-    case 'number':
-    case 'date':
-    case 'email':
-    case 'select':
-    case 'hidden':
-    case 'boolean':
-      return type;
-    default:
-      throw new Error(`Type de champ "${type}" non pris en charge par les composants APJ actuels.`);
-  }
 }

@@ -1,4 +1,16 @@
-import type { ConditionChamp } from './apj.models';
+import type { ChampVue, ConditionChamp } from './apj.models';
+
+/** Indique si un champ est visible dans un écran pour les valeurs courantes. */
+export function champVisible(
+  champ: ChampVue | undefined,
+  valeurs: Readonly<Record<string, unknown>>,
+): boolean {
+  if (!champ) return true;
+  return (
+    champ.visible !== false &&
+    (!champ.visibleSi || conditionChampVraie(champ.visibleSi, valeurs))
+  );
+}
 
 export function conditionChampVraie(
   condition: ConditionChamp,

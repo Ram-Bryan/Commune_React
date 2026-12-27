@@ -1,67 +1,38 @@
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
-import {
-  AbstractControl,
-  FormControl,
-  FormRecord,
-  ReactiveFormsModule,
-} from '@angular/forms';
-import { ApiProblem } from '../../api/api.models';
+import { AbstractControl, FormRecord, ReactiveFormsModule } from '@angular/forms';
 import { ChampMeta, ChampVue, ResourceMeta } from '../models';
 import { ApjLookupOption } from '../services';
-import { ApjChampComponent } from './apj-champ.component';
+import { metaDuChamp } from './apj-field-mapping';
+import { ApjFormFieldComponent } from './apj-form-field.component';
 import {
-  appliquerGeneration,
-  EtatChampGenere,
-  etatApresSaisieGeneree,
-  initialiserGeneration,
-} from './apj-generation';
-import { ApjLookupComponent } from './apj-lookup.component';
-import {
-  erreursChamp,
-  validateursChamp,
-  valeurInitialeChamp,
-} from './apj-form-validation';
+  champEstObligatoire,
+  configurerControleChamp,
+  creerControleChamp,
+  effacerErreurServeur,
+  libelleInitialChamp,
+} from './apj-form-helpers';
+import { SuiviGenerations } from './apj-generation';
+import { erreursChamp } from './apj-form-validation';
 
 @Component({
   selector: 'apj-formulaire',
   standalone: true,
-  imports: [ReactiveFormsModule, ApjChampComponent, ApjLookupComponent],
+  imports: [ReactiveFormsModule, ApjFormFieldComponent],
   template: `
     <form class="apj-form" [formGroup]="form" (ngSubmit)="soumettre()">
       @for (champVue of champs; track champVue.name) {
         @if (meta(champVue.name); as champMeta) {
-          @if (champVue.visible !== false) {
-          <div class="form-field">
-            @if (champMeta.lookup; as lookup) {
-              <apj-lookup
-                [lookup]="lookup"
-                [label]="champVue.label ?? champMeta.label"
-                [placeholder]="champMeta.placeholder ?? 'Rechercher…'"
-                [valeur]="form.controls[champVue.name].value"
-                [initialLabel]="libelleInitial(lookup.initialLabelField)"
-                [required]="obligatoire(champMeta, champVue)"
-                [disabled]="champVue.disabled ?? false"
-                [readOnly]="champVue.readonly ?? false"
-                (optionChange)="changerOption(champVue.name, $event)"
-              />
-            } @else {
-              <apj-champ
-                [champ]="champMeta"
-                [vue]="champVue"
-                [valeur]="form.controls[champVue.name].value"
-                [valeurs]="form.getRawValue()"
-                (valeurChange)="changer(champVue.name, $event)"
-              />
-            }
-            @if (erreurs(champVue.name).length) {
-              <ul class="field-errors" role="alert">
-                @for (message of erreurs(champVue.name); track message) {
-                  <li>{{ message }}</li>
-                }
-              </ul>
-            }
-          </div>
-          }
+          <apj-form-field
+            [champ]="champMeta"
+            [vue]="champVue"
+            [valeur]="form.controls[champVue.name]?.value ?? null"
+            [valeurs]="form.getRawValue()"
+            [libelleInitial]="libelleInitial(champMeta.lookup?.initialLabelField)"
+            [obligatoire]="obligatoire(champMeta, champVue)"
+            [erreurs]="erreurs(champVue.name)"
+            (valeurChange)="changer(champVue.name, $event)"
+            (optionChange)="changerOption(champVue.name, $event)"
+          />
         }
       }
       <div class="actions">
@@ -79,17 +50,6 @@ import {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px 16px;
         max-width: 900px;
-      }
-      .form-field {
-        min-width: 0;
-      }
-      .form-field label,
-      .form-field > label {
-        color: var(--ink, #191c19);
-        font-size: 13px;
-        font-weight: 700;
-        display: grid;
-        gap: 6px;
       }
       .actions {
         grid-column: 1/-1;
@@ -119,12 +79,6 @@ import {
         background: var(--surface, #fff);
         color: var(--ink, #191c19);
       }
-      .field-errors {
-        margin: 0.35rem 0 0;
-        padding-left: 1.2rem;
-        color: #991b1b;
-        font-size: 0.9rem;
-      }
       @media (max-width: 760px) {
         .apj-form {
           grid-template-columns: 1fr;
@@ -148,42 +102,28 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
 
   readonly form = new FormRecord<AbstractControl<unknown>>({});
   private libelles: Record<string, string> = {};
-  private readonly etatsGeneration = new Map<string, EtatChampGenere>();
+  private readonly generations = new SuiviGenerations();
 
   ngOnChanges(): void {
     const nomsChamps: string[] = [];
     for (const champ of this.champs) {
       nomsChamps.push(champ.name);
+      const meta = this.meta(champ.name);
+      const control = this.form.controls[champ.name];
+      if (control) {
+        configurerControleChamp(control, meta, champ, this.valeurs);
+      } else {
+        this.form.addControl(champ.name, creerControleChamp(meta, champ, this.valeurs));
+      }
     }
     for (const name of Object.keys(this.form.controls)) {
       if (!nomsChamps.includes(name)) this.form.removeControl(name);
     }
     this.libelles = {};
-    this.etatsGeneration.clear();
-
-    for (const champVue of this.champs) {
-      const meta = this.meta(champVue.name);
-      const initial = Object.hasOwn(this.valeurs, champVue.name)
-        ? this.valeurs[champVue.name]
-        : valeurInitialeChamp(meta);
-      const validators = validateursChamp(meta, champVue);
-      const control = this.form.controls[champVue.name];
-      if (control) {
-        control.setValidators(validators);
-        control.setValue(initial, { emitEvent: false });
-        if (champVue.disabled || champVue.readonly) control.disable({ emitEvent: false });
-        else control.enable({ emitEvent: false });
-        control.updateValueAndValidity({ emitEvent: false });
-      } else {
-        this.form.addControl(
-          champVue.name,
-          new FormControl<unknown>(
-            { value: initial, disabled: !!champVue.disabled || !!champVue.readonly },
-            { validators },
-          ),
-        );
-      }
-      this.enregistrerLibelleInitial(champVue.name, meta);
+    for (const champ of this.champs) {
+      const meta = this.meta(champ.name);
+      const libelle = libelleInitialChamp(meta.lookup?.initialLabelField, this.valeurs);
+      if (libelle) this.libelles[champ.name] = libelle;
     }
     this.initialiserGenerations();
     for (const [name, messages] of Object.entries(this.serverErrors)) {
@@ -195,22 +135,15 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   }
 
   meta(name: string): ChampMeta {
-    const meta = this.resource.fields.find((field) => field.name === name);
-    if (!meta) throw new Error(`Champ "${name}" absent de "${this.resource.name}".`);
-    return meta;
+    return metaDuChamp(this.resource, name);
   }
 
   libelleInitial(fieldName?: string): string {
-    const value = fieldName ? this.valeurs[fieldName] : null;
-    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+    return libelleInitialChamp(fieldName, this.valeurs);
   }
 
   obligatoire(meta: ChampMeta, vue: ChampVue): boolean {
-    return (
-      vue.required ??
-      meta.validations?.some((rule) => rule.type === 'required') ??
-      false
-    );
+    return champEstObligatoire(meta, vue);
   }
 
   changerOption(name: string, option: ApjLookupOption | null): void {
@@ -224,20 +157,13 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     if (!control) throw new Error(`Contrôle de formulaire inconnu : ${name}`);
     control.setValue(value);
     if (value == null || value === '') delete this.libelles[name];
-    if (control.errors?.['server']) {
-      const errors = { ...control.errors };
-      delete errors['server'];
-      control.setErrors(Object.keys(errors).length ? errors : null);
-    }
+    effacerErreurServeur(control);
     const meta = this.meta(name);
     if (meta.generation) {
-      const etat = this.etatsGeneration.get(name);
-      if (etat) {
-        this.etatsGeneration.set(name, etatApresSaisieGeneree(etat, value));
-      }
+      this.generations.signalerSaisie(name, value);
       return;
     }
-    this.appliquerGenerations();
+    this.generations.appliquer(this.form, (field) => this.meta(field), this.contexteGeneration());
   }
 
   erreurs(name: string): string[] {
@@ -261,49 +187,13 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     this.enregistrer.emit(values);
   }
 
-  private enregistrerLibelleInitial(name: string, meta: ChampMeta): void {
-    const champLibelle = meta.lookup?.initialLabelField;
-    if (!champLibelle) return;
-    const valeur = this.valeurs[champLibelle];
-    if (typeof valeur === 'string' || typeof valeur === 'number') {
-      this.libelles[name] = String(valeur);
-    }
-  }
-
   private initialiserGenerations(): void {
-    for (const champVue of this.champs) {
-      const meta = this.meta(champVue.name);
-      if (!meta.generation) continue;
-      const control = this.form.controls[champVue.name];
-      if (!control) continue;
-      const { valeur, etat } = initialiserGeneration(
-        meta,
-        control.value,
-        this.contexteGeneration(),
-      );
-      this.etatsGeneration.set(champVue.name, etat);
-      if (valeur !== undefined && control.value !== valeur) {
-        control.setValue(valeur, { emitEvent: false });
-      }
-    }
-  }
-
-  private appliquerGenerations(): void {
-    for (const [name, etat] of this.etatsGeneration) {
-      const control = this.form.controls[name];
-      if (!control) continue;
-      const meta = this.meta(name);
-      const resultat = appliquerGeneration(
-        meta,
-        etat,
-        control.value,
-        this.contexteGeneration(),
-      );
-      if (resultat.valeur !== undefined && control.value !== resultat.valeur) {
-        control.setValue(resultat.valeur);
-      }
-      this.etatsGeneration.set(name, resultat.etat);
-    }
+    this.generations.initialiser(
+      this.form,
+      this.champs,
+      (name) => this.meta(name),
+      this.contexteGeneration(),
+    );
   }
 
   private contexteGeneration() {

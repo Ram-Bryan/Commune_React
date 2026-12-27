@@ -1,6 +1,6 @@
 import type { ChampType } from '../../affichage/affichage.models';
 
-export type ChampMetaType = ChampType | 'textarea' | 'checkbox' | 'file';
+export type { ChampType };
 
 export interface OptionMeta {
   value: string;
@@ -56,7 +56,7 @@ export interface GenerationChampMeta {
 export interface ChampMeta {
   name: string;
   label: string;
-  type: ChampMetaType;
+  type: ChampType;
   placeholder?: string;
   helpText?: string;
   options?: readonly OptionMeta[];

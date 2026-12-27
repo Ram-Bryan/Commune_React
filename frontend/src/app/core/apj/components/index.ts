@@ -1,5 +1,7 @@
 export * from './apj-action-bar.component';
 export * from './apj-champ.component';
+export * from './apj-form-field.component';
+export * from './apj-form-helpers';
 export * from './apj-formulaire.component';
 export * from './apj-form-validation';
 export * from './apj-generation';

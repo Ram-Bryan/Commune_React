@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { ChampMeta, ChampVue, conditionChampVraie } from '../models';
+import { ChampMeta, ChampVue, champVisible } from '../models';
 
 @Component({
   selector: 'apj-champ',
@@ -117,10 +117,7 @@ export class ApjChampComponent {
   @Output() valeurChange = new EventEmitter<unknown>();
 
   get visible(): boolean {
-    return (
-      this.vue?.visible !== false &&
-      (!this.vue?.visibleSi || conditionChampVraie(this.vue.visibleSi, this.valeurs))
-    );
+    return champVisible(this.vue, this.valeurs);
   }
 
   get obligatoire(): boolean {

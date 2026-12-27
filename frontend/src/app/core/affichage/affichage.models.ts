@@ -1,5 +1,14 @@
 /** Configuration partagée des affichages APJ utilisés par le module Commune. */
-export type ChampType = 'text' | 'number' | 'date' | 'email' | 'select' | 'hidden' | 'boolean';
+export type ChampType =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'email'
+  | 'select'
+  | 'textarea'
+  | 'checkbox'
+  | 'file'
+  | 'hidden';
 
 export interface OptionAffichage {
   value: string;

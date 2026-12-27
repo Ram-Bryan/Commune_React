@@ -89,7 +89,7 @@ const detailResource: ResourceMeta<never> = {
 const masterDetailResource: ResourceMeta<never> = {
   name: 'actes',
   label: 'Acte',
-  endpoint: '/actes',
+  endpoint: '/apj/actes',
   masterDetail: {
     detailResource: 'acte-personne',
     parentLinkField: 'idacte',
@@ -168,7 +168,7 @@ function genererDesignationTest(contexte: ContexteGeneration): string {
 const generatedResource: ResourceMeta<never> = {
   name: 'dossiers',
   label: 'Dossier',
-  endpoint: '/dossiers',
+  endpoint: '/apj/dossiers',
   masterDetail: {
     detailResource: 'dossier-personnes',
     parentLinkField: 'iddossier',

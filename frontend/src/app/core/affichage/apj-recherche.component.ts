@@ -30,7 +30,7 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
                     <option [value]="option.value">{{ option.label }}</option>
                   }
                 </select>
-              } @else if (champ.type === 'boolean') {
+              } @else if (champ.type === 'checkbox') {
                 <select [name]="champ.name" [(ngModel)]="valeurs[champ.name]">
                   <option value="">Tous</option>
                   <option value="true">Oui</option>

@@ -1,4 +1,5 @@
-import { ChampMeta, ContexteGeneration } from '../models';
+import { AbstractControl, FormRecord } from '@angular/forms';
+import { ChampMeta, ChampVue, ContexteGeneration } from '../models';
 
 export interface EtatChampGenere {
   derniereValeurAuto: string;
@@ -66,4 +67,59 @@ export function appliquerGeneration(
     return { etat: prochainEtat };
   }
   return { valeur: candidat, etat: prochainEtat };
+}
+
+type FormRecordChamps = FormRecord<AbstractControl<unknown>>;
+
+/** Suit l'état des champs générés pour un formulaire donné. */
+export class SuiviGenerations {
+  private readonly etats = new Map<string, EtatChampGenere>();
+
+  reinitialiser(): void {
+    this.etats.clear();
+  }
+
+  initialiser(
+    form: FormRecordChamps,
+    champs: readonly ChampVue[],
+    metaDe: (name: string) => ChampMeta,
+    contexte: ContexteGeneration,
+  ): void {
+    this.etats.clear();
+    for (const champVue of champs) {
+      const meta = metaDe(champVue.name);
+      if (!meta.generation) continue;
+      const control = form.controls[champVue.name];
+      if (!control) continue;
+      const { valeur, etat } = initialiserGeneration(meta, control.value, contexte);
+      this.etats.set(champVue.name, etat);
+      if (valeur !== undefined && control.value !== valeur) {
+        control.setValue(valeur, { emitEvent: false });
+      }
+    }
+  }
+
+  signalerSaisie(name: string, valeur: unknown): void {
+    const etat = this.etats.get(name);
+    if (etat) {
+      this.etats.set(name, etatApresSaisieGeneree(etat, valeur));
+    }
+  }
+
+  appliquer(
+    form: FormRecordChamps,
+    metaDe: (name: string) => ChampMeta,
+    contexte: ContexteGeneration,
+  ): void {
+    for (const [name, etat] of this.etats) {
+      const control = form.controls[name];
+      if (!control) continue;
+      const meta = metaDe(name);
+      const resultat = appliquerGeneration(meta, etat, control.value, contexte);
+      if (resultat.valeur !== undefined && control.value !== resultat.valeur) {
+        control.setValue(resultat.valeur);
+      }
+      this.etats.set(name, resultat.etat);
+    }
+  }
 }
