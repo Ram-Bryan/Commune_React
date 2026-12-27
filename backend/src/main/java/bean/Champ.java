@@ -2,10 +2,11 @@
  * Copie locale de bean.Champ qui remplace la classe du framework APJ au
  * déploiement (voir docs/setup.md, section « Coordonnées nulles de Logement »).
  *
- * Le mapping javaToSql d'origine ne reconnaît ni les types primitifs double /
- * float, ni les enveloppes Integer/Long/Short/Byte/Float/Double, ni
- * BigDecimal/BigInteger : ces champs n'étaient alors pas typés en "Number"
- * pour les recherches et écritures SQL. Les coordonnées nulles de Logement
+ * Le mapping javaToSql d'origine ne reconnaît que les primitifs int, float et
+ * double (via la chaîne "Double") ; il ignore les enveloppes Java
+ * (java.lang.Integer, java.lang.Double, ...) ainsi que long, short, byte,
+ * BigDecimal et BigInteger : ces champs n'étaient pas typés en "Number" pour
+ * les recherches et écritures SQL. Les coordonnées nulles de Logement
  * (Double longitude/latitude) nécessitent ce mapping complet.
  */
 package bean;
