@@ -83,6 +83,10 @@ public final class RequeteJson {
             if (valeur == null) {
                 Field field = cible.getFieldByName(spec.nom);
                 if (field != null && field.getType().isPrimitive()) {
+                    if (field.getType() == double.class) {
+                        // Un double primitif ne peut pas être null : il vaut 0.
+                        cible.setValChamp(spec.nom, Double.valueOf(0.0));
+                    }
                     continue;
                 }
             }
@@ -93,9 +97,10 @@ public final class RequeteJson {
     /**
      * Réapplique les valeurs nulles déclarées après relecture du modèle.
      *
-     * La transformation SQL du framework peut convertir certains nombres nuls
-     * en zéro ; on restitue donc les champs optionnels explicitement laissés
-     * vides par la requête.
+     * La transformation SQL du framework peut convertir certaines valeurs
+     * nulles en valeur par défaut ; on restitue donc {@code null} pour les
+     * champs non primitifs explicitement laissés vides par la requête. Un
+     * champ primitif comme {@code double} reste à {@code 0}.
      */
     public void appliquerChampsNuls(ClassMAPTable cible) throws Exception {
         for (int i = 0; i < specs.length; i++) {

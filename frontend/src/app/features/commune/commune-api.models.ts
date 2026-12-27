@@ -39,8 +39,8 @@ export interface LogementDto {
   id: string;
   idfokontany: string;
   nom: string | null;
-  longitude: number | null;
-  latitude: number | null;
+  longitude: number;
+  latitude: number;
   fokontanylib?: string;
   idcommune?: string;
   communelib?: string;
@@ -56,8 +56,8 @@ export interface OccupantLogementDto {
 export interface LogementWrite {
   idfokontany: string;
   nom?: string | null;
-  longitude?: number | null;
-  latitude?: number | null;
+  longitude?: number;
+  latitude?: number;
 }
 export type LogementPageResponse = PageResult<LogementDto>;
 
@@ -87,8 +87,8 @@ export interface PersonneDto {
   statutlib?: string;
   idlogement?: string | null;
   logementlib?: string | null;
-  longitude?: number | null;
-  latitude?: number | null;
+  longitude?: number;
+  latitude?: number;
   idfokontany?: string | null;
   fokontanylib?: string | null;
   idcommune?: string | null;
@@ -121,8 +121,8 @@ export interface ResidenceDto {
   fokontanylib?: string;
   idcommune?: string;
   communelib?: string;
-  longitude?: number | null;
-  latitude?: number | null;
+  longitude?: number;
+  latitude?: number;
   typeactelib?: string | null;
 }
 export interface ResidenceWrite {

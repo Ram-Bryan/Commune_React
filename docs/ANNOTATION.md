@@ -105,6 +105,11 @@ Types de filtre disponibles :
 | `BOOLEEN` | Filtre `true` ou `false`. | `boolean` ou `Boolean` |
 | `AUCUN` | Champ non filtrable. | — |
 
+Un champ numérique **primitif** comme `double` (par exemple `longitude` et
+`latitude` de `Logement`) ne peut pas être `null` : sa valeur par défaut est
+`0`. Un `null` JSON ou un champ absent à l'écriture est donc appliqué comme
+`0.0`, et les réponses exposent `0`.
+
 À retenir :
 
 - Pour un champ calculé uniquement lisible (libellé de vue), écrire simplement
@@ -260,12 +265,16 @@ public void controler(Connection c) throws Exception {
         throw new ValidationException(
                 "Le fokontany est obligatoire.", "idfokontany");
     }
-    if (longitude != null && (longitude < -180 || longitude > 180)) {
+    if (longitude < -180 || longitude > 180) {
         throw new ValidationException(
                 "La longitude doit être comprise entre -180 et 180.", "longitude");
     }
 }
 ```
+
+`longitude` est un `double` primitif : il vaut `0` par défaut et n'a donc pas
+besoin d'un contrôle `!= null`. Un `null` JSON ou un champ absent est appliqué
+comme `0.0` à l'écriture.
 
 L'API renvoie alors une erreur `application/problem+json` avec
 `errors: { "longitude": ["..."] }`. Les types simples (entier, date, longueur

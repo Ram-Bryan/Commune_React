@@ -609,7 +609,7 @@ describe('APJ core', () => {
     );
   });
 
-  it('déclare Logement avec un lookup Fokontany et des coordonnées nullables', () => {
+  it('déclare Logement avec un lookup Fokontany et des coordonnées numériques', () => {
     expect(logementMeta.endpoint).toBe('/apj/logements');
     expect(
       logementMeta.fields.find((champ) => champ.name === 'idfokontany')?.lookup?.resource,
@@ -619,8 +619,8 @@ describe('APJ core', () => {
         id: 'LOG001',
         idfokontany: 'FOK001',
         nom: 'Maison',
-        longitude: null,
-        latitude: null,
+        longitude: 0,
+        latitude: 0,
         occupants: [
           {
             idpersonne: 'PER001',

@@ -290,7 +290,8 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
 ### 5.10 Géographie (CRUD)
 - **COMMUNE, FOKONTANY, LOGEMENT** : création, modification, suppression. Suppression refusée avec message clair si
   l'élément est référencé (fokontany d'une commune, logement d'un fokontany, résidence d'un logement, acte).
-- `LOGEMENT.LONGITUDE` et `LATITUDE` sont des nombres (WGS84) ; les `CHECK` du schéma contrôlent les bornes.
+- `LOGEMENT.LONGITUDE` et `LATITUDE` sont des nombres (WGS84) : ce sont des `double` Java primitifs
+  (`0` par défaut, un `null` JSON étant appliqué comme `0.0`) ; les `CHECK` du schéma contrôlent les bornes.
 - `COMMUNE.GEOJSON` et `FOKONTANY.GEOJSON` : voir §6.
 
 ---

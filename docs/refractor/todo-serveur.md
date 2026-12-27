@@ -25,8 +25,9 @@ dans la couche HTTP.
   `FokontanyServlet`, `LookupServlet`, `AbstractCrudServlet`) et les chemins
   JDBC dédiés du CRUD ont été supprimés. Les lookups sont fusionnés dans
   `ApjServlet`.
-- Logement est pris en charge génériquement, avec conservation des coordonnées
-  nulles à la création et à la modification (et `NULL` en base).
+- Logement est pris en charge génériquement ; ses coordonnées `double`
+  primitives valent `0` par défaut (y compris pour un `null` JSON ou un `NULL`
+  SQL relu) à la création et à la modification.
 - Le maître/détail générique utilise `save-with-details` et la fiche renvoie
   `{ parent, details }`. Les actions déclarées côté serveur sont `valider` et
   `annuler` pour `actes`.
@@ -137,8 +138,8 @@ travaillent avec les mêmes noms.
   (les annotations des modèles, lues par `ApjRegistre`).
 - [x] Journaliser au démarrage les ressources et lookups exposés.
 - [x] Garder des adaptations spécialisées seulement quand elles répondent à un
-  besoin concret (maître/détail, coordonnées nulles), sans accepter de classe
-  ou de SQL fourni par le client.
+  besoin concret (maître/détail, validation métier de `Logement`), sans accepter
+  de classe ou de SQL fourni par le client.
 
 ### Résultat attendu
 
@@ -491,8 +492,9 @@ maître/détail rechargée.
   - [x] ligne maître/détail étrangère refusée ;
   - [x] création temporaire maître/détail validée ;
   - [x] modification maître/détail avec ajout de ligne ;
-  - [x] création Logement avec coordonnées nulles, rejet de longitude invalide,
-    lecture de la fiche et cohérence du nombre/liste d'occupants ;
+  - [x] création Logement avec coordonnées absentes/nulles ramenées à `0`,
+    rejet de longitude invalide, lecture de la fiche et cohérence du
+    nombre/liste d'occupants ;
   - [x] registre `ApjRegistre` alimenté par les annotations des modèles, sans
     `apj.resources` ;
   - [x] pagination et tri/filtres ciblés ;

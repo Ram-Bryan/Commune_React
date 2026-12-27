@@ -65,8 +65,8 @@ Le build utilise le JDK de `JAVA_HOME` (ou celui du `PATH`) : compiler et
 exécuter le backend avec le même JDK et un driver Oracle compatible.
 
 Le parcours complet de mise en place, les smoke-tests API, la fixture de refus
-de rôle, les migrations Oracle et la copie locale de `bean.Champ` (nécessaire
-aux coordonnées nulles de `Logement`) sont détaillés dans
+de rôle, les migrations Oracle et le comportement des coordonnées `double`
+primitives de `Logement` (`0` par défaut) sont détaillés dans
 [`docs/setup.md`](docs/setup.md). En résumé, sur Tomcat/Oracle local :
 
 ```bash

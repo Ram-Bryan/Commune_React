@@ -1,17 +1,15 @@
 package commune;
 
-import bean.ClassMAPTable;
 import bean.CGenUtil;
+import bean.ClassMAPTable;
 import bean.ValidationException;
 import commune.api.annotation.ApjChamp;
 import commune.api.annotation.ApjLookup;
-import commune.api.registre.TypeFiltre;
 import commune.api.annotation.ApjRelation;
 import commune.api.annotation.ApjRessource;
-import historique.MapHistorique;
+import commune.api.registre.TypeFiltre;
+
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.Types;
 
 @ApjRessource(nom = "logements", lecture = LogementLib.class)
 @ApjLookup(nom = "logements", recherche = "nom", libelles = {"nom"}, valeur = "id")
@@ -40,10 +38,10 @@ public class Logement extends ClassMAPTable {
     private String nom;
 
     @ApjChamp(ecriture = true)
-    private Double longitude;
+    private double longitude;
 
     @ApjChamp(ecriture = true)
-    private Double latitude;
+    private double latitude;
 
     public Logement() throws Exception {
         this.setNomTable("logement");
@@ -96,101 +94,34 @@ public class Logement extends ClassMAPTable {
     }
 
     public void setNom(String nom) {
-        this.nom = nom;
+        if (nom == null) {
+            this.nom = null;
+            return;
+        }
+        String valeur = nom.trim();
+        this.nom = valeur.isEmpty() ? null : valeur;
     }
 
-    public Double getLongitude() {
+    public double getLongitude() {
         return longitude;
     }
 
-    public void setLongitude(Double longitude) {
+    public void setLongitude(double longitude) {
         this.longitude = longitude;
     }
 
-    public Double getLatitude() {
+    public double getLatitude() {
         return latitude;
     }
 
-    public void setLatitude(Double latitude) {
+    public void setLatitude(double latitude) {
         this.latitude = latitude;
-    }
-
-    @Override
-    public ClassMAPTable createObject(String refUser, Connection c) throws Exception {
-        controler(c);
-        if (id == null || id.trim().isEmpty() || "0".equals(id)) {
-            construirePK(c);
-        }
-        try (PreparedStatement statement = c.prepareStatement(
-                "INSERT INTO logement (id, idfokontany, nom, longitude, latitude) "
-                        + "VALUES (?, ?, ?, ?, ?)")) {
-            statement.setString(1, id);
-            statement.setString(2, idfokontany);
-            if (nom == null || nom.trim().isEmpty()) {
-                statement.setNull(3, Types.VARCHAR);
-            } else {
-                statement.setString(3, nom.trim());
-            }
-            if (longitude == null) {
-                statement.setNull(4, Types.NUMERIC);
-            } else {
-                statement.setDouble(4, longitude.doubleValue());
-            }
-            if (latitude == null) {
-                statement.setNull(5, Types.NUMERIC);
-            } else {
-                statement.setDouble(5, latitude.doubleValue());
-            }
-            if (statement.executeUpdate() != 1) {
-                throw new Exception("Erreur insertion dans la table logement.");
-            }
-        }
-        enregistrerHistorique("Insertion", refUser, c);
-        return this;
     }
 
     @Override
     public int updateObject(String refUser, Connection c) throws Exception {
         controler(c);
-        try (PreparedStatement statement = c.prepareStatement(
-                "UPDATE logement SET idfokontany = ?, nom = ?, longitude = ?, latitude = ? "
-                        + "WHERE id = ?")) {
-            statement.setString(1, idfokontany);
-            if (nom == null || nom.trim().isEmpty()) {
-                statement.setNull(2, Types.VARCHAR);
-            } else {
-                statement.setString(2, nom.trim());
-            }
-            if (longitude == null) {
-                statement.setNull(3, Types.NUMERIC);
-            } else {
-                statement.setDouble(3, longitude.doubleValue());
-            }
-            if (latitude == null) {
-                statement.setNull(4, Types.NUMERIC);
-            } else {
-                statement.setDouble(4, latitude.doubleValue());
-            }
-            statement.setString(5, id);
-            int resultat = statement.executeUpdate();
-            if (resultat == 1) {
-                enregistrerHistorique("Modification", refUser, c);
-            }
-            return resultat;
-        }
-    }
-
-    private void enregistrerHistorique(String action, String refUser, Connection c)
-            throws Exception {
-        String utilisateur = refUser == null ? "0" : refUser;
-        int separateur = utilisateur.indexOf('/');
-        if (separateur >= 0) {
-            utilisateur = utilisateur.substring(0, separateur);
-        }
-        MapHistorique historique = new MapHistorique(
-                getNomTable(), action + " par " + utilisateur, utilisateur, id, c);
-        historique.setObjet(getClassName());
-        historique.insertToTable(c);
+        return super.updateObject(refUser, c);
     }
 
     @Override
@@ -199,13 +130,11 @@ public class Logement extends ClassMAPTable {
             throw new ValidationException(
                     "Le fokontany est obligatoire.", "idfokontany");
         }
-        if (longitude != null && (longitude.doubleValue() < -180
-                || longitude.doubleValue() > 180)) {
+        if (longitude < -180 || longitude > 180) {
             throw new ValidationException(
                     "La longitude doit être comprise entre -180 et 180.", "longitude");
         }
-        if (latitude != null && (latitude.doubleValue() < -90
-                || latitude.doubleValue() > 90)) {
+        if (latitude < -90 || latitude > 90) {
             throw new ValidationException(
                     "La latitude doit être comprise entre -90 et 90.", "latitude");
         }

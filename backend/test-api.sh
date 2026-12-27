@@ -930,7 +930,7 @@ else
   echo "SKIP: action valider réussie, traces et nettoyage SQL (définir APJ_TEST_ORACLE_CONTAINER=oracle)"
 fi
 
-# --- Logement : lecture, filtres, coordonnées nulles, refus de rôle --------
+# --- Logement : lecture, filtres, coordonnées 0 par défaut, refus de rôle --
 
 http_request -b "$COOKIE" \
   -H 'Content-Type: application/json' \
@@ -951,11 +951,16 @@ value = json.load(open(sys.argv[1], encoding='utf-8'))
 identifiant = value.get("id")
 if not isinstance(identifiant, str) or not identifiant:
     raise SystemExit("Identifiant Logement absent")
-if value.get("longitude") is not None or value.get("latitude") is not None:
-    raise SystemExit("Les coordonnées Logement doivent rester nulles")
+if value.get("longitude") != 0 or value.get("latitude") != 0:
+    raise SystemExit("Les coordonnées Logement absentes/nulles doivent valoir 0")
 print(identifiant)
 PY
 )"
+if [[ "$DB_CHECK" == "1" ]]; then
+  coordonnees_creation="$(sql_scalar "SELECT CASE WHEN LONGITUDE = 0 AND LATITUDE = 0 THEN '0|0' ELSE NVL(TO_CHAR(LONGITUDE),'NULL') || '|' || NVL(TO_CHAR(LATITUDE),'NULL') END FROM LOGEMENT WHERE ID='$logement_id';")"
+  [[ "$coordonnees_creation" == "0|0" ]] ||
+    fail "Coordonnées Logement créées en base : 0|0 attendu, trouvé '$coordonnees_creation'"
+fi
 
 http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/logements/$logement_id"
 [[ "$HTTP_CODE" == "200" ]] ||
@@ -1097,8 +1102,8 @@ import sys
 value = json.load(open(sys.argv[1], encoding='utf-8'))
 if value.get("nom") != "Logement denied modifie":
     raise SystemExit("Modification Logement autorisée non appliquée")
-if value.get("longitude") is not None or value.get("latitude") is not None:
-    raise SystemExit("Coordonnées nulles non préservées pour le rôle de test")
+if value.get("longitude") != 0 or value.get("latitude") != 0:
+    raise SystemExit("Les coordonnées à 0 doivent être préservées pour le rôle de test")
 PY
   if [[ "$DB_CHECK" == "1" ]]; then
     assert_history "$denied_logement_id" "Insertion" "commune.Logement" \
@@ -1171,8 +1176,8 @@ import sys
 value = json.load(open(sys.argv[1], encoding='utf-8'))
 if value.get("nom") != "Logement test API modifie temporairement":
     raise SystemExit("Modification Logement impossible")
-if value.get("longitude") is not None or value.get("latitude") is not None:
-    raise SystemExit("La modification doit préserver les coordonnées nulles")
+if value.get("longitude") != 0 or value.get("latitude") != 0:
+    raise SystemExit("La modification doit laisser les coordonnées nulles à 0")
 PY
 # Relire la fiche : le nom modifié est exposé.
 http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/logements/$logement_id"
@@ -1187,9 +1192,9 @@ if value.get("nom") != "Logement test API modifie temporairement":
     raise SystemExit("Modification Logement impossible")
 PY
 if [[ "$DB_CHECK" == "1" ]]; then
-  coordonnees="$(sql_scalar "SELECT NVL(TO_CHAR(LONGITUDE),'NULL') || '|' || NVL(TO_CHAR(LATITUDE),'NULL') FROM LOGEMENT WHERE ID='$logement_id';")"
-  [[ "$coordonnees" == "NULL|NULL" ]] ||
-    fail "Coordonnées Logement en base : NULL|NULL attendu, trouvé '$coordonnees'"
+  coordonnees="$(sql_scalar "SELECT CASE WHEN LONGITUDE = 0 AND LATITUDE = 0 THEN '0|0' ELSE NVL(TO_CHAR(LONGITUDE),'NULL') || '|' || NVL(TO_CHAR(LATITUDE),'NULL') END FROM LOGEMENT WHERE ID='$logement_id';")"
+  [[ "$coordonnees" == "0|0" ]] ||
+    fail "Coordonnées Logement en base : 0|0 attendu, trouvé '$coordonnees'"
 fi
 if [[ "$DB_CHECK" == "1" ]]; then
   assert_history "$logement_id" "Insertion" "commune.Logement" "Trace insertion Logement"

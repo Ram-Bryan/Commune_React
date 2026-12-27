@@ -193,18 +193,18 @@ baseline, sans modifier les données de démonstration. Le script utilise
 SQL*Plus local s'il est présent, sinon `docker exec` dans le conteneur Oracle
 `oracle` configurable par `APJ_ORACLE_CONTAINER`.
 
-## Coordonnées nulles de Logement
+## Coordonnées de Logement (`double` primitif)
 
-`backend/src/main/java/bean/Champ.java` est une copie locale qui remplace la
-classe `bean.Champ` du framework APJ dans le WAR. Son `javaToSql()` déclare en
-type `Number` tous les types numériques Java (primitifs et enveloppes, `double`
-/ `Double`, `BigDecimal`, `BigInteger`) afin que les coordonnées `Double`
-nullables de `Logement` fonctionnent dans les recherches et écritures SQL
-génériques. La création et la modification acceptent `null` et enregistrent
-`NULL` en base ; les réponses de ces opérations renvoient `null`. La lecture SQL
-générique APJ (`CGenUtil`) convertit les nombres `NULL` en `0.0`, aussi les
-smoke-tests vérifient-ils le `NULL` réel en base via les contrôles Oracle
-optionnels. Ne supprimer cette copie que si le mapping est corrigé en amont.
+`Logement.longitude` et `Logement.latitude` sont des `double` Java primitifs :
+un `double` ne peut pas être `null` et vaut `0` par défaut. Il n'y a plus de
+copie locale de `bean/Champ.java` : le mapping standard du framework APJ gère
+ces champs numériques dans les recherches et écritures SQL génériques.
+
+L'API applique `0.0` lorsqu'une coordonnée est absente ou vaut `null` dans le
+JSON de création ou de modification ; les réponses renvoient `0` et la base
+enregistre `0`. Un `NULL` SQL éventuellement relu par le framework devient
+`0.0`. Les smoke-tests vérifient les coordonnées à `0` dans les réponses et,
+avec les contrôles Oracle optionnels, dans la table `LOGEMENT`.
 
 ## Démarrer et tester le frontend
 

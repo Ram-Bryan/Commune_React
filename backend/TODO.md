@@ -75,7 +75,8 @@ modèles et la façade APJ.
   - Le CRUD générique, le maître/détail et les actions `valider`/`annuler`
     utilisent `ApjRestService`, les modèles et `UserEJB` dans une transaction.
   - Logement est servi par le chemin générique, sans requête JDBC dédiée ; les
-    coordonnées nulles sont préservées à la création et à la modification.
+    coordonnées `double` primitives valent `0` par défaut (y compris pour un
+    `null` JSON) à la création et à la modification.
   - La suppression générique passe par `UserEJB.deleteObject` et respecte les
     contrôles de droit et `controlerDelete`.
   - [x] Les refus explicites de rôle remontent en `403`.
@@ -122,8 +123,8 @@ modèles et la façade APJ.
 - [x] **Exposer le CRUD REST des logements** (`backend-logement-api`;
   dépend de `backend-fokontany-api`, `backend-contract-decisions`,
   `backend-auth-json` et `backend-apj-rest-integration`)
-  - Le CRUD, le filtre Fokontany, les occupants et les coordonnées nullables
-    sont implémentés.
+  - Le CRUD, le filtre Fokontany, les occupants et les coordonnées `double`
+    primitives (`0` par défaut) sont implémentés.
   - [x] Compléter les tests de références et de suppression d'un logement
     utilisé (Acte lié et données de démonstration → `409`, traces et
     suppression contrôlées).
