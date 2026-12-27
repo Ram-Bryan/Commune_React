@@ -148,7 +148,7 @@ public class DashboardLib extends ClassMAPTable {
         for (DashboardLib candidat : liste) {
             String candidateKey;
             if (date != null) candidateKey = String.valueOf(candidat.jour);
-            else if (code != null) candidateKey = code;
+            else if (code != null) candidateKey = candidat.idtypeacte;
             else candidateKey = candidat.idcommune;
             if (cle.equals(candidateKey)) {
                 destination = candidat;

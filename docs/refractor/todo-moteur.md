@@ -6,9 +6,16 @@
 > Les lookups, les actions, le formulaire maître / détail et la liste liée de
 > la fiche Logement sont implémentés. Les anciennes pages, routes, le moteur
 > mort et le mock API ont été supprimés. Le build Angular et les tests du core
-> passent (`npm test -- --watch=false` : 16/16, vérifié le 27/12/2026) ; il
-> reste à compléter la couverture de quelques cas ciblés et à décider des
-> écrans spécialisés hors périmètre MVP.
+> passent (`npm test` : 21/21, vérifié le 27/12/2026 ; `npm run build` OK).
+> Côté backend, les catalogues, personnes, résidences/mariages,
+> l'enrichissement `points` et `GET /api/v1/apj/dashboard` sont prêts, mais les
+> écrans frontend correspondants, la carte et le tableau de bord restent à
+> construire.
+>
+> Ce document couvre le moteur Angular générique et la migration des écrans
+> standards. Le suivi détaillé des écrans métier frontend se trouve dans
+> [`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md) et
+> celui du backend dans [`todo-serveur.md`](todo-serveur.md).
 
 ## Objectif
 
@@ -160,8 +167,12 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
   - sans être redéclaré dans la ressource.
 - [x] Permettre à une fiche générique d'afficher des listes liées configurables
   (ex. occupants actuels du Logement).
-- [x] Aligner les noms de ressources frontend avec le registre serveur
-  (`communes`, `fokontany`, `logements`, `actes`).
+- [x] Aligner les noms de ressources frontend avec le registre serveur pour
+  les écrans existants (`communes`, `fokontany`, `logements`, `actes`,
+  `acte-personne`). Les autres ressources backend (`sexes`, `personnes`,
+  `residences`, `mariages`, `types-actes`, `types-actes-champs`,
+  `types-actes-necessaires`) sont déjà exposées et typées dans
+  `commune-api.models.ts`, mais leurs `ResourceMeta` et écrans restent à créer.
 
 ### Résultat attendu
 
@@ -261,7 +272,7 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
   - [x] formulaire avec erreur par champ ;
   - [x] action Supprimer avec confirmation.
 - [x] Exécuter les tests du core après les dernières modifications :
-  `npm test -- --watch=false` passe (16/16 tests, vérifié le 27/12/2026).
+  `npm test` passe (21/21 tests, vérifié le 27/12/2026).
 
 ### Résultat attendu
 
@@ -441,7 +452,9 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
   `/apj/erreur`.
 - [x] Alimenter le menu et les fils d’Ariane depuis le registre des
   ressources listables.
-- [ ] dashboard, carte et autres écrans spécialisés (à construire si requis).
+- [ ] dashboard (`GET /api/v1/apj/dashboard` prêt côté backend), carte
+  (enrichissement `points` prêt sur communes/fokontany/logements) et autres
+  écrans spécialisés (à construire si requis).
 - [x] Gérer les erreurs de route :
   - [x] ressource inconnue ;
   - [x] action non autorisée ;
@@ -541,8 +554,7 @@ retour à la fiche après modification réelle restent à compléter.
   - [ ] vérifier le retour à la fiche après modification réelle.
 - [x] Lancer les tests avant et après chaque étape :
   - [x] `npm run build` passe ;
-  - [x] `npm test -- --watch=false` passe (16/16 tests, vérifié le
-    27/12/2026).
+  - [x] `npm test` passe (21/21 tests, vérifié le 27/12/2026).
 
 ### Résultat attendu
 
@@ -560,8 +572,8 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
   spécialisés futurs pourront avoir des routes explicites si nécessaire.
 - [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
 - [ ] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
-- [x] Les tests frontend actuels passent (`npm test -- --watch=false` :
-  16/16, vérifié le 27/12/2026).
+- [x] Les tests frontend actuels passent (`npm test` : 21/21, vérifié le
+  27/12/2026).
 - [x] Le build frontend (`npm run build`) passe après le nettoyage.
 - [x] Les routes et endpoints anciens encore utiles ont été retirés du
   frontend et du backend.
@@ -580,3 +592,22 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
 - [ ] actions en masse, export, traduction, cache avancé.
 
 Ces points restent en Priorité 3.
+
+---
+
+## Après le moteur — écrans métier restant à ajouter
+
+Le moteur générique est prêt à les porter ; le suivi détaillé est dans
+[`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md).
+En résumé :
+
+- [ ] `ResourceMeta` et écrans pour `sexes`, `types-actes`,
+  `types-actes-champs`, `types-actes-necessaires`, `personnes`, `residences`
+  et `mariages` (les ressources backend et les types TypeScript existent) ;
+- [ ] saisie d'acte dynamique pilotée par `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
+  `TYPE_ACTE_NECESSAIRE`, avec les actions `valider` / `annuler` ;
+- [ ] fiche/affichage des `points` et création géographique avec Leaflet
+  (prérequis : contrat d'écriture `geojson` pour Commune/Fokontany) ;
+- [ ] écran du tableau de bord consommant `GET /api/v1/apj/dashboard` ;
+- [ ] parcours métier spécialisés (naissance, décès, mariage/divorce,
+  déménagement, CIN, certification/légalisation).

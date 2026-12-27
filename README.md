@@ -101,7 +101,7 @@ backend/
 frontend/
 ├── src/app/                   # core/affichage, core/api, features/commune
 ├── angular.json / proxy.conf.json
-└── CHECKLIST-MIGRATION.md
+└── todo-frontend-projet.md
 api/
 └── POINTS-A-VALIDER-BACKEND.md
 sql/

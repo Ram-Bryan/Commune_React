@@ -13,6 +13,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import constante.ConstanteEtat;
+import commune.DashboardLib;
+import commune.utils.GeoJsonService;
 import commune.api.auth.SessionApj;
 import commune.api.error.ApiException;
 import commune.api.json.RequeteJson;
@@ -42,6 +44,7 @@ import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -65,7 +68,7 @@ public class ApjServlet extends HttpServlet {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping()
             .serializeNulls().create();
     private static final int[] TAILLES_PAGE = new int[]{25, 50, 100, 200};
-    private static final String PATTERN_ID = "[A-Za-z0-9-]{1,128}";
+    private static final String PATTERN_ID = "[A-Za-z0-9_-]{1,128}";
     private static final int LONGUEUR_MAX_RECHERCHE = 100;
     private static final int LIMITE_DEFAUT = 20;
     private static final int LIMITE_MAX = 100;
@@ -118,6 +121,10 @@ public class ApjServlet extends HttpServlet {
             req.setCharacterEncoding("UTF-8");
             UserEJBBean utilisateur = SessionApj.exiger(req);
             Route route = lireRoute(req);
+            if (route.dashboard) {
+                executerDashboard(req, resp, utilisateur, contexte);
+                return;
+            }
             if (route.lookup) {
                 executerLookup(req, resp, utilisateur, route, contexte);
                 return;
@@ -265,6 +272,9 @@ public class ApjServlet extends HttpServlet {
         }
         if (segments.length > 4) {
             throw ApiException.introuvable("Route APJ inconnue.");
+        }
+        if (segments.length == 1 && "dashboard".equals(segments[0])) {
+            return Route.dashboard();
         }
         String resource = segments[0];
         if (segments.length == 1) {
@@ -490,7 +500,10 @@ public class ApjServlet extends HttpServlet {
             JsonArray rows = new JsonArray();
             List<ClassMAPTable> lignes = resultat.getRows();
             for (int i = 0; i < lignes.size(); i++) {
-                rows.add(RequeteJson.versJson(lignes.get(i), resource.champsLecture));
+                ClassMAPTable ligne = lignes.get(i);
+                JsonObject ligneJson = RequeteJson.versJson(ligne, resource.champsLecture);
+                GeoJsonService.ajouterPoints(connection, ligne, ligneJson);
+                rows.add(ligneJson);
             }
             body = new JsonObject();
             body.add("rows", rows);
@@ -711,7 +724,7 @@ public class ApjServlet extends HttpServlet {
         contexte.operation = Operation.CREATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modele = ApjRegistre.instancier(resource.classeModele);
-        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modele);
+        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modele, true);
         body.verifier();
         body.appliquer(modele);
         ApjRestService service = new ApjRestService(utilisateur);
@@ -732,6 +745,7 @@ public class ApjServlet extends HttpServlet {
             }
             body.appliquerChampsNuls(lecture);
             json = RequeteJson.versJson(lecture, resource.champsLecture);
+            GeoJsonService.ajouterPoints(connection, lecture, json);
             service.validerTransaction(connection);
         } catch (Exception e) {
             service.annulerTransaction(connection);
@@ -751,7 +765,7 @@ public class ApjServlet extends HttpServlet {
         contexte.operation = Operation.MODIFICATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modeleReference = ApjRegistre.instancier(resource.classeModele);
-        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modeleReference);
+        RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modeleReference, false);
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
         JsonObject json;
@@ -772,6 +786,7 @@ public class ApjServlet extends HttpServlet {
             }
             body.appliquerChampsNuls(lecture);
             json = RequeteJson.versJson(lecture, resource.champsLecture);
+            GeoJsonService.ajouterPoints(connection, lecture, json);
             service.validerTransaction(connection);
         } catch (Exception e) {
             service.annulerTransaction(connection);
@@ -871,7 +886,7 @@ public class ApjServlet extends HttpServlet {
         String liaison = liaisonMasterDetail(resource, enfant);
         ClassMAPTable modeleParentRef = ApjRegistre.instancier(resource.classeModele);
         RequeteJson parentBody = new RequeteJson(
-                parentJson, resource.champsEcriture, modeleParentRef);
+                parentJson, resource.champsEcriture, modeleParentRef, "", id == null);
 
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
@@ -1036,6 +1051,7 @@ public class ApjServlet extends HttpServlet {
             overlay.appliquerChampsNuls(lecture);
         }
         JsonObject parentJson = RequeteJson.versJson(lecture, resource.champsLecture);
+        GeoJsonService.ajouterPoints(connection, lecture, parentJson);
         if (resource.detailEnfant != null) {
             JsonArray details = lireDetails(service, connection, resource, id);
             JsonObject body = new JsonObject();
@@ -1063,8 +1079,11 @@ public class ApjServlet extends HttpServlet {
         if (objets != null) {
             for (int i = 0; i < objets.length; i++) {
                 if (objets[i] instanceof ClassMAPTable) {
-                    details.add(RequeteJson.versJson(
-                            (ClassMAPTable) objets[i], enfant.champsLecture));
+                    ClassMAPTable objet = (ClassMAPTable) objets[i];
+                    JsonObject detail = RequeteJson.versJson(
+                            objet, enfant.champsLecture);
+                    GeoJsonService.ajouterPoints(connection, objet, detail);
+                    details.add(detail);
                 }
             }
         }
@@ -1081,8 +1100,11 @@ public class ApjServlet extends HttpServlet {
         if (objets != null) {
             for (int i = 0; i < objets.length; i++) {
                 if (objets[i] instanceof ClassMAPTable) {
-                    resultat.add(RequeteJson.versJson(
-                            (ClassMAPTable) objets[i], relation.champsLecture));
+                    ClassMAPTable objet = (ClassMAPTable) objets[i];
+                    JsonObject ligne = RequeteJson.versJson(
+                            objet, relation.champsLecture);
+                    GeoJsonService.ajouterPoints(connection, objet, ligne);
+                    resultat.add(ligne);
                 }
             }
         }
@@ -1166,7 +1188,7 @@ public class ApjServlet extends HttpServlet {
             LinkedHashMap<String, LigneDetail> sources) throws Exception {
         ChampEcriture[] specs =
                 new ChampEcriture[enfant.champsEcriture.length + 1];
-        specs[0] = new ChampEcriture("id", true, 128);
+        specs[0] = new ChampEcriture("id", true, 128, false);
         for (int i = 0; i < enfant.champsEcriture.length; i++) {
             specs[i + 1] = enfant.champsEcriture[i];
         }
@@ -1179,7 +1201,7 @@ public class ApjServlet extends HttpServlet {
                         "Chaque ligne modifiée doit être un objet JSON.");
             }
             RequeteJson ligneBody = new RequeteJson(
-                    element.getAsJsonObject(), specs, modeleRef, source.prefixe());
+                    element.getAsJsonObject(), specs, modeleRef, source.prefixe(), false);
             ligneBody.verifier();
             String id = ligneBody.valeurTexte("id");
             if (id == null || !id.matches(PATTERN_ID)) {
@@ -1370,6 +1392,195 @@ public class ApjServlet extends HttpServlet {
                         "Le corps de la requête doit être un objet JSON.");
             }
             return element.getAsJsonObject();
+        }
+    }
+
+    private void executerDashboard(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Contexte contexte) throws Exception {
+        contexte.operation = Operation.LECTURE;
+        if (!"GET".equals(req.getMethod())) {
+            resp.setHeader("Allow", "GET");
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        ParametresDashboard parametres = lireParametresDashboard(req);
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject body;
+        try {
+            connection = service.ouvrir();
+            DashboardLib dashboard = new DashboardLib()
+                    .charger(connection, parametres.du, parametres.au, parametres.ordre);
+            body = serialiserDashboard(dashboard);
+            service.validerTransaction(connection);
+        } catch (Exception e) {
+            service.annulerTransaction(connection);
+            throw e;
+        } finally {
+            service.fermer(connection);
+        }
+        ecrireJson(resp, HttpServletResponse.SC_OK, body);
+    }
+
+    private static ParametresDashboard lireParametresDashboard(HttpServletRequest req)
+            throws ApiException {
+        Map<String, List<String>> errors = new LinkedHashMap<String, List<String>>();
+        String duBrut = null;
+        String auBrut = null;
+        String ordreBrut = null;
+        boolean duRecu = false;
+        boolean auRecu = false;
+        boolean ordreRecu = false;
+
+        Iterator<Map.Entry<String, String[]>> it =
+                req.getParameterMap().entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, String[]> parametre = it.next();
+            String nom = parametre.getKey();
+            String[] valeurs = parametre.getValue();
+            if (!"du".equals(nom) && !"au".equals(nom) && !"ordre".equals(nom)) {
+                ajouterErreurDashboard(errors, nom,
+                        "Le paramètre \"" + nom + "\" n'est pas autorisé.");
+                continue;
+            }
+            if (valeurs == null || valeurs.length != 1) {
+                ajouterErreurDashboard(errors, nom,
+                        "Le paramètre \"" + nom + "\" doit être fourni une seule fois.");
+                continue;
+            }
+            if ("du".equals(nom)) {
+                duRecu = true;
+                duBrut = valeurs[0];
+            } else if ("au".equals(nom)) {
+                auRecu = true;
+                auBrut = valeurs[0];
+            } else {
+                ordreRecu = true;
+                ordreBrut = valeurs[0];
+            }
+        }
+
+        LocalDate du = null;
+        LocalDate au = null;
+        if (!duRecu) {
+            ajouterErreurDashboard(errors, "du",
+                    "Le paramètre du est obligatoire.");
+        } else if (!errors.containsKey("du")) {
+            du = lireDateDashboard("du", duBrut, errors);
+        }
+        if (!auRecu) {
+            ajouterErreurDashboard(errors, "au",
+                    "Le paramètre au est obligatoire.");
+        } else if (!errors.containsKey("au")) {
+            au = lireDateDashboard("au", auBrut, errors);
+        }
+        if (du != null && au != null && du.isAfter(au)) {
+            ajouterErreurDashboard(errors, "au",
+                    "Le paramètre au doit être supérieur ou égal à du.");
+        }
+
+        String ordre = "DESC";
+        if (ordreRecu && !errors.containsKey("ordre")) {
+            String valeur = ordreBrut == null ? "" : ordreBrut.trim()
+                    .toUpperCase(Locale.ROOT);
+            if ("ASC".equals(valeur) || "DESC".equals(valeur)) {
+                ordre = valeur;
+            } else {
+                ajouterErreurDashboard(errors, "ordre",
+                        "Le paramètre ordre doit valoir ASC ou DESC.");
+            }
+        }
+
+        if (!errors.isEmpty()) {
+            throw ApiException.validation(errors);
+        }
+        return new ParametresDashboard(Date.valueOf(du), Date.valueOf(au), ordre);
+    }
+
+    private static LocalDate lireDateDashboard(String champ, String valeur,
+            Map<String, List<String>> errors) {
+        String texte = valeur == null ? "" : valeur.trim();
+        if (texte.isEmpty()) {
+            ajouterErreurDashboard(errors, champ,
+                    "Le paramètre " + champ + " doit être une date ISO aaaa-mm-jj.");
+            return null;
+        }
+        try {
+            return LocalDate.parse(texte);
+        } catch (DateTimeParseException e) {
+            ajouterErreurDashboard(errors, champ,
+                    "Le paramètre " + champ + " doit être une date ISO aaaa-mm-jj.");
+            return null;
+        }
+    }
+
+    private static void ajouterErreurDashboard(Map<String, List<String>> errors,
+            String champ, String message) {
+        String cle = champ == null || champ.trim().isEmpty() ? "global" : champ;
+        List<String> messages = errors.get(cle);
+        if (messages == null) {
+            messages = new ArrayList<String>();
+            errors.put(cle, messages);
+        }
+        messages.add(message);
+    }
+
+    private static JsonObject serialiserDashboard(DashboardLib dashboard) {
+        JsonObject json = new JsonObject();
+        json.addProperty("libelle", dashboard.getLibelle());
+        json.addProperty("du", dateIso(dashboard.getDu()));
+        json.addProperty("au", dateIso(dashboard.getAu()));
+        json.addProperty("totalActes", dashboard.getTotalActes());
+        json.addProperty("totalMontant", dashboard.getTotalMontant());
+        json.addProperty("montantMoyen", dashboard.getMontantMoyen());
+
+        JsonArray parJour = new JsonArray();
+        for (DashboardLib ligne : dashboard.getParJour()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("jour", dateIso(ligne.getJour()));
+            item.addProperty("nb", ligne.getNb());
+            item.addProperty("montant", ligne.getMontant());
+            parJour.add(item);
+        }
+        json.add("parJour", parJour);
+
+        JsonArray parType = new JsonArray();
+        for (DashboardLib ligne : dashboard.getParType()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("idtypeacte", ligne.getIdtypeacte());
+            item.addProperty("libelle", ligne.getLibelle());
+            item.addProperty("nb", ligne.getNb());
+            item.addProperty("montant", ligne.getMontant());
+            parType.add(item);
+        }
+        json.add("parType", parType);
+
+        JsonArray parCommune = new JsonArray();
+        for (DashboardLib ligne : dashboard.getParCommune()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("idcommune", ligne.getIdcommune());
+            item.addProperty("communelib", ligne.getCommunelib());
+            item.addProperty("libelle", ligne.getLibelle());
+            item.addProperty("nb", ligne.getNb());
+            item.addProperty("montant", ligne.getMontant());
+            parCommune.add(item);
+        }
+        json.add("parCommune", parCommune);
+        return json;
+    }
+
+    private static String dateIso(Date date) {
+        return date == null ? null : date.toLocalDate().toString();
+    }
+
+    private static final class ParametresDashboard {
+        final Date du;
+        final Date au;
+        final String ordre;
+
+        ParametresDashboard(Date du, Date au, String ordre) {
+            this.du = du;
+            this.au = au;
+            this.ordre = ordre;
         }
     }
 

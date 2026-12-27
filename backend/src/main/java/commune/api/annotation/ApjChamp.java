@@ -22,6 +22,12 @@ public @interface ApjChamp {
 
     boolean obligatoire() default false;
 
+    /**
+     * Le champ n'est accepté qu'à la création ; il est refusé en modification
+     * et ignoré lorsqu'il est absent d'un payload de modification.
+     */
+    boolean creationSeule() default false;
+
     int longueurMax() default 0;
 
     boolean tri() default false;

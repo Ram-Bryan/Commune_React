@@ -1,0 +1,205 @@
+# Todo frontend du projet — Écrans métier
+
+> État actualisé au 27/12/2026 : le moteur Angular générique et l'API
+> `/api/v1/apj/*` sont prêts. Ce document ne décrit que les écrans et
+> configurations frontend restants, ainsi que les écarts à corriger pour un
+> frontend propre. Le moteur est suivi dans
+> [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
+> backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
+> Vérifications de référence : `npm test` (21/21) et `npm run build` OK.
+
+## Objectif
+
+Couvrir les écrans de [`docs/projet.md`](../docs/projet.md) §7 avec le moteur
+générique APJ, sans recréer de logique HTTP dans les pages :
+
+- CRUD de toutes les ressources ;
+- saisie d'acte pilotée par les tables `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
+  `TYPE_ACTE_NECESSAIRE` ;
+- création et affichage géographiques avec Leaflet ;
+- tableau de bord des recettes.
+
+## Ordre de travail
+
+| Ordre | Étape | Sujet |
+|---|---|---|
+| 1 | Étape 1 | Nettoyer et compléter la base frontend |
+| 2 | Étape 2 | CRUD de toutes les ressources |
+| 3 | Étape 3 | Saisie d'acte pilotée par les tables `TYPE_ACTE*` |
+| 4 | Étape 4 | Géographie et Leaflet |
+| 5 | Étape 5 | Tableau de bord |
+| 6 | Étape 6 | Tests et recette |
+
+---
+
+## État actuel — écarts à corriger
+
+- **Ressources incomplètes** : seules 5 `ResourceMeta` sont enregistrées dans
+  `app.config.ts` (`communes`, `fokontany`, `logements`, `actes`,
+  `acte-personne`). Les 7 autres ressources exposées par le backend n'ont ni
+  configuration ni écrans : `sexes`, `types-actes`, `types-actes-champs`,
+  `types-actes-necessaires`, `personnes`, `residences`, `mariages`. Leurs DTO
+  existent déjà dans `commune-api.models.ts`.
+- **Saisie d'acte figée** : `acte.meta.ts` déclare tous les champs en dur. Elle
+  ne lit ni `TYPE_ACTE_CHAMP` ni `TYPE_ACTE_NECESSAIRE` : les champs
+  spécifiques ne sont pas filtrés/obligatoires selon le type, le nombre de
+  personnes n'est pas adapté à `personnesmin` / `personnesmax`, et les actes
+  requis ne sont pas présentés. La fiche acte n'a pas les actions `valider` /
+  `annuler` et n'affiche pas tous les champs utiles (montant, état, date
+  d'événement, logement, libellés).
+- **Géographie absente** : aucune dépendance Leaflet ni composant carte ; les
+  `points` renvoyés par l'API ne sont jamais affichés. Les formulaires Commune
+  et Fokontany ne gèrent pas de polygone et Logement n'a pas de sélection sur
+  carte. Côté backend, `geojson` reste exclu du CRUD générique : l'écriture des
+  polygones Commune/Fokontany demande d'abord un contrat d'écriture dédié.
+- **Tableau de bord absent** : pas de type TypeScript pour la réponse, pas de
+  service, pas de route ni d'écran ; `GET /api/v1/apj/dashboard` n'est jamais
+  appelé.
+- **Navigation et coquille** : le menu est une seule liste plate « Ressources »
+  dans l'ordre du registre ; il n'y a ni entrée Carte/Tableau de bord, ni
+  regroupement ou ordre métier. Le fil d'Ariane et la redirection d'accueil ne
+  comprennent que `/apj/:resource...`.
+- **Dette légère** : tous les DTO sont dans un seul fichier, les colonnes
+  `_LIB` et `points` ne sont pas exploitées partout, et les tests ne couvrent
+  pas encore les écrans à créer.
+
+---
+
+## Étape 1 — Nettoyer et compléter la base frontend
+
+- [ ] Enregistrer dans `app.config.ts` les `ResourceMeta` de toutes les
+  ressources exposées par le backend (les 5 existantes + les 7 manquantes).
+- [ ] Organiser le menu par groupes métier (Géographie, Actes, Personnes et
+  familles, Référentiels, Tableau de bord) avec un ordre explicite, et ajouter
+  les entrées Carte et Tableau de bord.
+- [ ] Adapter le fil d'Ariane, la redirection d'accueil et le guard pour les
+  routes dédiées (`/dashboard`, `/carte`), sans casser `/apj/:resource...`.
+- [ ] Ajouter les types TypeScript manquants (réponse du tableau de bord) et
+  clarifier l'organisation des modèles par ressource.
+- [ ] Compléter les fiches existantes avec les champs utiles déjà fournis par
+  l'API (`_LIB`, `points`, montant/état pour Acte, `datedeces` en lecture seule
+  pour Personne) sans dupliquer les champs dans les `ResourceMeta`.
+
+## Étape 2 — CRUD de toutes les ressources
+
+Chaque ressource doit avoir sa description unique (`fields`, recherche,
+colonnes, fiche, formulaire, actions) et réutiliser le moteur générique. Les
+lookups et erreurs serveur (`ApiProblem.errors`) sont déjà gérés par le core.
+
+- [ ] `sexes` : CRUD simple (`libelle`), suppression protégée par le serveur.
+- [ ] `types-actes` : CRUD complet ; `id` obligatoire à la création et non
+  modifiable ; `operation` en liste (`NAISSANCE`, `DECES`, `MARIAGE`, `DIVORCE`,
+  `RESIDENCE`, `CERTIFICATION`, `LEGALISATION`, `DEMENAGEMENT`, `CIN`,
+  `AUTRE`) ; `prix`, `dureevaliditemois`, `personnesmin`, `personnesmax`,
+  `ageminimum`, `ciblepossible` (0/1) ; suppression protégée.
+- [ ] `types-actes-champs` : CRUD avec lookup `types-actes` ; `nomchamp` en
+  liste (`dateevenement`, `idlogement`, `idacteprecedent`, `idactecible`,
+  `designation`) ; `obligatoire` en 0/1 ; afficher le rappel d'unicité géré par
+  le serveur.
+- [ ] `types-actes-necessaires` : CRUD avec lookups `types-actes` pour
+  `idtypemere` et `idtyperequis` ; gérer les refus serveur (même type, cycle,
+  doublon).
+- [ ] `personnes` : CRUD ; lookups `sexes`, `idpere`, `idmere` (personnes) ;
+  champs de lecture `nomcomplet`, `sexelib`, `statutlib`, logement/commune issus
+  de `PersonneLib` ; `datedeces` en lecture seule (écrite par l'acte de décès).
+- [ ] `residences` : CRUD ; lookups personne et logement ; dates de début/fin ;
+  actes liés ; fiche avec libellés personne/logement/fokontany/commune.
+- [ ] `mariages` : CRUD ; lookups des deux conjoints et des actes liés ; dates ;
+  fiche lisible.
+- [ ] Vérifier pour chaque ressource : recherche paginée, tri, fiche, création,
+  modification, suppression confirmée, messages d'erreur par champ, et aucune
+  logique HTTP dans un composant métier.
+
+## Étape 3 — Saisie d'acte pilotée par les tables `TYPE_ACTE*`
+
+- [ ] Charger la configuration du type d'acte sélectionné :
+  - `TYPE_ACTE` : libellé, `operation`, `prix`, `personnesmin`,
+    `personnesmax`, `ageminimum`, `ciblepossible` ;
+  - `TYPE_ACTE_CHAMP` (`types-actes-champs` filtré par `idtypeacte`) : champs
+    spécifiques configurés et `obligatoire` (0/1) ;
+  - `TYPE_ACTE_NECESSAIRE` (`types-actes-necessaires` filtré par `idtypemere`) :
+    actes requis, affichés à l'agent ; le serveur garde le contrôle et la
+    création des actes requis.
+- [ ] Construire le formulaire dynamiquement :
+  - n'afficher que les champs spécifiques configurés ; rendre obligatoires ceux
+    marqués `obligatoire = 1` ; masquer et nettoyer les autres ;
+  - adapter le nombre de lignes « personnes concernées » à `personnesmin` /
+    `personnesmax` (une ligne vide au départ, lignes vides ignorées, ajout
+    bloqué au maximum) ;
+  - gérer les champs communs et spécifiques : `dateevenement`,
+    `idlogement` (lookup), `idacteprecedent` et `idactecible` (lookup actes),
+    `designation` ;
+  - préremplir et contrôler selon `operation` (conjoint pour mariage/divorce,
+    parents pour naissance, famille pour déménagement, alerte divorce) et
+    afficher tarif/âge/commune ;
+  - conserver la désignation générée modifiable et le payload maître/détail
+    `save-with-details` ; le serveur reste la seule autorité sur les règles.
+- [ ] Compléter la fiche acte : tous les champs utiles, personnes concernées,
+  libellés, état, montant, actes liés/requis ; actions explicites `valider`
+  (si l'acte est créé), `annuler` et `supprimer` selon les conditions, avec
+  rechargement après succès.
+- [ ] Ajouter des tests : champs visibles/obligatoires selon le type,
+  personnes min/max, actes nécessaires, payload, actions et erreurs serveur.
+
+## Étape 4 — Géographie et Leaflet
+
+> **Prérequis backend** : `geojson` est volontairement exclu du CRUD générique
+> et seules les réponses `points` sont exposées. Avant de persister un polygone
+> Commune/Fokontany depuis Leaflet, définir et valider un contrat d'écriture
+> côté serveur (champ ou action explicite, contrôle géométrique, anneaux
+> fermés). Ne pas simuler cet enregistrement uniquement côté client.
+
+- [ ] Ajouter Leaflet 1.9.4 localement (pas de CDN), ses styles/icônes et
+  l'attribution « © OpenStreetMap contributors ».
+- [ ] Créer un composant carte réutilisable : communes d'abord, clic pour
+  afficher les fokontany, logements en marqueurs ; dessiner à partir de
+  `points` en `[latitude, longitude]`, ne rien dessiner si `points` est vide ou
+  invalide.
+- [ ] Logement : sélection du point sur carte dans le formulaire (clic ou
+  déplacement du marqueur) pour renseigner `longitude`/`latitude`, et
+  inversement ; afficher `points` sur la fiche ; attention au sentinelle `0`
+  du backend (pas de marqueur à `0,0` considéré comme une position valide).
+- [ ] Commune et Fokontany : dessin/édition de polygone dans le formulaire,
+  conversion vers des coordonnées `[longitude, latitude]` fermées ; préremplir
+  depuis `points` (seuls les anneaux extérieurs sont lus). Brancher
+  l'enregistrement après disponibilité du contrat backend ci-dessus.
+- [ ] Ajouter la carte à la navigation (page dédiée ou carte des communes) et
+  l'utiliser sur la fiche Personne pour la résidence actuelle.
+
+## Étape 5 — Tableau de bord
+
+- [ ] Ajouter les types de la réponse `GET /api/v1/apj/dashboard` :
+  `libelle` (nullable), `du`, `au`, `totalActes`, `totalMontant`,
+  `montantMoyen`, `parJour` (`jour`, `nb`, `montant`), `parType`
+  (`idtypeacte`, `libelle`, `nb`, `montant`), `parCommune` (`idcommune`,
+  `communelib`, `libelle`, `nb`, `montant`).
+- [ ] Ajouter un service qui appelle `GET /api/v1/apj/dashboard` avec `du` et
+  `au` ISO obligatoires et `ordre` (`ASC`/`DESC`), en convertissant les erreurs
+  en `ApiProblem` (400 avec erreurs `du`, `au`, `ordre`).
+- [ ] Créer la route protégée `/dashboard`, l'entrée de menu et le fil
+  d'Ariane correspondants.
+- [ ] Construire l'écran : sélection de période, tri des communes, cartes des
+  totaux (actes, montant, moyenne), détail par jour, par type et classement des
+  communes, avec états chargement, vide et erreur.
+- [ ] Ajouter les tests du service et de l'écran.
+
+## Étape 6 — Tests et recette
+
+- [ ] Ajouter les tests frontend des nouveaux écrans (métadonnées, acte
+  dynamique, carte mockée, tableau de bord) et faire passer `npm test` et
+  `npm run build`.
+- [ ] Rejouer les scénarios de [`docs/recette.md`](../docs/recette.md) avec le
+  backend connecté, y compris les erreurs de validation et les liens entre
+  écrans.
+- [ ] Vérifier l'affichage mobile/agent, la pagination, la conservation des
+  critères de recherche et les retours après enregistrement.
+- [ ] Vérifier qu'aucune règle métier n'existe uniquement côté Angular : le
+  serveur garde toujours les contrôles et les autorisations.
+
+## Hors périmètre
+
+Voir [`docs/projet.md`](../docs/projet.md) §1 et les sections « Hors périmètre »
+de `todo-moteur.md` / `todo-serveur.md` : multi-profils et circuit
+d'approbation, impression PDF, numéro officiel d'acte, `SDO_GEOMETRY`,
+annulation d'un acte déjà visé, métadonnées backend, permissions fines,
+actions en masse et export.

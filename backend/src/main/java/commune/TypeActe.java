@@ -1,19 +1,49 @@
 package commune;
 
+import bean.CGenUtil;
 import bean.ClassMAPTable;
+import bean.ValidationException;
+import commune.api.annotation.ApjChamp;
 import commune.api.annotation.ApjLookup;
-import java.sql.Connection;
+import commune.api.annotation.ApjRessource;
+import commune.api.registre.TypeFiltre;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Types;
+
+@ApjRessource(nom = "types-actes")
 @ApjLookup(nom = "types-actes", recherche = "nom", libelles = {"nom"}, valeur = "id")
 public class TypeActe extends ClassMAPTable {
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 30,
+            creationSeule = true, tri = true)
     private String id;
+
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 255,
+            tri = true, filtre = TypeFiltre.TEXTE)
     private String nom;
+
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 30,
+            filtre = TypeFiltre.SELECT)
     private String operation;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double prix;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private int dureevaliditemois;
-    private int personnesmin;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private int personnesmin = 1;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private int personnesmax;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private int ageminimum;
+
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private int ciblepossible;
 
     public TypeActe() throws Exception {
@@ -78,8 +108,8 @@ public class TypeActe extends ClassMAPTable {
         this.prix = prix;
     }
 
-    public int getDureevaliditemois() {
-        return dureevaliditemois;
+    public Integer getDureevaliditemois() {
+        return dureevaliditemois == 0 ? null : Integer.valueOf(dureevaliditemois);
     }
 
     public void setDureevaliditemois(int dureevaliditemois) {
@@ -94,16 +124,16 @@ public class TypeActe extends ClassMAPTable {
         this.personnesmin = personnesmin;
     }
 
-    public int getPersonnesmax() {
-        return personnesmax;
+    public Integer getPersonnesmax() {
+        return personnesmax == 0 ? null : Integer.valueOf(personnesmax);
     }
 
     public void setPersonnesmax(int personnesmax) {
         this.personnesmax = personnesmax;
     }
 
-    public int getAgeminimum() {
-        return ageminimum;
+    public Integer getAgeminimum() {
+        return ageminimum == 0 ? null : Integer.valueOf(ageminimum);
     }
 
     public void setAgeminimum(int ageminimum) {
@@ -120,22 +150,49 @@ public class TypeActe extends ClassMAPTable {
 
     @Override
     public void controler(Connection c) throws Exception {
-        if (nom == null || nom.trim().isEmpty()) throw new Exception("Le nom du type d'acte est obligatoire.");
+        if (nom == null || nom.trim().isEmpty()) {
+            throw new ValidationException(
+                    "Le nom du type d'acte est obligatoire.", "nom");
+        }
+        if (operation == null || operation.trim().isEmpty()) {
+            throw new ValidationException(
+                    "L'opération du type d'acte est obligatoire.", "operation");
+        }
         boolean operationConnue = false;
         for (String valeur : OPERATIONS) {
             if (valeur.equals(operation)) operationConnue = true;
         }
-        if (!operationConnue) throw new Exception("L'opération du type d'acte n'est pas reconnue.");
-        if (prix < 0) throw new Exception("Le tarif ne peut pas être négatif.");
-        if (personnesmin < 1) throw new Exception("Le nombre minimum de personnes doit être positif.");
-        if (personnesmax > 0 && personnesmax < personnesmin) {
-            throw new Exception("Le nombre maximum doit être supérieur ou égal au minimum.");
+        if (!operationConnue) {
+            throw new ValidationException(
+                    "L'opération du type d'acte n'est pas reconnue.", "operation");
         }
-        if (ageminimum < 0 || dureevaliditemois < 0) {
-            throw new Exception("L'âge minimum et la durée de validité ne peuvent pas être négatifs.");
+        if (prix < 0) {
+            throw new ValidationException(
+                    "Le tarif ne peut pas être négatif.", "prix");
+        }
+        if (dureevaliditemois < 0) {
+            throw new ValidationException(
+                    "La durée de validité ne peut pas être négative.", "dureevaliditemois");
+        }
+        if (personnesmin < 1) {
+            throw new ValidationException(
+                    "Le nombre minimum de personnes doit être positif.", "personnesmin");
+        }
+        if (personnesmax < 0) {
+            throw new ValidationException(
+                    "Le nombre maximum de personnes ne peut pas être négatif.", "personnesmax");
+        }
+        if (personnesmax > 0 && personnesmax < personnesmin) {
+            throw new ValidationException(
+                    "Le nombre maximum doit être supérieur ou égal au minimum.", "personnesmax");
+        }
+        if (ageminimum < 0) {
+            throw new ValidationException(
+                    "L'âge minimum ne peut pas être négatif.", "ageminimum");
         }
         if (ciblepossible != 0 && ciblepossible != 1) {
-            throw new Exception("Le champ cible possible doit valoir 0 ou 1.");
+            throw new ValidationException(
+                    "Le champ cible possible doit valoir 0 ou 1.", "ciblepossible");
         }
     }
 
@@ -146,20 +203,114 @@ public class TypeActe extends ClassMAPTable {
     }
 
     @Override
-    public void controlerDelete(Connection c) throws Exception {
-        Acte acte = new Acte();
-        acte.setIdtypeacte(id);
-        Acte[] actes = (Acte[]) bean.CGenUtil.rechercher(acte, null, null, c,
-                " AND idtypeacte='" + id + "'");
-        if (actes != null && actes.length > 0) throw new Exception("Ce type d'acte est déjà utilisé.");
-
-        TypeActeChamp champ = new TypeActeChamp();
-        champ.setIdtypeacte(id);
-        TypeActeChamp[] champs = (TypeActeChamp[]) bean.CGenUtil.rechercher(champ, null, null, c,
-                " AND idtypeacte='" + id + "'");
-        if (champs != null && champs.length > 0) throw new Exception("Ce type d'acte possède des champs configurés.");
+    public int insertToTable(Connection c) throws Exception {
+        if (id == null || id.trim().isEmpty() || "0".equals(id)) {
+            construirePK(c);
+        }
+        String sql = "INSERT INTO TYPE_ACTE (id, nom, operation, prix, "
+                + "dureevaliditemois, personnesmin, personnesmax, ageminimum, ciblepossible) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement stmt = c.prepareStatement(sql)) {
+            stmt.setString(1, id);
+            stmt.setString(2, nom);
+            stmt.setString(3, operation);
+            stmt.setDouble(4, prix);
+            setEntierNullable(stmt, 5, dureevaliditemois);
+            stmt.setInt(6, personnesmin);
+            setEntierNullable(stmt, 7, personnesmax);
+            setEntierNullable(stmt, 8, ageminimum);
+            stmt.setInt(9, ciblepossible);
+            int retour = stmt.executeUpdate();
+            if (retour == 0) {
+                throw new SQLException("Aucune ligne insérée dans TYPE_ACTE.");
+            }
+            return retour;
+        } catch (Exception e) {
+            if (c != null) {
+                try { c.rollback(); } catch (Exception ignored) { }
+            }
+            throw new Exception("Erreur insertion dans la table " + getNomTable()
+                    + " : " + e.getMessage(), e);
+        }
     }
 
+    @Override
+    public int updateToTable(Connection c) throws Exception {
+        String sql = "UPDATE TYPE_ACTE SET nom=?, operation=?, prix=?, "
+                + "dureevaliditemois=?, personnesmin=?, personnesmax=?, "
+                + "ageminimum=?, ciblepossible=? WHERE id=?";
+        try (PreparedStatement stmt = c.prepareStatement(sql)) {
+            stmt.setString(1, nom);
+            stmt.setString(2, operation);
+            stmt.setDouble(3, prix);
+            setEntierNullable(stmt, 4, dureevaliditemois);
+            stmt.setInt(5, personnesmin);
+            setEntierNullable(stmt, 6, personnesmax);
+            setEntierNullable(stmt, 7, ageminimum);
+            stmt.setInt(8, ciblepossible);
+            stmt.setString(9, id);
+            int retour = stmt.executeUpdate();
+            if (retour == 0) {
+                throw new SQLException("Aucune ligne mise à jour dans TYPE_ACTE.");
+            }
+            return retour;
+        } catch (Exception e) {
+            if (c != null) {
+                try { c.rollback(); } catch (Exception ignored) { }
+            }
+            throw new Exception("Erreur update dans la table " + getNomTable()
+                    + " : " + e.getMessage(), e);
+        }
+    }
+
+    private static void setEntierNullable(PreparedStatement stmt, int index, int valeur)
+            throws SQLException {
+        if (valeur == 0) {
+            stmt.setNull(index, Types.INTEGER);
+        } else {
+            stmt.setInt(index, valeur);
+        }
+    }
+
+    @Override
+    public void controlerDelete(Connection c) throws Exception {
+        Acte acte = new Acte();
+        acte.addAttributRecherchePrecis("idtypeacte");
+        acte.setIdtypeacte(id);
+        Acte[] actes = (Acte[]) CGenUtil.rechercher(acte, null, null, c, "");
+        if (actes != null && actes.length > 0) {
+            throw new ValidationException("Ce type d'acte est déjà utilisé.", "id");
+        }
+
+        TypeActeChamp champ = new TypeActeChamp();
+        champ.addAttributRecherchePrecis("idtypeacte");
+        champ.setIdtypeacte(id);
+        TypeActeChamp[] champs = (TypeActeChamp[]) CGenUtil.rechercher(champ, null, null, c, "");
+        if (champs != null && champs.length > 0) {
+            throw new ValidationException(
+                    "Ce type d'acte possède des champs configurés.", "id");
+        }
+
+        TypeActeNecessaire necessaireMere = new TypeActeNecessaire();
+        necessaireMere.addAttributRecherchePrecis("idtypemere");
+        necessaireMere.setIdtypemere(id);
+        TypeActeNecessaire[] necessairesMere = (TypeActeNecessaire[]) CGenUtil.rechercher(
+                necessaireMere, null, null, c, "");
+        if (necessairesMere != null && necessairesMere.length > 0) {
+            throw new ValidationException(
+                    "Ce type d'acte est référencé comme type nécessaire.", "id");
+        }
+
+        TypeActeNecessaire necessaireRequis = new TypeActeNecessaire();
+        necessaireRequis.addAttributRecherchePrecis("idtyperequis");
+        necessaireRequis.setIdtyperequis(id);
+        TypeActeNecessaire[] necessairesRequis = (TypeActeNecessaire[]) CGenUtil.rechercher(
+                necessaireRequis, null, null, c, "");
+        if (necessairesRequis != null && necessairesRequis.length > 0) {
+            throw new ValidationException(
+                    "Ce type d'acte est référencé comme type nécessaire.", "id");
+        }
+    }
 
     public static final String[] OPERATIONS = {
         "NAISSANCE", "DECES", "MARIAGE", "DIVORCE", "RESIDENCE",

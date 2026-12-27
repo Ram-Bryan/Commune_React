@@ -370,7 +370,8 @@ public class Acte extends ClassMere {
         if (nombre < type.getPersonnesmin()) {
             throw new Exception("Le nombre minimum de personnes concernées n'est pas atteint.");
         }
-        if (type.getPersonnesmax() > 0 && nombre > type.getPersonnesmax()) {
+        Integer personnesmax = type.getPersonnesmax();
+        if (personnesmax != null && personnesmax > 0 && nombre > personnesmax) {
             throw new Exception("Le nombre maximum de personnes concernées est dépassé.");
         }
     }
@@ -627,10 +628,11 @@ public class Acte extends ClassMere {
         } else if (!vide(idacteprecedent)) {
             throw new Exception("Aucun CIN visé ne peut être renouvelé.");
         }
-        if (type.getDureevaliditemois() > 0) {
+        Integer dureevalidite = type.getDureevaliditemois();
+        if (dureevalidite != null && dureevalidite > 0) {
             Calendar expiration = Calendar.getInstance();
             expiration.setTime(dateacte);
-            expiration.add(Calendar.MONTH, type.getDureevaliditemois());
+            expiration.add(Calendar.MONTH, dureevalidite);
             dateexpiration = new Date(expiration.getTimeInMillis());
         }
     }

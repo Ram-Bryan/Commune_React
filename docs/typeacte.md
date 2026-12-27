@@ -1,45 +1,98 @@
 # Ajouter un type d’acte et son métier
 
-Ce guide conserve des règles métier et des exemples de l'ancienne implémentation
-C#. Les règles peuvent servir de référence pour le backend Java, mais les
-instructions d'interface et les chemins `.cs` / `.cshtml` ne décrivent pas le
-projet actuel. Vérifier les décisions contre `sql/4-schema.sql`,
-`api/POINTS-A-VALIDER-BACKEND.md` et le code Java avant de les appliquer.
+Ce guide décrit l’implémentation actuelle du projet Java/APJ. Les sources de
+vérité sont `sql/4-schema.sql`, `sql/5-seed.sql`, les modèles
+`backend/src/main/java/commune/` et les décisions de
+[`api/POINTS-A-VALIDER-BACKEND.md`](../api/POINTS-A-VALIDER-BACKEND.md).
+
+> Les références à l’ancienne application C# (`OperationActe.cs`,
+> `Saisie.cshtml`, `apresTarif.cshtml`, etc.) sont conservées uniquement comme
+> contexte historique. Ces fichiers ne sont pas dans le dépôt et ne doivent pas
+> être recherchés ni modifiés ; utiliser les classes Java, les annotations APJ
+> et les scripts SQL ci-dessous.
 
 ## 1. Distinguer « type d’acte » et « opération métier »
 
 Dans ce projet, ce sont deux niveaux différents :
 
 - **Le type** est une ligne de `TYPE_ACTE` : code stable, nom affiché, tarif, âge/durée et limites de personnes.
-- **L’opération** est le comportement partagé par un ou plusieurs types. Elle est définie par `OperationActe` et interprétée par `Acte`.
+- **L’opération** est le comportement partagé par un ou plusieurs types. Elle est définie par `TypeActe.OPERATIONS` et interprétée par `Acte`.
 
-Exemples : deux types distincts peuvent avoir des prix ou des libellés différents tout en utilisant `operation = 'AUTRE'` ou la même opération métier. Ajouter seulement une variante de tarif/libellé/champs ne demande normalement **pas** de nouvelle opération C#.
+Exemples : deux types distincts peuvent avoir des prix ou des libellés différents tout en utilisant `operation = 'AUTRE'` ou la même opération métier. Ajouter seulement une variante de tarif/libellé/champs ne demande normalement **pas** de nouvelle opération.
 
 À l’inverse, choisir une opération existante n’implémente pas une règle nouvelle. `AUTRE`, par exemple, a des contrôles génériques et aucun effet métier au visa.
 
-## 2. Ajouter un type sans nouvelle règle métier
+## 2. Catalogues et API REST actuels
 
-### Depuis l’application (ancienne version C#)
+Les catalogues sont exposés par l’API APJ générique sous `/api/v1/apj/*` :
 
-Dans l'ancienne version C#, le CRUD était disponible dans
-**Références → Types d’acte → Créer un type** :
+| Ressource | Modèle Java | Rôle |
+|---|---|---|
+| `sexes` | `Sexe` | Libellés de sexe ; suppression refusée si une personne le référence. |
+| `types-actes` | `TypeActe` | Types d’actes et paramètres métier. |
+| `types-actes-champs` | `TypeActeChamp` | Champs configurables par type d’acte (préfixe d’ID `TAC`). |
+| `types-actes-necessaires` | `TypeActeNecessaire` | Dépendances entre types (préfixe d’ID `TNE`). |
 
-1. Choisir un code stable unique, en majuscules, chiffres et `_` (par exemple `EXTRAIT_SPECIAL`). Il est limité à 30 caractères et ne devrait pas être renommé ensuite.
-2. Saisir le nom, l’opération existante et le tarif.
-3. Régler la durée de validité, le nombre min/max de personnes et l’âge minimum si nécessaire.
-4. Cocher uniquement les champs spécifiques voulus et déclarer s’ils sont obligatoires.
-5. Enregistrer et vérifier la fiche du type.
+### `types-actes` (`TypeActe`)
 
-Le traitement utilisait une transaction pour enregistrer le type et synchroniser
-`TYPE_ACTE_CHAMP`. Les pages de cette ancienne version (`Saisie.cshtml` et
-`apresSaisie.cshtml`) ne sont pas présentes dans ce dépôt.
+- `id` est un **code métier stable** (par exemple `NAISSANCE`, `CIN`,
+  `EXTRAIT_SPECIAL`), obligatoire à la création, limité à 30 caractères et
+  déclaré `creationSeule = true`. En modification, fournir `id` produit une
+  erreur `"Le champ id n'est pas modifiable."` ; l’omettre est autorisé.
+- `nom` est obligatoire (max 255) ; `operation` est obligatoire et doit
+  appartenir à la liste `OPERATIONS` / au `CHECK` `typeacte_operation_ck`.
+- `prix` ne peut pas être négatif ; `personnesmin` vaut `1` par défaut et doit
+  être positif ; `personnesmax > 0` doit être supérieur ou égal à
+  `personnesmin`.
+- `dureevaliditemois`, `personnesmax` et `ageminimum` sont nullables en base
+  mais stockés dans des `int` primitifs avec `0` comme sentinelle. Les getters
+  exposent `null` pour `0`. Un champ `int` **absent** en écriture est ignoré
+  (défaut ou valeur chargée conservé) ; un `null` JSON **explicite** applique
+  le sentinelle `0`, écrit comme `NULL` en SQL. Les valeurs négatives sont
+  rejetées pour que `0` reste le sentinelle.
+- `ciblepossible` vaut `0` par défaut et n’accepte que `0` ou `1`.
+- L’insertion et la mise à jour utilisent un SQL fixe paramétré afin de gérer
+  ces `NULL` ; la mise à jour n’inclut jamais `id` dans le `SET`. Les erreurs
+  SQL déclenchent un rollback et sont enveloppées en conservant leur cause.
+- La suppression est refusée (`409`) si le type est utilisé par un `Acte`, un
+  `TypeActeChamp` ou un `TypeActeNecessaire` (comme type mère ou requis).
+
+Ce catalogue ne réalise pas de contrôle croisé `ciblepossible` /
+`idactecible` / `designation` : ces règles appartiennent à `Acte` (voir
+ci-dessous).
+
+### `types-actes-champs` (`TypeActeChamp`)
+
+- `idtypeacte` doit exister dans `TypeActe` ; `nomchamp` doit appartenir à
+  `NOMS_CHAMPS` (`dateevenement`, `idlogement`, `idacteprecedent`,
+  `idactecible`, `designation`) ; `obligatoire` doit valoir `0` ou `1`.
+- Unicité de `(idtypeacte, nomchamp)`, avec auto-exclusion de la ligne courante
+  en modification. La modification revalide la ligne.
+
+### `types-actes-necessaires` (`TypeActeNecessaire`)
+
+- `idtypemere` et `idtyperequis` sont obligatoires, distincts et doivent
+  exister dans `TypeActe`.
+- Unicité de `(idtypemere, idtyperequis)` avec auto-exclusion en modification
+  et refus des cycles (y compris une dépendance vers soi-même). La
+  modification revalide la ligne.
+
+### Créer un type via l’API REST
+
+1. `POST /api/v1/apj/types-actes` avec `id`, `nom`, `operation` et les autres
+   paramètres souhaités (`prix`, `dureevaliditemois`, `personnesmin`,
+   `personnesmax`, `ageminimum`, `ciblepossible`).
+2. Ajouter les champs spécifiques avec `POST /api/v1/apj/types-actes-champs`.
+3. Ajouter les dépendances avec `POST /api/v1/apj/types-actes-necessaires`.
+4. Pour modifier un type, utiliser `PUT /api/v1/apj/types-actes/{id}` **sans**
+   `id` dans le corps.
 
 ### En SQL, pour les références/jeux de données
 
 Le schéma courant est défini dans [`4-schema.sql`](../sql/4-schema.sql), tandis
 que les références de démonstration sont dans
-[`5-seed.sql`](../sql/5-seed.sql). Exemple de type sans effet métier particulier,
-avec logement obligatoire :
+[`5-seed.sql`](../sql/5-seed.sql). Exemple de type sans effet métier
+particulier, avec logement obligatoire :
 
 ```sql
 INSERT INTO TYPE_ACTE
@@ -61,22 +114,34 @@ Les champs configurables autorisés actuellement sont :
 | `idactecible` | Acte visé par certification/légalisation |
 | `designation` | Désignation libre, notamment sans cible |
 
-`TYPE_ACTE_CHAMP.id` est une clé texte. Pour un ajout aux seeds, attribuer un identifiant unique dans le jeu (ou utiliser la séquence/fonction prévue par le schéma lors d’une insertion applicative) ; ne pas réutiliser un code `TAC…` existant. Les scripts Oracle utilisent les noms de colonnes sans underscore.
+`TYPE_ACTE_CHAMP.id` et `TYPE_ACTE_NECESSAIRE.id` sont des clés texte. Pour un
+ajout aux seeds, attribuer un identifiant unique dans le jeu (ou utiliser la
+séquence/fonction prévue par le schéma lors d’une insertion applicative) ; ne
+pas réutiliser un code `TAC…` / `TNE…` existant. Les scripts Oracle utilisent
+les noms de colonnes sans underscore.
 
 Insérer les lignes nécessaires dans `sql/5-seed.sql` à l’endroit de la section
 des types/champs, avant `COMMIT`. Cette modification est à faire en SQL source :
 une ligne créée manuellement dans une base locale ne sera pas reproduite après
 réinitialisation.
 
-### Règles des champs spécifiques
+### Règles des champs spécifiques dans `Acte`
 
-La page de saisie d’acte lit `TYPE_ACTE_CHAMP` pour afficher les champs, et le serveur efface les valeurs qui ne sont pas configurées. Un champ affiché mais absent de cette table n’est donc pas un champ accepté. L’indicateur `obligatoire = 1` est vérifié côté serveur.
-
-`idactecible` et `designation` ne peuvent être configurés que si `ciblepossible = 1`. Un type autorisant une cible doit avoir au moins l’un de ces deux champs configuré. La cible elle-même, si renseignée, doit être un acte visé et ne peut pas être une certification/légalisation.
+- `Acte.verifierChampsType(TypeActe, Connection)` parcourt les lignes
+  `TYPE_ACTE_CHAMP` du type et vérifie **uniquement** que chaque champ marqué
+  `obligatoire = 1` est renseigné dans l’acte.
+- Les règles de cible (`idactecible`, `designation`, `ciblepossible`) sont
+  contrôlées dans `Acte` lors de la préparation et de la validation de l’acte
+  (`preparerDepuisCible`, `validerDocument`, `appliquerCible`), pas dans le
+  catalogue `TypeActeChamp` ni dans `TypeActe.controler`.
+- L’API générique n’accepte en écriture que les champs annotés
+  `@ApjChamp(ecriture = true)` ; un champ non déclaré est refusé et il n’existe
+  pas de suppression implicite de colonnes par un filtre de page.
 
 ## 3. Ajouter une nouvelle opération métier
 
-Une opération nouvelle touche plusieurs couches ; l’ajouter seulement dans la base est insuffisant. La base et le code se valident mutuellement au démarrage.
+Une opération nouvelle touche plusieurs couches ; l’ajouter seulement dans la
+base est insuffisant.
 
 ### Étape A — préciser la règle avant le code
 
@@ -90,52 +155,67 @@ Définir explicitement :
 - le comportement en modification/suppression d’un brouillon et le caractère définitif ou non du visa ;
 - les avertissements ou données dérivées à afficher.
 
-Préciser si l’opération peut être réutilisée par plusieurs codes de type. Les règles qui dépendent du type (tarif, âge, cardinalité, champs) devraient rester dans la configuration quand c’est suffisant, plutôt que d’être codées avec un `id` de type en dur.
+Préciser si l’opération peut être réutilisée par plusieurs codes de type. Les
+règles qui dépendent du type (tarif, âge, cardinalité, champs) devraient rester
+dans la configuration quand c’est suffisant, plutôt que d’être codées avec un
+`id` de type en dur.
 
-### Étape B — déclarer l’opération dans le code
+### Étape B — déclarer l’opération dans le code Java
 
-1. Dans l'ancienne version C#, la valeur était ajoutée dans `OperationActe.cs`.
-2. Son libellé d'interface était défini dans `OperationActeChamp.cs`.
-3. Les constantes éventuelles étaient définies dans `ConstanteCommune.cs`.
-4. Vérifier les conversions enum/texte : `ConstanteCommune.ParseOperation()` et `ConstanteCommune.Operation()`.
-
-Dans l'ancienne version C#, `TypeActe.VerifierRegistre()` vérifiait que chaque
-valeur de l'enum avait une ligne correspondante en base.
+1. Ajouter la valeur dans `TypeActe.OPERATIONS` et dans la contrainte `CHECK`
+   `typeacte_operation_ck` de `sql/4-schema.sql`, ainsi que dans le type
+   TypeScript correspondant si l’UI doit la proposer.
+2. Vérifier que `TypeActe.controler(Connection)` reconnaît la nouvelle valeur
+   et que les seeds SQL restent cohérents.
+3. Ne pas se contenter d’un nouveau code de type dans `TYPE_ACTE` si le
+   comportement doit changer : l’opération doit aussi être traitée par `Acte`.
 
 ### Étape C — ajouter les règles dans `Acte`
 
-Le point principal de l'ancienne implémentation était `Acte.cs` :
+Le point principal est `backend/src/main/java/commune/Acte.java` :
 
-- `CheckStructure()` : cardinalité métier stricte (par exemple exactement deux personnes) ;
-- `Prepare()` : préparation/déduction des valeurs, commune, date, validation/effacement des champs selon `TYPE_ACTE_CHAMP` ;
-- `CheckConditionalFields()` : obligations et contrôles génériques de champs ;
-- `CheckPreconditions()` : préconditions métier ; ce contrôle est appelé lors de la création, de la modification et du visa ;
-- `AppliquerEffets()` : effets à exécuter au visa seulement ;
-- `controlerUpdate()` / `controlerDelete()` : protections propres au cycle de vie, si la nouvelle règle en demande.
+- `controler(Connection)` : contrôles de création du brouillon (type,
+  nombre de personnes, demandeur, commune, champs obligatoires, préconditions
+  initiales) ;
+- `controlerUpdate(Connection)` : contrôles avant le visa (état encore créé,
+  préconditions revérifiées, effets métier) ;
+- `verifierChampsType`, `preparerDepuisCible`, `validerDocument` : champs
+  configurés et règles de cible ;
+- `createObject` : création transactionnelle du brouillon et des actes requis
+  ou liés (déménagement du conjoint, `TYPE_ACTE_NECESSAIRE`) ;
+- `controlerDelete` / `controlerAnnulationVisa` : protections du cycle de vie.
 
-Le visa doit garder le modèle existant : relire l’acte, le verrouiller (`FOR UPDATE`), vérifier qu’il est encore créé, revalider les préconditions, appliquer les effets puis changer l’état dans **la même transaction**. Ne pas appliquer les effets métier lors du simple INSERT.
+Le visa doit garder le modèle existant : relire l’acte, le verrouiller
+(`FOR UPDATE`), vérifier qu’il est encore créé, revalider les préconditions,
+appliquer les effets puis changer l’état dans **la même transaction**. Ne pas
+appliquer les effets métier lors du simple INSERT.
 
-Vérifier également les méthodes spécialisées déjà dépendantes d’opérations : par exemple création automatique de naissance, types requis, chaîne CIN, cible certification/légalisation, décès et mariage. L’ajout d’un enum peut devoir être pris en compte dans les règles transversales (personne décédée, cardinalité, cibles ou documents requis).
+Vérifier également les méthodes spécialisées déjà dépendantes d’opérations :
+création automatique de naissance, types requis, chaîne CIN, cible
+certification/légalisation, décès, mariage/divorce, résidence, déménagement.
+L’ajout d’une opération peut devoir être pris en compte dans les règles
+transversales (personne décédée, cardinalité, cibles ou documents requis).
 
 ### Étape D — étendre l’interface seulement si nécessaire
 
-La saisie générale de l'ancienne version était dans `Saisie.cshtml`. Le
-frontend Angular actuel ne possède pas encore ces écrans métier.
+Le frontend Angular actuel possède le formulaire générique APJ pour les actes
+(`acte.meta.ts`), sans écran métier dédié à chaque opération. L’ancienne page
+`Saisie.cshtml` est historique et absente du dépôt.
 
 Si la nouvelle opération nécessite :
 
-- un formulaire dédié ou des listes référentielles : modifier cette page ;
-- une validation instantanée, un préremplissage ou une sélection de famille : modifier son script JavaScript ;
-- une nouvelle API pour charger des données : définir une route REST dans le backend Java ;
-- un affichage spécifique de fiche : créer l'écran Angular correspondant ;
+- un formulaire dédié ou des listes référentielles : étendre la configuration
+  `ResourceMeta` ou créer un composant Angular ;
+- une validation instantanée, un préremplissage ou une sélection de famille :
+  l’ajouter côté Angular **et** refaire le contrôle côté serveur ;
+- une nouvelle API pour charger des données : définir une route ou une
+  ressource APJ déclarée par annotation dans le backend Java ;
+- un affichage spécifique de fiche : créer l’écran Angular correspondant ;
 - des modèles de lecture : compléter les classes `…Lib` et vues SQL.
 
-Les contrôleurs APJ ne sont généralement pas à modifier pour une opération métier ordinaire :
-
-- `apresMultiple.cshtml` construisait les actes mère/filles dans l'ancienne version ;
-- `apresTarif.cshtml` traitait le CRUD et le visa dans l'ancienne version.
-
-Ne pas dupliquer une règle métier dans ces contrôleurs : mettre les contrôles et les effets dans `Acte`, pour qu’ils soient également appliqués quand l’opération est déclenchée hors de l’écran normal.
+Ne pas dupliquer une règle métier dans `ApjServlet` : mettre les contrôles et
+les effets dans `Acte` et les modèles, pour qu’ils soient également appliqués
+quand l’opération est déclenchée via l’API générique.
 
 ### Étape E — schéma, seeds et vues
 
@@ -146,55 +226,77 @@ Si le métier requiert une nouvelle donnée persistée :
 1. Modifier `sql/4-schema.sql` : colonne/table, contraintes, index et clés
    étrangères nécessaires.
 2. Respecter Oracle 11g ; ne pas introduire de syntaxe JSON 12c+ ou de valeurs métier calculées par trigger.
-3. Mettre à jour les `SELECT`/`INSERT`/`UPDATE` du code concerné. Le mapping APJ fait correspondre les propriétés aux colonnes ; les noms doivent être compatibles.
+3. Mettre à jour les modèles Java et les annotations `@ApjChamp` concernés. Le
+   mapping APJ fait correspondre les propriétés aux colonnes ; les noms doivent
+   être compatibles.
 4. Mettre à jour les vues `_LIB` et classes de lecture lorsqu’elles exposent ces données.
 5. Ajouter des données cohérentes dans `5-seed.sql` et le nettoyage requis dans `drop.sql` si un nouvel objet de schéma est introduit.
 6. Mettre à jour les scripts depuis leurs sources versionnées ; ne pas compter sur une modification faite seulement dans Oracle.
 
-La table `TYPE_ACTE_NECESSAIRE` peut créer des brouillons d’actes requis automatiquement. Le code détecte les cycles ; ajouter une relation dans cette table ne remplace pas l’implémentation du métier de l’acte requis.
+La table `TYPE_ACTE_NECESSAIRE` peut créer des brouillons d’actes requis
+automatiquement. `Acte.createObject` détecte les cycles ; ajouter une relation
+dans cette table ne remplace pas l’implémentation du métier de l’acte requis.
 
-## 4. Quand faut-il modifier `apresTarif` ?
+## 4. Écrans, contrôleurs et actions
 
-En règle générale, **non** pour un nouveau type ou une nouvelle opération : `apresMultiple.cshtml` est le chemin principal de saisie d’un `Acte` mère avec `ActePersonne` filles, et `Acte` implémente `IRequestModelCreator`.
+En règle générale, un nouveau type ou une nouvelle opération ne doit pas
+nécessiter de contrôleur HTTP spécifique : le CRUD et le visa passent par
+l’API APJ générique (`save-with-details`, actions explicites `valider` et
+`annuler` déclarées par `@ApjAction`). `ApjServlet` se limite au routage, à la
+lecture JSON et à la traduction des erreurs ; aucune requête SQL métier n’y est
+ajoutée.
 
-Modifier un contrôleur uniquement si le nouveau flux n’est pas un CRUD/visa normal ou si l’on ajoute une action HTTP dédiée qui ne peut pas être représentée par le formulaire APJ standard. Toute écriture de plusieurs objets doit utiliser la même connexion/transaction et annuler l’ensemble en cas d’erreur.
+Une route ou une action dédiée ne se justifie que si le flux ne peut pas être
+représenté par le formulaire APJ standard. Toute écriture de plusieurs objets
+doit utiliser la même connexion/transaction et annuler l’ensemble en cas
+d’erreur.
 
-Attention : l’ajout d’une nouvelle **colonne `ACTE`** peut nécessiter de modifier le mapping/formulaire généré, les requêtes de lecture brutes comme `SqlSelectActe`, les vues et la fiche. Une colonne en base ne suffit pas pour qu’elle soit automatiquement correctement traitée partout.
+Ajouter une colonne `ACTE` ne suffit pas : il faut aussi annoter le champ dans
+`Acte` (`@ApjChamp` avec `ecriture = true` si modifiable), vérifier les
+éventuelles règles dans `controler`/`controlerUpdate`, et mettre à jour les
+vues/classes `…Lib` si le champ doit être lu.
 
 ## 5. Recette minimale après un changement
 
 Pour chaque nouvelle opération, vérifier au minimum :
 
-1. Le démarrage réussit et `VerifierRegistre()` trouve l’opération en base.
-2. Le type apparaît dans le CRUD et la saisie ; tarif, bornes, âge et champs obligatoires sont conformes.
-3. Une saisie incorrecte est refusée côté serveur, même si les contrôles JavaScript sont contournés.
+1. Le démarrage réussit et le type est lisible via
+   `GET /api/v1/apj/types-actes/{id}` ; les seeds SQL référencent une opération
+   autorisée par `TypeActe.OPERATIONS` et la contrainte SQL.
+2. Le type apparaît dans le CRUD et la saisie ; tarif, bornes, âge et champs
+   obligatoires sont conformes.
+3. Une saisie incorrecte est refusée côté serveur (`400` avec erreurs par
+   champ), même si les contrôles Angular sont contournés.
 4. La création produit un brouillon sans effet métier prématuré.
-5. Le visa applique les effets et l’état validé ensemble ; une erreur en cours de visa annule tous les changements.
+5. Le visa applique les effets et l’état validé ensemble ; une erreur en cours
+   de visa annule tous les changements.
 6. Les préconditions sont revérifiées au visa après une modification concurrente des données.
 7. Modification/suppression d’un brouillon fonctionnent ; un acte visé reste protégé.
 8. Les historiques personne/demande, fiche acte, carte et recettes reflètent correctement l’opération.
-9. Tester le chemin via l’écran et les actions APJ génériques ; vérifier les données Oracle après succès et après rollback.
+9. Tester via l’API APJ générique (et l’écran Angular s’il existe) ; vérifier
+   les données Oracle après succès et après rollback.
 10. Ajouter le cas au jeu de démonstration si utile et consigner le résultat dans [recette.md](recette.md).
 
-## 6. Checklist de fichiers
+## 6. Checklist de fichiers (implémentation Java actuelle)
 
 | Besoin | Fichiers généralement concernés |
 |---|---|
-| Nouveau code de type, opération existante, tarif/champs | `data/5-seed.sql` (ou CRUD web en base locale) |
-| Nouvelle opération | `OperationActe.cs`, `OperationActeChamp.cs`, `Acte.cs`, `data/4-schema.sql` (contrainte `CHECK`) et `data/5-seed.sql` |
-| Interaction ou validation dynamique | `src/Commune.War/Pages/Actes/Saisie.cshtml`, éventuellement `Program.cs` |
-| Nouveau champ d’acte | `data/4-schema.sql`, propriété/mapping `Acte.cs`, formulaires, lectures SQL, vues et modèles `…Lib` ; éventuellement la liste autorisée de `TypeActeChamp.cs` |
-| Nouvel effet sur une table existante | `Acte.cs` et modèle métier concerné (`Personne.cs`, `Residence.cs`, `Mariage.cs`, etc.) |
-| Nouvelle table ou vue | `data/4-schema.sql`, `data/drop.sql` si besoin, modèle métier/lecture, scripts seed et pages pertinentes |
-| Action HTTP spéciale | `apresTarif.cshtml` ou `apresMultiple.cshtml` seulement si le flux normal ne convient pas ; garder la logique métier dans les modèles |
+| Nouveau code de type, opération existante, tarif/champs | `sql/5-seed.sql` ou API `/api/v1/apj/types-actes` et `types-actes-champs` |
+| Nouvelle opération | `TypeActe.java` (`OPERATIONS`), `Acte.java`, `sql/4-schema.sql` (contrainte `CHECK`) et `sql/5-seed.sql` |
+| Interaction ou validation dynamique | configuration Angular (`features/commune/*.meta.ts`, éventuel composant) et règles serveur dans `Acte` |
+| Nouveau champ d’acte | `sql/4-schema.sql`, champ `@ApjChamp` dans `Acte.java`, vues/classes `…Lib`, et éventuellement `TypeActeChamp.NOMS_CHAMPS` |
+| Nouvel effet sur une table existante | `Acte.java` et modèle métier concerné (`Personne.java`, `Residence.java`, `Mariage.java`, etc.) |
+| Nouvelle table ou vue | `sql/4-schema.sql`, `sql/drop.sql` si besoin, modèle métier/lecture, scripts seed et écrans pertinents |
+| Action HTTP spéciale | exceptionnellement `@ApjAction`/registre APJ ; garder la logique métier dans les modèles et ne jamais accepter de SQL/classes du client |
 
 ## 7. Pièges fréquents
 
 - Un **nouveau code de type** n’est pas un nouvel enum : privilégier une opération existante si son comportement correspond réellement.
-- Ajouter une valeur dans `OperationActe` sans ligne `TYPE_ACTE` correspondante bloque le démarrage.
-- Ajouter uniquement le `CASE` dans `AppliquerEffets()` oublie les préconditions, la cardinalité, l’UI et les cas personne décédée.
-- Un contrôle JavaScript améliore l’expérience mais n’est jamais une protection métier ; refaire le contrôle côté serveur et au visa.
+- Ajouter une valeur dans `TypeActe.OPERATIONS` sans la ligne correspondante dans `TYPE_ACTE` ou sans mise à jour du `CHECK` SQL bloque ou rend le type incohérent.
+- Ajouter uniquement le traitement au visa dans `Acte` oublie les préconditions de création, la cardinalité, les champs obligatoires et les cas « personne décédée ».
+- Un contrôle Angular améliore l’expérience mais n’est jamais une protection métier ; refaire le contrôle côté serveur et au visa.
 - Les opérations possibles en base sont contraintes par le `CHECK` `typeacte_operation_ck` dans `4-schema.sql`.
-- Les nouveaux champs dynamiques doivent être ajoutés à `TypeActeChamp.ChampsAutorises` et au rendu/traitement associé ; l’ajout d’une ligne SQL seule ne crée pas un contrôle HTML.
-- Ne pas insérer des valeurs utilisateur dans du SQL par concaténation. Utiliser `Db` et ses paramètres ; une concaténation dynamique ne peut porter que sur des éléments constants/whitelistés.
-- Un test unitaire ou compilation ne prouve pas l’atomicité Oracle ; tester un échec après le premier INSERT et vérifier le rollback des deux objets.
+- Les nouveaux champs dynamiques doivent être ajoutés à `TypeActeChamp.NOMS_CHAMPS` et traités dans `Acte` ; l’ajout d’une ligne SQL seule ne crée pas de contrôle.
+- `Acte.verifierChampsType` ne contrôle que les champs configurés `obligatoire = 1` ; les règles de cible sont dans `Acte`, pas dans `TypeActeChamp`.
+- Ne pas insérer de valeurs utilisateur dans du SQL par concaténation. Utiliser les modèles/`CGenUtil` ou des requêtes préparées ; les fragments `apresWhere` sont construits et échappés côté serveur uniquement.
+- Un test unitaire ou compilation ne prouve pas l’atomicité Oracle ; tester un échec après le premier INSERT et vérifier le rollback. Les smoke-tests `backend/test-api.sh` couvrent ces parcours sur Tomcat/Oracle.

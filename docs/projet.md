@@ -300,26 +300,26 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
 
 - **Stockage** : `COMMUNE.GEOJSON` et `FOKONTANY.GEOJSON` contiennent **la géométrie seule** (`Polygon` ou
   `MultiPolygon`), sans propriétés. Coordonnées en **[longitude, latitude]** ; anneau fermé (dernier point = premier).
-  Oracle 11g ne disposant pas de type/contrainte JSON, la syntaxe et les bornes sont validées côté serveur par
-  `commune.GeoJson.Validate` avant écriture. Colonnes facultatives : sans polygone, l'élément s'affiche sans limite.
-- **Accès** : la lecture et l'écriture de ces colonnes passent par du code dédié (commande Oracle paramétrée), jamais
-  par le mapping générique. Les classes modèle ne les déclarent pas ; les listes et fiches utilisent les vues
-  `_LIB` sans `GEOJSON`.
-- **Service d'export** : trois adresses renvoient du GeoJSON (`FeatureCollection`) construit côté serveur avec
-  `System.Text.Json` : `/geo/communes`, `/geo/fokontany?idCommune=…`, `/geo/logements?idFokontany=…`. Chaque entité
-  devient une `Feature` dont la géométrie est lue en base et dont les **propriétés sont ajoutées à la volée**
-  (`{ id, nom }`) pour relier le polygone à l'enregistrement. Les logements sont des `Point` construits depuis
-  `LONGITUDE` et `LATITUDE`.
-- **Page carte** : Leaflet local ; fond OpenStreetMap chargé en ligne
-  (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, avec la mention « © OpenStreetMap contributors »).
-  Les communes s'affichent d'abord ; un clic charge et affiche ses fokontany. **Surlignage simple** : un style fixe
-  défini dans le JavaScript (aucune couleur en base), appliqué au survol et au clic, avec une fenêtre contextuelle
-  affichant le nom. Attention à l'ordre des coordonnées : GeoJSON est `[longitude, latitude]`, un marqueur Leaflet
-  attend `[latitude, longitude]` (Leaflet inverse automatiquement pour `L.geoJSON`, mais pas pour `L.marker`).
-- **Fiche personne** : carte du logement actuel (marqueur) avec son fokontany et sa commune surlignés.
-- **Repli** : si un polygone manque, ne rien dessiner pour cet élément sans planter la page.
-- **Données de démonstration** : polygones **écrits à la main** (rectangles simples) pour 2 communes et leurs
-  fokontany, avec des logements dont les coordonnées tombent dans ces rectangles.
+  Colonnes facultatives : sans polygone valide, l'élément est affiché sans limite. Elles restent exclues du CRUD
+  générique et des vues `_LIB`.
+- **Lecture serveur** : `commune.utils.GeoJsonService` lit ces CLOB avec des requêtes paramétrées fixes, sur la même
+  connexion que l'opération en cours. Chaque réponse JSON de Commune, Fokontany ou Logement expose un champ
+  `points` de la forme `[{ "longitude": ..., "latitude": ... }]` : listes, fiches, créations, modifications,
+  actions et `save-with-details`. Pour Commune et Fokontany, seuls les anneaux extérieurs des `Polygon` et
+  `MultiPolygon` sont extraits (les anneaux intérieurs sont ignorés) ; une géométrie absente, vide ou invalide donne
+  `points: []`. Pour Logement, `points` contient toujours un point construit depuis `LONGITUDE` et `LATITUDE`
+  (y compris `0`). Les classes `_Lib` sont prises en charge par héritage.
+- **Pas d'endpoint GeoJSON dédié** : il n'y a ni `/geo/*` ni export `FeatureCollection`. Le contrat REST est
+  l'enrichissement `points` ci-dessus.
+- **Carte** : le frontend Angular utilisera ces points avec Leaflet ; les polygones se dessinent en convertissant
+  chaque point en `[latitude, longitude]`, et les logements avec un marqueur `[latitude, longitude]`. Les communes
+  s'affichent d'abord ; un clic peut charger et afficher ses fokontany. Fond OpenStreetMap chargé en ligne
+  (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, avec la mention « © OpenStreetMap contributors »). Repli :
+  sans points valides, ne rien dessiner pour l'élément.
+- **Fiche personne** : la fiche pourra utiliser le logement actuel (`PersonneLib` expose `longitude`/`latitude`) et
+  son fokontany/commune.
+- **Données de démonstration** : polygones **écrits à la main** (rectangles simples) pour les 5 communes et leurs
+  10 fokontany, avec des logements dont les coordonnées tombent dans ces rectangles.
 
 ---
 
@@ -334,7 +334,13 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
 | Fiche d'acte | détails, personnes concernées, boutons Modifier, Supprimer et **Viser** (seulement à l'état créé) |
 | **Fiche personne** | résidence actuelle + carte ; **historique des actes** (actes où elle est concernée) ; **historique des demandes** (actes dont elle est demandeur) ; **historique des logements** (`RESIDENCE` par `DATE_DEBUT` décroissante) ; famille : conjoint actuel (mariage ouvert) et enfants (`ID_PERE` / `ID_MERE`) |
 | Carte | §6 |
-| Tableau de bord | recettes entre deux dates (total, détail par jour, par type), classement des communes par recettes sur la période (somme de `RECETTE_ACTE` par commune, tri décroissant) |
+| Tableau de bord | recettes entre deux dates (total, détail par jour, par type), classement des communes par recettes sur la période (somme de `RECETTE_ACTE` par commune, tri décroissant) ; endpoint `GET /api/v1/apj/dashboard?du=...&au=...&ordre=DESC` (dates ISO obligatoires, `ordre` optionnel `ASC`/`DESC`, défaut `DESC`) |
+
+L'endpoint du tableau de bord est authentifié, en lecture seule (`GET`, sinon `405` avec `Allow: GET`), valide ses
+paramètres avant d'ouvrir la connexion et renvoie `application/problem+json` avec des erreurs indexées par champ
+(`400`) pour les paramètres absents, invalides, inconnus ou répétés. Sa réponse JSON contient `libelle` (non
+initialisé, donc `null`), `du`, `au`, `totalActes`, `totalMontant`, `montantMoyen`, `parJour`, `parType` et
+`parCommune` ; les dates sont sérialisées en ISO.
 
 **Cas à vérifier :** la personne A demande le CIN de la personne B. L'historique de A affiche la demande mais pas
 le CIN ; l'historique de B affiche le CIN mais aucune demande ; l'acte de B indique « demandé par A ».

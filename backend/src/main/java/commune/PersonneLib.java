@@ -1,5 +1,6 @@
 package commune;
 
+import commune.api.annotation.ApjChamp;
 import commune.api.annotation.ApjLookup;
 
 @ApjLookup(
@@ -8,16 +9,37 @@ import commune.api.annotation.ApjLookup;
         libelles = {"nomcomplet", "prenom", "nom"},
         valeur = "id")
 public class PersonneLib extends Personne {
+    @ApjChamp
     private String nomcomplet;
+
+    @ApjChamp
     private String sexelib;
+
+    @ApjChamp
     private String statutlib;
+
+    @ApjChamp
     private String idlogement;
+
+    @ApjChamp
     private String logementlib;
+
+    @ApjChamp
     private double longitude;
+
+    @ApjChamp
     private double latitude;
+
+    @ApjChamp
     private String idfokontany;
+
+    @ApjChamp
     private String fokontanylib;
+
+    @ApjChamp
     private String idcommune;
+
+    @ApjChamp
     private String communelib;
 
     public PersonneLib() throws Exception {

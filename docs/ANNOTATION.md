@@ -90,6 +90,7 @@ private String idfokontany;
 | `lecture` | `true` | Le champ apparaît dans les réponses JSON. |
 | `ecriture` | `false` | Le champ est accepté dans le JSON de création/modification. |
 | `obligatoire` | `false` | Le champ doit être fourni et non vide à l'écriture. |
+| `creationSeule` | `false` | Le champ n'est accepté qu'à la création ; en modification, sa présence est refusée et son absence est ignorée. |
 | `longueurMax` | `0` | Longueur maximale d'une chaîne ; `0` = pas de limite. |
 | `tri` | `false` | Le champ peut être utilisé dans `?sort=...`. |
 | `filtre` | `TypeFiltre.AUCUN` | Type de filtre autorisé dans la query string. |
@@ -105,10 +106,46 @@ Types de filtre disponibles :
 | `BOOLEEN` | Filtre `true` ou `false`. | `boolean` ou `Boolean` |
 | `AUCUN` | Champ non filtrable. | — |
 
-Un champ numérique **primitif** comme `double` (par exemple `longitude` et
-`latitude` de `Logement`) ne peut pas être `null` : sa valeur par défaut est
-`0`. Un `null` JSON ou un champ absent à l'écriture est donc appliqué comme
-`0.0`, et les réponses exposent `0`.
+Un champ numérique **primitif** ne peut pas être `null` en Java, mais sa
+sémantique d'écriture dépend de son type :
+
+- `double` primitif (par exemple `longitude` et `latitude` de `Logement`) :
+  un champ absent ou un `null` JSON est appliqué comme `0.0`, et les réponses
+  exposent `0`.
+- `int` primitif (par exemple les colonnes numériques nullables de
+  `TypeActe`) : un champ **absent** est ignoré (la valeur par défaut ou la
+  valeur chargée est conservée) ; un `null` **explicite** applique le
+  sentinelle `0`. Le modèle expose alors `null` via un getter `Integer`
+  (`0` → `null`) tout en conservant les valeurs négatives pour que la
+  validation les rejette, et son SQL fixe d'insertion/mise à jour écrit
+  `NULL` pour le sentinelle `0`.
+
+Exemple d'immutabilité : `TYPE_ACTE.id` est déclaré avec
+`ecriture = true, obligatoire = true, creationSeule = true`. En modification,
+le fournir produit l'erreur `"Le champ id n'est pas modifiable."` ; l'omettre est
+autorisé et ne déclenche pas le contrôle `obligatoire`.
+
+### États des champs dans `RequeteJson`
+
+`RequeteJson` mémorise pour chaque champ un état interne :
+
+| État | Origine | Application au modèle |
+|---|---|---|
+| `VALEUR` | Champ présent avec une valeur JSON valide. | La valeur typée est écrite. |
+| `ABSENT` | Champ omis du JSON. | `null` pour les champs non primitifs ; `int` primitif ignoré ; `double` primitif reçoit `0.0`. Un champ `obligatoire` absent produit une erreur. |
+| `NULL_EXPLICITE` | Champ présent avec `null`. | `null` pour les champs non primitifs ; `int` primitif reçoit le sentinelle `0` ; `double` primitif reçoit `0.0`. Un champ `obligatoire` en `null` produit une erreur. |
+| `IGNORE` | Champ `creationSeule` absent en modification. | Aucune écriture ; la valeur chargée est conservée et le champ n'est pas restauré à `null`. |
+
+Tout champ inconnu ou non déclaré en écriture est refusé avec une erreur
+`400`.
+
+Après une écriture, l'API relit le modèle pour construire la réponse.
+`RequeteJson.appliquerChampsNuls(...)` réapplique alors `null` aux seuls champs
+**non primitifs** dont l'état est `ABSENT` ou `NULL_EXPLICITE` (jamais `VALEUR`
+ni `IGNORE`), car le framework peut convertir certaines valeurs nulles en valeur
+par défaut lors de la transformation SQL. Un champ primitif comme `double`
+reste à `0` ; pour un `int` nullable, c'est le getter du modèle qui restitue
+`null`.
 
 À retenir :
 
@@ -119,7 +156,9 @@ Un champ numérique **primitif** comme `double` (par exemple `longitude` et
   exemple `etat` ou `iduser`), ne pas mettre `ecriture = true` et le déclarer
   éventuellement dans `champsLectureSupplementaires` s'il n'est pas annotable.
 - Un champ `id` est généralement en lecture seule (`@ApjChamp`), généré par le
-  modèle dans `construirePK(Connection)`.
+  modèle dans `construirePK(Connection)`. Un code métier stable fourni à la
+  création (comme `TYPE_ACTE.id`) utilise `ecriture = true` et
+  `creationSeule = true`.
 
 ## Déclarer un lookup : `@ApjLookup`
 
@@ -249,6 +288,61 @@ L'API expose alors :
 - `POST /api/v1/apj/{parent}/actions/save-with-details` pour créer ;
 - `POST /api/v1/apj/{parent}/{id}/actions/save-with-details` pour modifier.
 
+## Enrichissement géographique `points`
+
+`geojson` n'est pas exposé comme champ CRUD : une tentative d'écriture est
+refusée. En lecture, `GeoJsonService.ajouterPoints(...)` enrichit les réponses
+de `Commune`, `Fokontany` et `Logement` (et de leurs classes `_Lib` héritées)
+sur la liste, la fiche, la création, la modification, les actions et
+`save-with-details` :
+
+```json
+{
+  "id": "COM001",
+  "nom": "Commune A",
+  "points": [
+    { "longitude": 47.5, "latitude": -18.9 }
+  ]
+}
+```
+
+- `Commune` et `Fokontany` lisent `GEOJSON` par requête fixe paramétrée sur la
+  même connexion que l'opération en cours. Seuls les anneaux extérieurs des
+  `Polygon` et `MultiPolygon` sont renvoyés ; les anneaux intérieurs sont
+  ignorés. Un GeoJSON absent, vide ou invalide produit `points: []`.
+- `Logement` construit toujours un point depuis `longitude` et `latitude`
+  (y compris lorsque les deux valent `0`).
+- Il n'existe pas d'endpoint `/api/v1/geo/*` ni de réponse `FeatureCollection`.
+  Le client convertit chaque point en `[latitude, longitude]` pour Leaflet.
+
+## Route spécialisée du tableau de bord
+
+Le tableau de bord est une route explicite reconnue avant la recherche d'une
+ressource :
+
+```text
+GET /api/v1/apj/dashboard?du=2024-01-01&au=2024-12-31&ordre=DESC
+```
+
+- Authentification identique au reste de l'API ; toute méthode autre que `GET`
+  renvoie `405` avec l'en-tête `Allow: GET`.
+- Paramètres validés **avant** l'ouverture de la connexion :
+  - `du` et `au` sont obligatoires, au format ISO `aaaa-mm-jj`, avec
+    `du <= au` (sinon erreur sur `au`) ;
+  - `ordre` est optionnel, normalisé en majuscules, limité à `ASC` ou `DESC`
+    (défaut `DESC`) ;
+  - tout paramètre inconnu ou répété est refusé.
+- Les erreurs sont renvoyées en `application/problem+json` avec `400` et des
+  messages indexés par champ (`du`, `au`, `ordre`, ou le nom du paramètre
+  inconnu).
+- La réponse est sérialisée manuellement à partir de
+  `DashboardLib.charger(connection, du, au, ordre)` et contient `libelle`
+  (non initialisé, donc `null`), `du`, `au` (dates ISO), `totalActes`,
+  `totalMontant`, `montantMoyen`, `parJour` (`jour`, `nb`, `montant`),
+  `parType` (`idtypeacte`, `libelle`, `nb`, `montant`) et `parCommune`
+  (`idcommune`, `communelib`, `libelle`, `nb`, `montant`). Aucun endpoint de
+  rapport séparé n'est prévu pour l'instant.
+
 ## Valider les données
 
 Les annotations décrivent ce qui est exposé, mais les **règles métier restent
@@ -303,7 +397,7 @@ journal Tomcat : le message indique la ressource ou la classe en cause.
 2. Ajouter `@ApjRessource(nom = "...")` et, si nécessaire, une classe `XxxLib`
    pour les champs de lecture venant d'une vue.
 3. Annoter chaque champ accessible avec `@ApjChamp` et régler `ecriture`,
-   `obligatoire`, `longueurMax`, `tri` et `filtre`.
+   `obligatoire`, `creationSeule`, `longueurMax`, `tri` et `filtre`.
 4. Ajouter `@ApjLookup` sur le modèle ou la classe `Lib` si la ressource doit
    alimenter une liste de choix.
 5. Ajouter `@ApjRelation` pour les listes liées et `@ApjAction` pour les actions

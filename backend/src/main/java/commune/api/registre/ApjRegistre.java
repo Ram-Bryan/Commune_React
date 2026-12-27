@@ -280,7 +280,8 @@ public final class ApjRegistre {
             ApjChamp annotation = champ.annotation;
             if (annotation.ecriture()) {
                 champsEcriture.add(new ChampEcriture(
-                        champ.nom, annotation.obligatoire(), annotation.longueurMax()));
+                        champ.nom, annotation.obligatoire(), annotation.longueurMax(),
+                        annotation.creationSeule()));
             }
         }
 

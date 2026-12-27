@@ -31,11 +31,29 @@ dans la couche HTTP.
 - Le maître/détail générique utilise `save-with-details` et la fiche renvoie
   `{ parent, details }`. Les actions déclarées côté serveur sont `valider` et
   `annuler` pour `actes`.
+- Les catalogues (`sexes`, `types-actes`, `types-actes-champs`,
+  `types-actes-necessaires`), `personnes` (lecture `PersonneLib`),
+  `residences` (lecture `ResidenceLib`) et `mariages` sont exposés par le même
+  registre, avec leurs validations métier, règles d'unicité/période et gardes
+  de suppression.
+- Les réponses des communes, fokontany et logements exposent `points`
+  (`[{ longitude, latitude }]`) sur les listes, fiches, créations,
+  modifications, actions et `save-with-details`, sans endpoints `/geo/*` ni
+  `FeatureCollection`.
+- Le tableau de bord est exposé en lecture seule par
+  `GET /api/v1/apj/dashboard` (validations avant ouverture de connexion,
+  `application/problem+json`, `405` avec `Allow: GET` pour les autres
+  méthodes).
+- Les JSP et assets hérités ont été retirés : `backend/src/main/webapp` ne
+  contient plus que `WEB-INF/web.xml` et les anciennes URLs vérifiées
+  répondent `404`.
 - `backend/test-api.sh` contient les smoke-tests locaux ; ils couvrent
   l'authentification, les erreurs (`ApiProblem`), le CRUD, les filtres, les
   lookups, les actions, le maître/détail, les erreurs de ligne indexées, le
-  rollback et les suppressions référencées. Ils ont été exécutés avec succès
-  contre Tomcat 9 et Oracle local (`APJ_TEST_BASE_URL=http://localhost:8080/commune`).
+  rollback, les suppressions référencées, l'enrichissement `points`, les
+  catalogues, personnes, résidences/mariages, le tableau de bord et le retrait
+  des JSP/assets. Ils ont été exécutés avec succès contre Tomcat 9 et Oracle
+  local (`APJ_TEST_BASE_URL=http://localhost:8080/commune`).
 - Les droits de rôle sont couverts par la fixture `sql/fixtures/denied-role.sql`
   (compte `testrefus`) et les traces `HISTORIQUE` sont vérifiées en SQL avec
   `APJ_TEST_ORACLE_CONTAINER=oracle`.
@@ -56,7 +74,10 @@ de ces annotations.
 - [x] L'utilisateur est récupéré depuis la session sous `"u"`.
 - [x] Les droits métier sont vérifiés côté serveur par `UserEJB` et les
   contrôles d'action ; les capacités Angular ne sont pas une autorisation.
-- [x] Les chemins API actifs n'ont plus de SQL ou de JDBC manuel ; les erreurs
+- [x] Les chemins CRUD génériques n'ont plus de SQL ou de JDBC dédié ; les
+  seuls SQL fixes restants sont documentés et paramétrés (`TypeActe` pour les
+  colonnes nullables, `GeoJsonService` pour la lecture des `GEOJSON`). Aucun
+  SQL, nom de classe, de table ou de colonne ne vient du client ; les erreurs
   sont traduites dans `ApjServlet`/`ApjRestService`.
 
 ---
@@ -165,8 +186,9 @@ demande pas de recopier un servlet ni de modifier une liste centrale.
 
 ### Résultat attendu
 
-`ApjServlet` utilise le même `UserEJB` que les anciens JSP. On garde
-l’utilisateur connecté, `iduser`, les rôles et la session.
+`ApjServlet` utilise le même `UserEJB` de session que le reste de
+l’application. On garde l’utilisateur connecté, `iduser`, les rôles et la
+session.
 
 ---
 
@@ -287,8 +309,9 @@ garde toujours le contrôle des actions autorisées.
 - [x] Retirer `CommuneServlet` et ses entrées dans `web.xml`.
 - [x] Garder les formats et utilitaires utiles (`PageResult`, `ApiProblem`,
   conversion des erreurs).
-- [x] Vérifier qu’il ne reste plus de SQL manuel dans les chemins API actifs :
-  l'ancien endpoint `/api/v1/communes` a été supprimé.
+- [x] Vérifier que les chemins CRUD génériques n’ont plus de SQL manuel dédié
+  (les SQL fixes restants sont limités aux cas documentés `TypeActe` et
+  `GeoJsonService`) : l'ancien endpoint `/api/v1/communes` a été supprimé.
 
 ### Résultat attendu
 
@@ -403,8 +426,12 @@ le serveur, sans SQL libre et via un seul servlet.
 - [x] Déclarer les actions autorisées par ressource via `@ApjAction`/`@ApjActions`
   et vérifier les rôles via `UserEJB` / `ActionRole`.
 - [x] Renvoyer `401` sans session et `ApiProblem` pour les refus et erreurs.
-- [x] Aligner les identifiants de ressources du registre serveur et du
-  `ResourceMeta` frontend (`communes`, `fokontany`, `logements`, `actes`).
+- [x] Aligner les identifiants de ressources du registre serveur (`communes`,
+  `fokontany`, `logements`, `actes`, `sexes`, `personnes`, `residences`,
+  `mariages`, `types-actes`, `types-actes-champs`, `types-actes-necessaires`,
+  plus `acte-personne` interne) et des `ResourceMeta` frontend existants
+  (`communes`, `fokontany`, `logements`, `actes`, `acte-personne`). Les écrans
+  frontend des ressources restantes restent à ajouter.
 - [x] Ajouter et exécuter des tests d'intégration pour les refus selon
   rôle/capacité : `testrefus` peut insérer/modifier un Logement mais reçoit
   `403` sur la suppression Logement et la création Commune ; aucune trace de
@@ -523,7 +550,20 @@ maître/détail rechargée.
   - [x] test optionnel de refus de rôle (`APJ_TEST_DENIED_USER`) exécuté avec
     `testrefus` (`403`, traces vérifiées) ;
   - [x] erreurs indexées `lignesAjoutees[i]` / `lignesModifiees[i]` /
-    `lignesSupprimees[i]` couvertes.
+    `lignesSupprimees[i]` couvertes ;
+  - [x] enrichissement `points` couvert (communes/fokontany/logements,
+    `Polygon`/`MultiPolygon`, GeoJSON invalide/vide, logement à `0`, y compris
+    listes/fiches/écritures/actions) ;
+  - [x] catalogues de référence couverts (IDs, valeurs par défaut, unicité,
+    validations, champs immuables, nulls explicites, dépendances et cycles,
+    gardes de suppression) ;
+  - [x] personnes, résidences et mariages couverts (validations, contraintes
+    de dates/périodes, unicité, auto-exclusion en modification, gardes de
+    suppression) ;
+  - [x] tableau de bord couvert (valeurs/ordre, erreurs indexées, paramètres
+    inconnus/répétés, `405`/`Allow: GET`, `401`) ;
+  - [x] retrait des JSP/assets hérités couvert (`404` sur les anciennes URLs,
+    contenu source limité à `WEB-INF/web.xml`).
 - [x] Lancer les tests sur Tomcat/Oracle après déploiement du WAR :
   `backend/test-api.sh` passe avec le compte `admin` et avec le compte
   `testrefus` (`APJ_TEST_ORACLE_CONTAINER=oracle`).
@@ -553,6 +593,25 @@ transaction est détectée avant de casser les écrans.
 
 ---
 
+## Travaux complémentaires réalisés
+
+- [x] Exposer les catalogues de référence (`sexes`, `types-actes`,
+  `types-actes-champs`, `types-actes-necessaires`) avec préfixes `TAC`/`TNE`,
+  `type_acte.id` stable à la création et immuable, colonnes numériques
+  nullables sérialisées `null`, validations et gardes de suppression.
+- [x] Exposer `personnes` avec `datedeces` en lecture seule dans le CRUD
+  générique et validations sexe/dates/parents.
+- [x] Exposer `residences` et `mariages` avec validation des références, dates,
+  actes, unicité et périodes.
+- [x] Enrichir les réponses géographiques de `points` via `GeoJsonService` sur
+  la même connexion, sans endpoint `/geo/*` ni `FeatureCollection`.
+- [x] Exposer le tableau de bord unique `GET /api/v1/apj/dashboard` à partir
+  de `DashboardLib.charger(...)`, sans endpoints de rapports séparés.
+- [x] Retirer les JSP/assets hérités et conserver uniquement
+  `WEB-INF/web.xml` dans le webapp.
+
+---
+
 ## Ce qui existe déjà et ne doit pas être refait
 
 - [x] Les modèles dans `backend/src/main/java/commune` :
@@ -564,8 +623,8 @@ transaction est détectée avant de casser les écrans.
   méthodes d'état, ainsi que les opérations maître/détail et les lectures
   paginées.
 - [x] `ApiProblem` et `ApiException`.
-- [x] Le login JSP historique place `UserEJB` dans la session sous `"u"`.
-- [x] `AuthServlet` expose aussi le login JSON utilisé par Angular.
+- [x] `AuthServlet` expose le login JSON utilisé par Angular et place
+  `UserEJB` dans la session sous `"u"` ; le login JSP historique a été retiré.
 
 ---
 
@@ -574,8 +633,11 @@ transaction est détectée avant de casser les écrans.
 À garder pour la Priorité 3 ou après :
 
 - [ ] endpoint complet de métadonnées venant du backend ;
-- [ ] recettes et écrans spéciaux ;
-- [ ] pont avec les anciens JSP ;
-- [ ] compatibilité des anciennes URLs ;
+- [ ] recettes et écrans spéciaux (seul le tableau de bord unique
+  `GET /api/v1/apj/dashboard` est exposé) ;
+- [ ] pont avec les anciens JSP (supprimés) ;
+- [ ] compatibilité des anciennes URLs (anciens JSP/assets supprimés) ;
+- [ ] endpoints GeoJSON dédiés `/geo/*` ou `FeatureCollection` (remplacés par
+  l'enrichissement `points` des réponses CRUD) ;
 - [ ] permissions fines par champ ;
 - [ ] actions en masse, export, cache avancé.

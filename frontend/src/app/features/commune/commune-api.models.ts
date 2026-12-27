@@ -10,10 +10,17 @@ export type { ApiProblem } from '../../core/api/api.models';
 
 export type EtatFramework = number;
 
+// --- Points géographiques ---------------------------------------------------
+export interface GeoPointDto {
+  longitude: number;
+  latitude: number;
+}
+
 // --- Communes ---------------------------------------------------------------
 export interface CommuneDto {
   id: string;
   nom: string;
+  points?: readonly GeoPointDto[];
 }
 export interface CommuneWrite {
   nom: string;
@@ -27,6 +34,7 @@ export interface FokontanyDto {
   nom: string;
   communelib?: string;
   nombrelogements?: number;
+  points?: readonly GeoPointDto[];
 }
 export interface FokontanyWrite {
   idcommune: string;
@@ -46,6 +54,7 @@ export interface LogementDto {
   communelib?: string;
   nombrepersonnes?: number;
   occupants?: readonly OccupantLogementDto[];
+  points?: readonly GeoPointDto[];
 }
 export interface OccupantLogementDto {
   idpersonne: string;

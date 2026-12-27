@@ -1,17 +1,29 @@
 package commune;
 
+import commune.api.annotation.ApjChamp;
 
 public class ResidenceLib extends Residence {
+    @ApjChamp
     private String nom;
+    @ApjChamp
     private String prenom;
+    @ApjChamp
     private String personne;
+    @ApjChamp
     private String logementlib;
+    @ApjChamp
     private String idfokontany;
+    @ApjChamp
     private String fokontanylib;
+    @ApjChamp
     private String idcommune;
+    @ApjChamp
     private String communelib;
+    @ApjChamp
     private double longitude;
+    @ApjChamp
     private double latitude;
+    @ApjChamp
     private String typeactelib;
 
     public ResidenceLib() throws Exception {

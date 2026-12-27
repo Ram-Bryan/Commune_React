@@ -18,11 +18,9 @@ Elles valident les règles à suivre et guident l'implémentation du backend Jav
    accepter de nom de colonne fourni librement par le client; ajouter un tri
    paramétrable seulement si le besoin est établi et avec une liste blanche.
 5. **Identifiants — validé.** Générer côté serveur les IDs séquencés avec les
-   préfixes des entités (`COM`, `FOK`, `LOG`, `PER`, `ACT`, `APE`, etc.).
-   Employer `TAC` pour `TYPE_ACTE_CHAMP`, en accord avec les seeds; employer
-   `TNE` pour `TYPE_ACTE_NECESSAIRE` si cette ressource est utilisée. Les
-   modèles Java actuels utilisent toutefois `TCH` pour `TYPE_ACTE_CHAMP` et
-   `TYA` pour `TYPE_ACTE`; ils devront être alignés sur ces décisions. Les
+   préfixes des entités (`COM`, `FOK`, `LOG`, `PER`, `ACT`, `APE`, `RES`, `MAR`,
+   etc.). Employer `TAC` pour `TYPE_ACTE_CHAMP` et `TNE` pour
+   `TYPE_ACTE_NECESSAIRE`, en accord avec les seeds et les modèles Java. Les
    séquences doivent éviter toute collision avec les IDs déjà seedés, notamment
    `COM001` à `COM005`.
 
@@ -44,9 +42,15 @@ Elles valident les règles à suivre et guident l'implémentation du backend Jav
 10. **Enums — validé.** Utiliser strictement les valeurs SQL pour
     `TYPE_ACTE.operation` et `TYPE_ACTE_CHAMP.nomchamp`; garder SQL, backend et
     frontend cohérents.
-11. **GeoJSON — validé.** Exclure `geojson` du CRUD standard. Une éventuelle
-    lecture ou écriture géographique sera traitée par un service dédié avec
-    validation serveur.
+11. **GeoJSON — validé.** Exclure `geojson` du CRUD standard. La lecture
+    géographique est enrichie côté serveur par `GeoJsonService` sous la forme
+    d'un champ `points` (`[{ longitude, latitude }]`) dans les réponses des
+    communes, fokontany et logements, sans endpoint `/geo/*` ni
+    `FeatureCollection`. Pour Commune et Fokontany, `GeoJsonService` lit le
+    CLOB `GEOJSON` par requête fixe paramétrée et extrait les anneaux extérieurs
+    des `Polygon`/`MultiPolygon` ; une géométrie absente ou invalide donne
+    `points: []`. Pour Logement, `points` est construit depuis `longitude` et
+    `latitude`.
 
 ## Erreurs, suppression et sécurité
 
@@ -96,5 +100,12 @@ la session HTTP; `CreateObject` initialise `etat` et `iduser` et
 `UserEJBBean` vérifie les droits et encadre les écritures par une transaction.
 
 Ces pratiques éclairent les décisions. L'API REST APJ générique est implémentée
-pour les ressources annotées ; les points restants sont suivis dans
-`backend/TODO.md`.
+pour les ressources validées : communes, fokontany, logements, actes,
+catalogues de référence (`sexes`, `types-actes`, `types-actes-champs`,
+`types-actes-necessaires`), personnes, résidences et mariages. Les réponses
+géographiques sont enrichies de `points`, le tableau de bord est exposé par
+`GET /api/v1/apj/dashboard` et les JSP/assets hérités ont été retirés. Les
+smoke-tests `backend/test-api.sh` ont été exécutés avec succès sur
+Tomcat/Oracle. Les éléments exclus (métadonnées complètes, recettes et écrans
+spéciaux, pont/URLs JSP, permissions par champ, actions en masse, export et
+cache avancé) restent hors périmètre et sont récapitulés dans `backend/TODO.md`.

@@ -33,8 +33,14 @@ public final class RequeteJson {
     private final String prefixe;
     private final LinkedHashMap<String, Object> valeurs =
             new LinkedHashMap<String, Object>();
+    private final LinkedHashMap<String, EtatChamp> etats =
+            new LinkedHashMap<String, EtatChamp>();
     private final LinkedHashMap<String, List<String>> errors =
             new LinkedHashMap<String, List<String>>();
+
+    private enum EtatChamp {
+        ABSENT, NULL_EXPLICITE, VALEUR, IGNORE
+    }
 
     public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele) {
         this(body, specs, modele, "");
@@ -46,6 +52,21 @@ public final class RequeteJson {
      */
     public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele,
             String prefixe) {
+        this(body, specs, modele, prefixe, true);
+    }
+
+    public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele,
+            boolean creation) {
+        this(body, specs, modele, "", creation);
+    }
+
+    /**
+     * Variante complète : en mode modification, les champs déclarés
+     * {@code creationSeule} sont refusés s'ils sont présents et ignorés s'ils
+     * sont absents.
+     */
+    public RequeteJson(JsonObject body, ChampEcriture[] specs, ClassMAPTable modele,
+            String prefixe, boolean creation) {
         this.body = body;
         this.specs = specs == null ? new ChampEcriture[0] : specs;
         this.modele = modele;
@@ -53,6 +74,15 @@ public final class RequeteJson {
         verifierChampsInconnus();
         for (int i = 0; i < this.specs.length; i++) {
             ChampEcriture spec = this.specs[i];
+            if (!creation && spec.creationSeule) {
+                if (body.has(spec.nom)) {
+                    ajouterErreur(spec.nom,
+                            "Le champ " + spec.nom + " n'est pas modifiable.");
+                }
+                etats.put(spec.nom, EtatChamp.IGNORE);
+                valeurs.put(spec.nom, null);
+                continue;
+            }
             lireChamp(spec);
         }
     }
@@ -79,18 +109,29 @@ public final class RequeteJson {
     public void appliquer(ClassMAPTable cible) throws Exception {
         for (int i = 0; i < specs.length; i++) {
             ChampEcriture spec = specs[i];
-            Object valeur = valeurs.get(spec.nom);
-            if (valeur == null) {
-                Field field = cible.getFieldByName(spec.nom);
-                if (field != null && field.getType().isPrimitive()) {
-                    if (field.getType() == double.class) {
-                        // Un double primitif ne peut pas être null : il vaut 0.
-                        cible.setValChamp(spec.nom, Double.valueOf(0.0));
-                    }
-                    continue;
-                }
+            EtatChamp etat = etats.get(spec.nom);
+            if (etat == EtatChamp.IGNORE) {
+                continue;
             }
-            cible.setValChamp(spec.nom, valeur);
+            if (etat == EtatChamp.VALEUR) {
+                cible.setValChamp(spec.nom, valeurs.get(spec.nom));
+                continue;
+            }
+            Field field = cible.getFieldByName(spec.nom);
+            if (field != null && field.getType().isPrimitive()) {
+                if (field.getType() == double.class) {
+                    // Un double primitif ne peut pas être null : il vaut 0.
+                    cible.setValChamp(spec.nom, Double.valueOf(0.0));
+                } else if (field.getType() == int.class
+                        && etat == EtatChamp.NULL_EXPLICITE) {
+                    // Un entier primitif explicitement null reçoit un sentinelle
+                    // non nul, converti par le framework, pour distinguer null
+                    // explicite et champ absent.
+                    cible.setValChamp(spec.nom, Integer.valueOf(0));
+                }
+                continue;
+            }
+            cible.setValChamp(spec.nom, null);
         }
     }
 
@@ -105,6 +146,10 @@ public final class RequeteJson {
     public void appliquerChampsNuls(ClassMAPTable cible) throws Exception {
         for (int i = 0; i < specs.length; i++) {
             ChampEcriture spec = specs[i];
+            EtatChamp etat = etats.get(spec.nom);
+            if (etat == EtatChamp.VALEUR || etat == EtatChamp.IGNORE) {
+                continue;
+            }
             if (valeurs.get(spec.nom) != null) {
                 continue;
             }
@@ -202,8 +247,17 @@ public final class RequeteJson {
                     "Le champ APJ " + spec.nom + " est introuvable dans "
                             + modele.getClass().getName() + ".");
         }
+        if (!body.has(spec.nom)) {
+            etats.put(spec.nom, EtatChamp.ABSENT);
+            if (spec.obligatoire) {
+                erreurObligatoire(spec.nom);
+            }
+            valeurs.put(spec.nom, null);
+            return;
+        }
         JsonElement element = body.get(spec.nom);
-        if (element == null || element.isJsonNull()) {
+        if (element.isJsonNull()) {
+            etats.put(spec.nom, EtatChamp.NULL_EXPLICITE);
             if (spec.obligatoire) {
                 erreurObligatoire(spec.nom);
             }
@@ -211,6 +265,7 @@ public final class RequeteJson {
             return;
         }
         Object valeur = lireValeur(spec, field.getType(), element);
+        etats.put(spec.nom, EtatChamp.VALEUR);
         valeurs.put(spec.nom, valeur);
     }
 

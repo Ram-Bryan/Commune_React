@@ -9,13 +9,17 @@ modèles et la façade APJ.
 > État actualisé : un seul `ApjServlet` générique expose `/api/v1/apj/*` avec
 > un registre (`ApjRegistre`) construit à partir des annotations des modèles
 > (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`, `@ApjAction`),
-> y compris les lookups. Les routes et services spécifiques
+> y compris les lookups. Les routes et services spécifiques historiques
 > (`CommuneServlet`, `CommuneService`, `FokontanyServlet`, `LookupServlet`,
-> `AbstractCrudServlet`), les chemins JDBC dédiés et la propriété
-> `apj.resources` ont été supprimés. Les smoke-tests sont exécutés sur
-> Tomcat/Oracle (droits, rollback, erreurs indexées et traces), les migrations
-> Oracle sont en place ; les priorités restantes sont les ressources métier
-> encore absentes.
+> `AbstractCrudServlet`), les chemins JDBC dédiés du CRUD et la propriété
+> `apj.resources` ont été supprimés. Les ressources validées sont exposées :
+> communes, fokontany, logements, actes, catalogues de référence, personnes,
+> résidences et mariages ; les réponses géographiques portent `points` et le
+> tableau de bord utilise `GET /api/v1/apj/dashboard`. Les JSP et assets
+> hérités ont été retirés. Les smoke-tests sont exécutés sur Tomcat/Oracle
+> (droits, rollback, erreurs indexées, traces et nouveaux endpoints) ; les
+> migrations Oracle sont en place. Les éléments explicitement exclus restent
+> hors périmètre (voir la fin du document).
 
 ## Règle d'architecture REST/APJ
 
@@ -57,8 +61,11 @@ modèles et la façade APJ.
   - Le script `backend/test-api.sh` couvre l'authentification, les erreurs de
     ressource, le CRUD temporaire Commune, le tri et le refus des filtres
     inconnus, les filtres typés Acte/Logement, les lookups, les actions
-    explicites, le maître/détail Acte avec création et modification, et des cas
-    Logement.
+    explicites, le maître/détail Acte avec création et modification, des cas
+    Logement, l'enrichissement `points` (dont `MultiPolygon`, `Polygon`,
+    GeoJSON invalide/vide et logement), les catalogues de référence, les
+    personnes, résidences et mariages, le tableau de bord et le retrait des
+    JSP/assets hérités.
   - [x] Exécuter `backend/test-api.sh` sur Tomcat/Oracle après déploiement du
     WAR (exécuté sur `http://localhost:8080/commune` avec Oracle local).
   - [x] Compléter les cas d'intégration des droits, rollback et traces
@@ -129,20 +136,30 @@ modèles et la façade APJ.
     utilisé (Acte lié et données de démonstration → `409`, traces et
     suppression contrôlées).
 
-- [ ] **Exposer les catalogues de référence REST** (`backend-reference-api`;
+- [x] **Exposer les catalogues de référence REST** (`backend-reference-api`;
   dépend de `backend-contract-decisions`, `backend-auth-json` et
   `backend-apj-rest-integration`)
-  - Implémenter `SEXE`, `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
-    `TYPE_ACTE_NECESSAIRE`.
-  - Respecter le code stable fourni pour `TYPE_ACTE.id` ; aligner les préfixes
-    des modèles Java (`TAC` pour `TYPE_ACTE_CHAMP`) sur les seeds et décisions.
+  - `sexes` (`libelle` obligatoire), `types-actes` (`id` stable fourni à la
+    création et immuable, colonnes numériques nullables, validations et SQL
+    fixe pour `NULL`), `types-actes-champs` (`TAC`, énumération `nomchamp`,
+    `obligatoire` 0/1, existence du type, unicité `(idtypeacte, nomchamp)`) et
+    `types-actes-necessaires` (`TNE`, types distincts et existants, unicité
+    `(idtypemere, idtyperequis)`, garde-fou de cycle).
+  - Suppression refusée (`409`) lorsqu'une ligne est référencée par Acte,
+    Personne, champ ou dépendance nécessaire.
+  - Les règles croisées `idactecible`/`designation`/`ciblepossible` ne sont pas
+    ajoutées au catalogue dans cette tranche ; `Acte` contrôle les champs
+    requis configurés et la cible.
 
-- [ ] **Exposer l'API REST des personnes** (`backend-personne-api`;
+- [x] **Exposer l'API REST des personnes** (`backend-personne-api`;
   dépend de `backend-reference-api`, `backend-auth-json` et
   `backend-apj-rest-integration`)
-  - Valider sexe, dates, parents et contraintes du schéma.
-  - Garder `datedeces` en lecture seule dans le CRUD générique ; seul le visa
-    d'un acte de décès peut la renseigner.
+  - `personnes` avec lecture `PersonneLib` ; validation du sexe, des dates,
+    des parents (existence, distincts, âge et mère vivante) et des contraintes
+    du schéma ; chaînes optionnelles vides normalisées en `null`.
+  - `datedeces` reste en lecture seule dans le CRUD générique ; seul l'effet
+    métier d'un acte de décès peut la renseigner. Les suppressions référencées
+    (actes, résidence, mariage, enfants) sont refusées avec un champ indexé.
 
 - [x] **Implémenter le pilote Acte et ses participants**
   (`backend-actes-workflow`; dépend de `backend-reference-api`,
@@ -156,29 +173,60 @@ modèles et la façade APJ.
     invalides, suppression d'un acte validé refusée) et le rollback d'une ligne
     enfant invalide sur Tomcat/Oracle.
 
-- [ ] **Exposer résidence et mariage** (`backend-relations-api`;
+- [x] **Exposer résidence et mariage** (`backend-relations-api`;
   dépend de `backend-logement-api`, `backend-personne-api`,
   `backend-actes-workflow` et `backend-apj-rest-integration`)
-  - Valider les personnes, logements, dates et actes associés.
-  - Préserver les contraintes d'unicité et de période du schéma.
+  - `residences` avec lecture `ResidenceLib` : validation des champs requis,
+    de l'existence personne/logement/acte, des dates, de l'unicité
+    `(idpersonne, datedebut)` et d'une seule résidence ouverte par personne.
+  - `mariages` : validation des deux conjoints distincts et existants, de la
+    date, des actes de début/fin distincts et existants, et de l'absence de
+    mariage ouvert pour chaque conjoint ; auto-exclusion en modification.
 
 ## 5. Ressources spécialisées et finalisation
 
-- [ ] **Exposer les ressources GeoJSON dédiées** (`backend-geojson-api`;
-  dépend de `backend-fokontany-api`, `backend-logement-api` et
-  `backend-contract-decisions` et `backend-auth-json`)
-  - Définir des endpoints de lecture GeoJSON pour communes, fokontany et
-    logements, distincts des CRUD.
+- [x] **Exposer les points géographiques dans les réponses CRUD**
+  (`backend-geojson-api`; dépend de `backend-fokontany-api`,
+  `backend-logement-api`, `backend-contract-decisions` et `backend-auth-json`)
+  - Le plan d'endpoints `/geo/*` et de `FeatureCollection` est abandonné : les
+    réponses liste/fiche/création/modification/action/`save-with-details` des
+    communes, fokontany et logements exposent `points`
+    (`[{ longitude, latitude }]`).
+  - `GeoJsonService` lit `GEOJSON` par SQL fixe paramétré sur la connexion
+    ouverte pour les anneaux extérieurs `Polygon`/`MultiPolygon` ; un GeoJSON
+    absent, vide ou invalide donne `points: []`. Un logement expose toujours
+    son point depuis `longitude`/`latitude`, y compris `0`. Les classes `_Lib`
+    sont prises en charge.
 
-- [ ] **Exposer les lectures de rapports métier** (`backend-reporting-api`;
+- [x] **Exposer le tableau de bord** (`backend-reporting-api`;
   dépend de `backend-actes-workflow`, `backend-relations-api` et
   `backend-auth-json`)
-  - Définir les besoins du frontend puis exposer les vues utiles (recettes,
-    statut des actes, dashboard) avec filtres et pagination cohérents.
+  - `GET /api/v1/apj/dashboard` s'appuie sur `DashboardLib.charger(...)` et
+    reste en lecture seule (méthode non `GET` refusée en `405` avec
+    `Allow: GET`).
+  - Paramètres validés avant ouverture de connexion : `du` et `au` ISO
+    obligatoires avec `du <= au`, `ordre` optionnel `ASC`/`DESC` (défaut
+    `DESC`) ; paramètres absents, invalides, inconnus ou répétés renvoient
+    `application/problem+json` avec erreurs par champ.
+  - Réponse manuelle : `libelle` (non initialisé, donc `null`), `du`, `au`,
+    `totalActes`, `totalMontant`, `montantMoyen`, `parJour`, `parType`,
+    `parCommune` (dates ISO). Aucun endpoint de rapport distinct n'est ajouté
+    sans besoin établi.
 
-- [ ] **Retirer les JSP et assets hérités** (`backend-remove-jsp`;
+- [x] **Retirer les JSP et assets hérités** (`backend-remove-jsp`;
   dépend de `backend-communes-baseline`, `backend-auth-json` et
   `backend-apj-rest-integration`)
-  - Après validation de l'API générique et de l'authentification JSON,
-    supprimer les ressources APJ devenues inutiles dans un changement dédié.
-  - Recompiler le WAR et vérifier les routes REST restantes.
+  - `backend/src/main/webapp` ne conserve que `WEB-INF/web.xml` ; `home_page`
+    et `homePageUrl` de `UserEJBBean` valent `""` et les affectations vers
+    `commune/dashboard.jsp` ont été retirées.
+  - Le WAR a été reconstruit et déployé ; les anciennes URLs JSP/assets
+    vérifiées par les smoke-tests répondent `404`.
+
+## Hors périmètre
+
+- Endpoint complet de métadonnées venant du backend.
+- Recettes et écrans spéciaux (au-delà du tableau de bord unique ci-dessus).
+- Pont avec les anciens JSP et compatibilité des anciennes URLs.
+- Permissions fines par champ et actions en masse.
+- Export, cache avancé et endpoints GeoJSON dédiés (`/geo/*`,
+  `FeatureCollection`).
