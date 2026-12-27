@@ -1,5 +1,31 @@
-import { ResourceMeta } from '../../core/apj/models';
+import { ContexteGeneration, ResourceMeta } from '../../core/apj/models';
 import { ActeDto } from './commune-api.models';
+
+function texte(valeur: unknown): string {
+  return typeof valeur === 'string' ? valeur.trim() : '';
+}
+
+function joindreNoms(noms: readonly string[]): string {
+  if (noms.length <= 1) return noms[0] ?? '';
+  if (noms.length === 2) return `${noms[0]} et ${noms[1]}`;
+  return `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+}
+
+function genererDesignation(contexte: ContexteGeneration): string {
+  const type =
+    texte(contexte.libelles['idtypeacte']) || texte(contexte.valeurs['typeactelib']);
+  if (!type) return '';
+
+  const concernes: string[] = [];
+  for (const ligne of contexte.lignes) {
+    const nom = texte(ligne.libelles['idpersonne']);
+    if (nom && !concernes.includes(nom)) concernes.push(nom);
+  }
+  const demandeur =
+    texte(contexte.libelles['iddemandeur']) || texte(contexte.valeurs['demandeurlib']);
+  const personnes = concernes.length ? concernes : demandeur ? [demandeur] : [];
+  return personnes.length ? `${type} de ${joindreNoms(personnes)}` : type;
+}
 
 export const acteMeta: ResourceMeta<ActeDto> = {
   name: 'actes',
@@ -30,6 +56,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         searchFields: ['nom'],
         minChars: 2,
         limit: 20,
+        initialLabelField: 'typeactelib',
       },
       validations: [{ type: 'required', message: "Le type d'acte est obligatoire." }],
     },
@@ -58,6 +85,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         searchFields: ['nomcomplet'],
         minChars: 2,
         limit: 20,
+        initialLabelField: 'demandeurlib',
       },
       validations: [{ type: 'required', message: 'Le demandeur est obligatoire.' }],
     },
@@ -81,7 +109,12 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         limit: 20,
       },
     },
-    { name: 'designation', label: 'Désignation', type: 'textarea' },
+    {
+      name: 'designation',
+      label: 'Désignation',
+      type: 'textarea',
+      generation: { calculer: genererDesignation },
+    },
     { name: 'montant', label: 'Montant', type: 'number' },
     { name: 'typeactelib', label: "Type d'acte", type: 'text' },
     { name: 'communelib', label: 'Commune', type: 'text' },
@@ -131,6 +164,8 @@ export const acteMeta: ResourceMeta<ActeDto> = {
       parentForm: {
         fields: [
           { name: 'id', visible: false, submit: false },
+          { name: 'typeactelib', visible: false, submit: false },
+          { name: 'demandeurlib', visible: false, submit: false },
           { name: 'idtypeacte', required: true, order: 1 },
           { name: 'idcommune', required: true, order: 2 },
           { name: 'iddemandeur', required: true, order: 3 },

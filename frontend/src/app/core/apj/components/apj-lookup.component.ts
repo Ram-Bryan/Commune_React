@@ -110,6 +110,7 @@ export class ApjLookupComponent implements OnChanges {
   @Input() disabled = false;
   @Input() readOnly = false;
   @Output() valeurChange = new EventEmitter<unknown>();
+  @Output() optionChange = new EventEmitter<ApjLookupOption | null>();
 
   private readonly lookupService = inject(ApjLookupService);
   private readonly destroyRef = inject(DestroyRef);
@@ -171,6 +172,7 @@ export class ApjLookupComponent implements OnChanges {
     this.texte = event.target.value;
     this.terme = this.texte;
     this.valeurCourante = null;
+    this.optionChange.emit(null);
     this.valeurChange.emit(null);
     this.recherches.next(this.texte);
   }
@@ -181,6 +183,7 @@ export class ApjLookupComponent implements OnChanges {
     this.texte = option.label;
     this.terme = '';
     this.resultats = [];
+    this.optionChange.emit(option);
     this.valeurChange.emit(option.value);
   }
 }

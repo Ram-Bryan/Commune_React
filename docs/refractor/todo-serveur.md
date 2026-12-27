@@ -343,7 +343,7 @@ ressources. Il ne reste plus de prototype dédié dans le WAR.
 
 La pagination, le tri serveur et les filtres typés déclarés sont implémentés.
 Le script de smoke-tests couvre les tris, les filtres Acte/Logement et le rejet
-des valeurs invalides ; son exécution reste à faire sur l'environnement de test.
+des valeurs invalides ; il a été exécuté avec succès sur Tomcat/Oracle.
 
 ---
 

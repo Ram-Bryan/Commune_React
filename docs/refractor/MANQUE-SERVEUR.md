@@ -19,9 +19,12 @@ Les points sont classés du plus important au moins important pour le MVP.
 > modèles (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`,
 > `@ApjAction`) puis chargés par `ApjRegistre`, qui ne retient que les classes
 > annotées du paquet `commune`. Les anciens servlets/services, `apj.resources`,
-> les routes `/api/v1/communes`, les pages héritées et le mock API ont été
-> supprimés. Les points encore ouverts sont signalés au fil du document (tests
-> d'intégration et exécution des tests frontend notamment).
+> les routes `/api/v1/communes`, les anciennes pages Angular et le mock API ont
+> été supprimés ; les JSP historiques restent hors périmètre MVP (voir
+> `backend/TODO.md`). Les tests frontend passent et les smoke-tests backend ont
+> été exécutés sur Tomcat/Oracle ; les points encore ouverts sont signalés au
+> fil du document (compléments de couverture des tests, écrans spécialisés et
+> Priorité 3).
 
 ---
 
@@ -683,9 +686,9 @@ Serveur :
 - relation maître/détail déduite des métadonnées `ClassMere`/`ClassFille`, sans
   exposer la ressource enfant comme route publique.
 
-Le pilote `Acte + ActePersonne` est implémenté ; les tests d'intégration
-complets de rollback et de cycle de vie restent à exécuter sur
-Tomcat/Oracle.
+Le pilote `Acte + ActePersonne` est implémenté ; les tests d'intégration de
+rollback, de cycle de vie, de droits et de traces ont été exécutés avec succès
+sur Tomcat/Oracle.
 
 ---
 
@@ -714,10 +717,12 @@ Des tests ciblés ont été ajoutés :
 - maître / détail (services, formulaire et fiche) ;
 - `backend/test-api.sh` côté API (smoke-tests).
 
-État d'exécution : le build frontend passe, mais `npm test -- --watch=false`
-ne démarre pas dans l'environnement local car `vitest` et `jsdom` sont absents
-de `node_modules` et l'installation n'est pas disponible hors ligne. Les
-smoke-tests backend restent à lancer sur un Tomcat/Oracle actif.
+État d'exécution : le build frontend et les tests du core passent
+(`npm test -- --watch=false` : 16/16, vérifié le 27/12/2026) ; les smoke-tests
+backend ont été exécutés avec succès sur Tomcat/Oracle (comptes `admin` et
+`testrefus`, vérifications `HISTORIQUE`). Il reste à compléter quelques tests
+unitaires ciblés (modèles, erreur serveur d'action, retour à la fiche après
+modification).
 
 ---
 

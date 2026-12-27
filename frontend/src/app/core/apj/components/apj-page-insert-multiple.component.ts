@@ -9,20 +9,31 @@ import {
 } from '@angular/forms';
 import { map } from 'rxjs';
 import { apiProblemMessage } from '../../api/api-error';
-import { ApjPageState, ApjResourceService, ApjResourceDefinition, ApjMetaService } from '../services';
+import {
+  ApjLookupOption,
+  ApjMetaService,
+  ApjPageState,
+  ApjResourceDefinition,
+  ApjResourceService,
+} from '../services';
 import {
   ChampMeta,
   ChampVue,
+  ContexteGeneration,
   LigneDetail,
   PayloadMaitreDetail,
   ReponseMaitreDetail,
   conditionChampVraie,
 } from '../models';
 import { ApjChampComponent } from './apj-champ.component';
+import {
+  appliquerGeneration,
+  EtatChampGenere,
+  etatApresSaisieGeneree,
+  initialiserGeneration,
+} from './apj-generation';
 import { ApjLookupComponent } from './apj-lookup.component';
 import {
-  dateVersAffichage,
-  dateVersIso,
   erreursChamp,
   validateursChamp,
   valeurInitialeChamp,
@@ -63,7 +74,7 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
                       [required]="obligatoire(meta, champVue)"
                       [disabled]="champVue.disabled ?? false"
                       [readOnly]="champVue.readonly ?? false"
-                      (valeurChange)="changer(parentForm, champVue.name, $event)"
+                      (optionChange)="changerOption(parentForm, champVue.name, $event)"
                     />
                   } @else {
                     <apj-champ
@@ -114,7 +125,7 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
                             [required]="obligatoire(meta, champVue)"
                             [disabled]="champVue.disabled ?? false"
                             [readOnly]="champVue.readonly ?? false"
-                            (valeurChange)="changer(ligne, champVue.name, $event)"
+                            (optionChange)="changerOption(ligne, champVue.name, $event)"
                           />
                         } @else {
                           <apj-champ
@@ -317,6 +328,8 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   private deletedIds: string[] = [];
   private clesLignes: string[] = [];
   private compteurLignes = 0;
+  private libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
+  private readonly etatsGeneration = new Map<string, EtatChampGenere>();
 
   get page() {
     const definition = this.resource.pages.insertMultiple;
@@ -367,6 +380,8 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.snapshots = [];
     this.deletedIds = [];
     this.clesLignes = [];
+    this.etatsGeneration.clear();
+    this.libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
 
     if (!this.resource) return;
     this.detailResource;
@@ -418,17 +433,39 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   }
 
+  changerOption(form: ApjFormRecord, name: string, option: ApjLookupOption | null): void {
+    const libelles = this.libellesParForm.get(form);
+    if (libelles) {
+      if (option) libelles[name] = option.label;
+      else delete libelles[name];
+    }
+    this.changer(form, name, option?.value ?? null);
+  }
+
   changer(form: ApjFormRecord, name: string, value: unknown): void {
     const control = form.controls[name];
     if (!control) throw new Error(`Contrôle de formulaire inconnu : ${name}`);
     control.setValue(value);
     control.markAsDirty();
     control.markAsTouched();
+    if (value == null || value === '') {
+      const libelles = this.libellesParForm.get(form);
+      if (libelles) delete libelles[name];
+    }
     if (control.errors?.['server']) {
       const errors = { ...control.errors };
       delete errors['server'];
       control.setErrors(Object.keys(errors).length ? errors : null);
     }
+    const meta = this.metaForForm(form, name);
+    if (form === this.parentForm && meta.generation) {
+      const etat = this.etatsGeneration.get(name);
+      if (etat) {
+        this.etatsGeneration.set(name, etatApresSaisieGeneree(etat, value));
+      }
+      return;
+    }
+    this.appliquerGenerations();
   }
 
   ajouterLigne(): void {
@@ -436,6 +473,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     const ligne = this.creerForm(this.detailResource, this.page.detailFields);
     this.enregistrerCleLigne(ligne);
     this.details.push(ligne);
+    this.appliquerGenerations();
   }
 
   cleLigne(ligne: ApjFormRecord): string {
@@ -454,6 +492,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     if (typeof id === 'string' && id) this.deletedIds.push(id);
     this.details.removeAt(index);
     this.clesLignes.splice(index, 1);
+    this.appliquerGenerations();
   }
 
   enregistrer(): void {
@@ -488,6 +527,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     while (this.details.length < (this.resource.masterDetail?.minRows ?? 0)) {
       this.ajouterLigne();
     }
+    this.initialiserGenerationsParent();
   }
 
   private enregistrerCleLigne(_ligne: ApjFormRecord): void {
@@ -512,21 +552,27 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     values: Readonly<Record<string, unknown>>,
   ): void {
     for (const name of Object.keys(form.controls)) form.removeControl(name);
+    const libelles: Record<string, string> = {};
+    this.libellesParForm.set(form, libelles);
     for (const champ of champs) {
       const meta = metaDu(resource, champ.name);
       const initial = Object.hasOwn(values, champ.name)
         ? values[champ.name]
         : valeurInitialeChamp(meta);
-      const initialAffiche = meta.type === 'date'
-        ? dateVersAffichage(initial)
-        : initial;
       form.addControl(
         champ.name,
         new FormControl<unknown>(
-          { value: initialAffiche, disabled: !!champ.disabled || !!champ.readonly },
+          { value: initial, disabled: !!champ.disabled || !!champ.readonly },
           { validators: validateursChamp(meta, champ) },
         ),
       );
+      const champLibelle = meta.lookup?.initialLabelField;
+      if (champLibelle) {
+        const libelle = values[champLibelle];
+        if (typeof libelle === 'string' || typeof libelle === 'number') {
+          libelles[champ.name] = String(libelle);
+        }
+      }
     }
   }
 
@@ -537,9 +583,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       const current = ligne.getRawValue();
       const values = { ...current };
       for (const champ of this.page.detailFields) {
-        if (metaDu(this.detailResource, champ.name).type === 'date') {
-          values[champ.name] = dateVersIso(values[champ.name]);
-        }
+        if (champ.submit === false) delete values[champ.name];
       }
       delete values[this.resource.masterDetail!.parentLinkField];
       const id = current['id'];
@@ -553,9 +597,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     }
     const parent = { ...this.parentForm.getRawValue() };
     for (const champ of this.champsParent) {
-      if (metaDu(this.resource, champ.name).type === 'date') {
-        parent[champ.name] = dateVersIso(parent[champ.name]);
-      }
+      if (champ.submit === false) delete parent[champ.name];
     }
     return {
       parent,
@@ -574,6 +616,55 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
 
   private metaForForm(form: ApjFormRecord, name: string): ChampMeta {
     return form === this.parentForm ? this.metaParent(name) : this.metaDetail(name);
+  }
+
+  private initialiserGenerationsParent(): void {
+    this.etatsGeneration.clear();
+    for (const champVue of this.champsParent) {
+      const meta = metaDu(this.resource, champVue.name);
+      if (!meta.generation) continue;
+      const control = this.parentForm.controls[champVue.name];
+      if (!control) continue;
+      const { valeur, etat } = initialiserGeneration(
+        meta,
+        control.value,
+        this.contexteGeneration(),
+      );
+      this.etatsGeneration.set(champVue.name, etat);
+      if (valeur !== undefined && control.value !== valeur) {
+        control.setValue(valeur, { emitEvent: false });
+      }
+    }
+  }
+
+  private appliquerGenerations(): void {
+    for (const [name, etat] of this.etatsGeneration) {
+      const control = this.parentForm.controls[name];
+      if (!control) continue;
+      const meta = metaDu(this.resource, name);
+      const resultat = appliquerGeneration(
+        meta,
+        etat,
+        control.value,
+        this.contexteGeneration(),
+      );
+      if (resultat.valeur !== undefined && control.value !== resultat.valeur) {
+        control.setValue(resultat.valeur);
+      }
+      this.etatsGeneration.set(name, resultat.etat);
+    }
+  }
+
+  private contexteGeneration(): ContexteGeneration {
+    const lignes = this.details.controls.map((ligne) => ({
+      valeurs: ligne.getRawValue(),
+      libelles: this.libellesParForm.get(ligne) ?? {},
+    }));
+    return {
+      valeurs: this.parentForm.getRawValue(),
+      libelles: this.libellesParForm.get(this.parentForm) ?? {},
+      lignes,
+    };
   }
 }
 

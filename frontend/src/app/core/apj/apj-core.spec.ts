@@ -1,17 +1,20 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { FormControl } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
+import { ApjChampComponent } from './components/apj-champ.component';
 import { ApjFormulaireComponent } from './components/apj-formulaire.component';
+import { validateurDateIso } from './components/apj-form-validation';
 import { ApjLookupComponent } from './components/apj-lookup.component';
 import { ApjPageRechercheComponent } from './components/apj-page-recherche.component';
 import { ApjPageConsulteComponent } from './components/apj-page-consulte.component';
 import { actionsSelonCapacites } from './components/apj-field-mapping';
 import { ApjPageInsertMultipleComponent } from './components/apj-page-insert-multiple.component';
 import { champsDuMeta } from './components/apj-field-mapping';
-import { ActionMeta, ChampVue, ResourceMeta } from './models';
+import { ActionMeta, ChampVue, ContexteGeneration, ResourceMeta } from './models';
 import { ApjActionService, ApjLookupService, ApjResourceService } from './services';
 import { APJ_RESOURCE_REGISTRY } from './services';
 import { ApjRechercheComponent } from '../affichage/apj-recherche.component';
@@ -128,6 +131,107 @@ const champsFormulaire: readonly ChampVue[] = [
   { name: 'active' },
 ];
 
+const generatedDetailResource: ResourceMeta<never> = {
+  name: 'dossier-personnes',
+  label: 'Personne du dossier',
+  endpoint: '/dossier-personnes',
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    { name: 'iddossier', label: 'Dossier', type: 'hidden' },
+    {
+      name: 'idpersonne',
+      label: 'Personne',
+      type: 'text',
+      lookup: {
+        resource: 'personnes',
+        valueField: 'id',
+        labelField: 'nomcomplet',
+        searchFields: ['nomcomplet'],
+      },
+      validations: [{ type: 'required', message: 'La personne est obligatoire.' }],
+    },
+  ],
+  pages: {},
+};
+
+function genererDesignationTest(contexte: ContexteGeneration): string {
+  const type = (contexte.libelles['idtype'] ?? '').trim();
+  if (!type) return '';
+  const concernes = contexte.lignes
+    .map((ligne) => (ligne.libelles['idpersonne'] ?? '').trim())
+    .filter((nom) => nom.length > 0);
+  const demandeur = (contexte.libelles['idpersonne'] ?? '').trim();
+  const noms = concernes.length ? concernes : demandeur ? [demandeur] : [];
+  return noms.length ? `${type} de ${noms.join(' et ')}` : type;
+}
+
+const generatedResource: ResourceMeta<never> = {
+  name: 'dossiers',
+  label: 'Dossier',
+  endpoint: '/dossiers',
+  masterDetail: {
+    detailResource: 'dossier-personnes',
+    parentLinkField: 'iddossier',
+    minRows: 1,
+  },
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    {
+      name: 'idtype',
+      label: 'Type',
+      type: 'select',
+      lookup: {
+        resource: 'types-actes',
+        valueField: 'id',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        initialLabelField: 'typelib',
+      },
+    },
+    { name: 'typelib', label: 'Type', type: 'text' },
+    {
+      name: 'idpersonne',
+      label: 'Demandeur',
+      type: 'select',
+      lookup: {
+        resource: 'personnes',
+        valueField: 'id',
+        labelField: 'nomcomplet',
+        searchFields: ['nomcomplet'],
+        initialLabelField: 'personnelib',
+      },
+    },
+    { name: 'personnelib', label: 'Demandeur', type: 'text' },
+    {
+      name: 'designation',
+      label: 'Désignation',
+      type: 'textarea',
+      generation: { calculer: genererDesignationTest },
+    },
+  ],
+  pages: {
+    insertMultiple: {
+      title: 'Nouveau dossier',
+      parentForm: {
+        fields: [
+          { name: 'id', visible: false, submit: false },
+          { name: 'typelib', visible: false, submit: false },
+          { name: 'personnelib', visible: false, submit: false },
+          { name: 'idtype', required: true },
+          { name: 'idpersonne' },
+          { name: 'designation' },
+        ],
+      },
+      detailTitle: 'Personnes',
+      detailFields: [
+        { name: 'id', visible: false, submit: false },
+        { name: 'iddossier', visible: false, submit: false },
+        { name: 'idpersonne', required: true },
+      ],
+    },
+  },
+};
+
 describe('APJ core', () => {
   let http: HttpTestingController;
 
@@ -143,6 +247,8 @@ describe('APJ core', () => {
             guardedResource,
             masterDetailResource,
             detailResource,
+            generatedResource,
+            generatedDetailResource,
           ],
         },
       ],
@@ -251,7 +357,7 @@ describe('APJ core', () => {
     component.ngOnChanges();
 
     expect(component.form.controls['population'].value).toBe(1200);
-    expect(component.form.controls['dateCreation'].value).toBe('02/01/2024');
+    expect(component.form.controls['dateCreation'].value).toBe('2024-01-02');
     expect(component.form.controls['active'].value).toBe(true);
 
     let payload: Record<string, unknown> | undefined;
@@ -409,7 +515,9 @@ describe('APJ core', () => {
 
       const input = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
       const selectionnes: unknown[] = [];
+      const options: unknown[] = [];
       fixture.componentInstance.valeurChange.subscribe((value) => selectionnes.push(value));
+      fixture.componentInstance.optionChange.subscribe((option) => options.push(option));
       input.value = 'An';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.value = 'Anal';
@@ -430,6 +538,7 @@ describe('APJ core', () => {
       fixture.componentInstance.selectionner({ value: 'C01', label: 'Analamanga' });
       fixture.detectChanges(false);
       expect(selectionnes).toContain('C01');
+      expect(options).toContainEqual({ value: 'C01', label: 'Analamanga' });
       expect(fixture.componentInstance.texte).toBe('Analamanga');
 
       input.value = 'Erreur';
@@ -446,6 +555,126 @@ describe('APJ core', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('rend un champ date natif avec calendrier et émet une valeur ISO', () => {
+    const fixture = TestBed.createComponent(ApjChampComponent);
+    fixture.componentRef.setInput('champ', {
+      name: 'dateCreation',
+      label: 'Date',
+      type: 'date',
+    });
+    fixture.componentRef.setInput('vue', { name: 'dateCreation' });
+    fixture.componentRef.setInput('valeur', '2024-01-02');
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    expect(input.type).toBe('date');
+    expect(input.value).toBe('2024-01-02');
+
+    let emise: unknown;
+    fixture.componentInstance.valeurChange.subscribe((value) => (emise = value));
+    input.value = '2024-02-29';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(emise).toBe('2024-02-29');
+    fixture.destroy();
+  });
+
+  it('valide les dates ISO et refuse les dates impossibles ou l’ancien format', () => {
+    expect(new FormControl('2024-02-29', [validateurDateIso]).valid).toBe(true);
+    expect(new FormControl('', [validateurDateIso]).valid).toBe(true);
+    expect(new FormControl('2024-02-30', [validateurDateIso]).hasError('dateInvalide'))
+      .toBe(true);
+    expect(new FormControl('02/01/2024', [validateurDateIso]).hasError('dateInvalide'))
+      .toBe(true);
+  });
+
+  it('génère la désignation, la rend modifiable et exclut les champs cachés du payload', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', generatedResource);
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+
+    component.changerOption(component.parentForm, 'idtype', {
+      value: 'NAISSANCE',
+      label: 'Acte de naissance',
+    });
+    expect(component.parentForm.controls['designation'].value).toBe('Acte de naissance');
+
+    component.changerOption(component.parentForm, 'idpersonne', {
+      value: 'PER001',
+      label: 'Rakoto Jean',
+    });
+    expect(component.parentForm.controls['designation'].value).toBe(
+      'Acte de naissance de Rakoto Jean',
+    );
+
+    component.changerOption(component.details.at(0), 'idpersonne', {
+      value: 'PER002',
+      label: 'Enfant Un',
+    });
+    expect(component.parentForm.controls['designation'].value).toBe(
+      'Acte de naissance de Enfant Un',
+    );
+
+    component.changer(component.parentForm, 'designation', 'Désignation personnalisée');
+    component.changerOption(component.parentForm, 'idtype', {
+      value: 'RESIDENCE',
+      label: 'Certificat de résidence',
+    });
+    expect(component.parentForm.controls['designation'].value).toBe(
+      'Désignation personnalisée',
+    );
+
+    component.changer(component.parentForm, 'designation', '');
+    component.changerOption(component.parentForm, 'idpersonne', {
+      value: 'PER003',
+      label: 'Autre Demandeur',
+    });
+    expect(component.parentForm.controls['designation'].value).toBe(
+      'Certificat de résidence de Enfant Un',
+    );
+
+    component.enregistrer();
+    const request = http.expectOne('/api/v1/apj/dossiers/actions/save-with-details');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.parent).toEqual({
+      idtype: 'RESIDENCE',
+      idpersonne: 'PER003',
+      designation: 'Certificat de résidence de Enfant Un',
+    });
+    expect(request.request.body.lignesAjoutees).toEqual([{ idpersonne: 'PER002' }]);
+    request.flush({
+      parent: { id: 'DOS01' },
+      details: [],
+    });
+    fixture.destroy();
+  });
+
+  it('déclare la règle de génération de la désignation Acte', () => {
+    const designation = acteMeta.fields.find((champ) => champ.name === 'designation');
+    expect(designation?.generation).toBeTruthy();
+    const calculer = designation!.generation!.calculer;
+    expect(
+      calculer({
+        valeurs: {},
+        libelles: { idtypeacte: 'Acte de naissance', iddemandeur: 'Rakoto Jean' },
+        lignes: [],
+      }),
+    ).toBe('Acte de naissance de Rakoto Jean');
+    expect(
+      calculer({
+        valeurs: {},
+        libelles: { idtypeacte: 'Acte de mariage' },
+        lignes: [
+          { valeurs: {}, libelles: { idpersonne: 'Rabe Aina' } },
+          { valeurs: {}, libelles: { idpersonne: 'Rasoa B' } },
+        ],
+      }),
+    ).toBe('Acte de mariage de Rabe Aina et Rasoa B');
+    expect(
+      calculer({ valeurs: {}, libelles: { idtypeacte: 'Certification' }, lignes: [] }),
+    ).toBe('Certification');
   });
 
   it('préremplit le lookup commune en modification et soumet la nouvelle clé', () => {
@@ -592,8 +821,20 @@ describe('APJ core', () => {
       acte.fields.find((champ) => champ.name === 'idtypeacte')?.lookup?.resource,
     ).toBe('types-actes');
     expect(
+      acte.fields.find((champ) => champ.name === 'idtypeacte')?.lookup?.initialLabelField,
+    ).toBe('typeactelib');
+    expect(
       acte.fields.find((champ) => champ.name === 'iddemandeur')?.lookup?.resource,
     ).toBe('personnes');
+    expect(
+      acte.fields.find((champ) => champ.name === 'iddemandeur')?.lookup?.initialLabelField,
+    ).toBe('demandeurlib');
+    expect(acte.pages.insertMultiple?.parentForm.fields).toContainEqual(
+      expect.objectContaining({ name: 'typeactelib', visible: false, submit: false }),
+    );
+    expect(acte.pages.insertMultiple?.parentForm.fields).toContainEqual(
+      expect.objectContaining({ name: 'demandeurlib', visible: false, submit: false }),
+    );
     expect(personne.fields.find((champ) => champ.name === 'idpersonne')?.lookup?.resource)
       .toBe('personnes');
   });

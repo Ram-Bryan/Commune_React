@@ -1,5 +1,7 @@
-import { AbstractControl, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { ChampMeta, ChampVue } from '../models';
+
+const DATE_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function validateursChamp(meta: ChampMeta, vue: ChampVue): ValidatorFn[] {
   const rules = meta.validations ?? [];
@@ -8,7 +10,7 @@ export function validateursChamp(meta: ChampMeta, vue: ChampVue): ValidatorFn[] 
     validators.push(Validators.required);
   }
   if (meta.type === 'date') {
-    validators.push(Validators.pattern(/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/));
+    validators.push(validateurDateIso);
   }
   for (const rule of rules) {
     switch (rule.type) {
@@ -37,10 +39,32 @@ export function validateursChamp(meta: ChampMeta, vue: ChampVue): ValidatorFn[] 
   return validators;
 }
 
+export function validateurDateIso(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') return { dateInvalide: true };
+  const correspondance = DATE_ISO.exec(value);
+  if (!correspondance) return { dateInvalide: true };
+  const annee = Number(correspondance[1]);
+  const mois = Number(correspondance[2]);
+  const jour = Number(correspondance[3]);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(annee, mois - 1, jour);
+  if (
+    date.getUTCFullYear() !== annee ||
+    date.getUTCMonth() !== mois - 1 ||
+    date.getUTCDate() !== jour
+  ) {
+    return { dateInvalide: true };
+  }
+  return null;
+}
+
 export function erreursChamp(meta: ChampMeta, control: AbstractControl): string[] {
   const result: string[] = [];
-  if (meta.type === 'date' && control.hasError('pattern')) {
-    result.push('Saisissez une date au format jj/mm/aaaa.');
+  if (meta.type === 'date' && control.hasError('dateInvalide')) {
+    result.push('Saisissez une date valide.');
   }
   for (const rule of meta.validations ?? []) {
     if (control.hasError(cleErreur(rule.type))) result.push(rule.message);
@@ -63,19 +87,6 @@ export function valeurInitialeChamp(meta: ChampMeta): unknown {
   if (meta.type === 'number' || meta.type === 'file') return null;
   if (meta.type === 'date') return '';
   return '';
-}
-
-export function dateVersAffichage(value: unknown): unknown {
-  if (typeof value !== 'string') return value;
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : value;
-}
-
-export function dateVersIso(value: unknown): unknown {
-  if (typeof value !== 'string') return value;
-  const date = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
-  if (!date) return value;
-  return `${date[3]}-${date[2]}-${date[1]}`;
 }
 
 function cleErreur(type: string): string {

@@ -5,9 +5,10 @@
 > gestion, le menu et les fils d'Ariane viennent du registre de descriptions.
 > Les lookups, les actions, le formulaire maître / détail et la liste liée de
 > la fiche Logement sont implémentés. Les anciennes pages, routes, le moteur
-> mort et le mock API ont été supprimés. Le build Angular passe ; les tests
-> unitaires restent bloqués dans l'environnement local par l'absence de
-> `vitest` et `jsdom` dans `node_modules`.
+> mort et le mock API ont été supprimés. Le build Angular et les tests du core
+> passent (`npm test -- --watch=false` : 16/16, vérifié le 27/12/2026) ; il
+> reste à compléter la couverture de quelques cas ciblés et à décider des
+> écrans spécialisés hors périmètre MVP.
 
 ## Objectif
 
@@ -259,9 +260,8 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
   - [x] champ caché selon l’écran ;
   - [x] formulaire avec erreur par champ ;
   - [x] action Supprimer avec confirmation.
-- [ ] Exécuter les tests du core après les dernières modifications (bloqué :
-  `vitest` et `jsdom` sont absents de `node_modules` et l’installation hors
-  ligne échoue).
+- [x] Exécuter les tests du core après les dernières modifications :
+  `npm test -- --watch=false` passe (16/16 tests, vérifié le 27/12/2026).
 
 ### Résultat attendu
 
@@ -404,9 +404,9 @@ L’agent peut trier, changer la taille de page, filtrer par date ou nombre, et 
 > Le modèle, le service, le composant frontend et l’endpoint serveur sont prêts
 > pour les lookups déclarés dans la liste blanche (communes, fokontany,
 > logements, personnes et types d’actes). Ils sont utilisés par les formulaires
-> Fokontany, Acte et Logement. Les smoke-tests API couvrent une partie du
-> contrat ; leur exécution sur Tomcat/Oracle et la matrice complète restent à
-> faire (étape 11 de `todo-serveur.md`).
+> Fokontany, Acte et Logement. Les smoke-tests API couvrent le contrat et ont
+> été exécutés avec succès sur Tomcat/Oracle (voir étape 11 de
+> `todo-serveur.md`).
 
 ### Résultat attendu
 
@@ -501,8 +501,8 @@ spécifiques dupliquées.
 
 Le core frontend sait construire et valider le formulaire maître/détail, puis
 envoyer un payload métier. Le pilote transactionnel Acte/ActePersonne est
-implémenté ; les tests d’erreur et de modification réelle restent à compléter
-et à exécuter.
+implémenté et testé côté API ; côté frontend, les tests d’erreur d’action et de
+retour à la fiche après modification réelle restent à compléter.
 
 ---
 
@@ -539,13 +539,10 @@ et à exécuter.
   - [x] charger le formulaire maître/détail ;
   - [x] enregistrer une création maître/détail ;
   - [ ] vérifier le retour à la fiche après modification réelle.
-- [ ] Lancer les tests avant et après chaque étape.
-  - [x] `npm run build` passe.
-  - [ ] `npm test -- --watch=false` échoue avant exécution : `vitest` et
-    l’environnement DOM (`jsdom`/`happy-dom`) ne sont pas installés dans
-    `node_modules` malgré leur déclaration dans `package.json`, et
-    l’installation réseau/hors ligne n’est pas disponible dans cet
-    environnement.
+- [x] Lancer les tests avant et après chaque étape :
+  - [x] `npm run build` passe ;
+  - [x] `npm test -- --watch=false` passe (16/16 tests, vérifié le
+    27/12/2026).
 
 ### Résultat attendu
 
@@ -563,8 +560,8 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
   spécialisés futurs pourront avoir des routes explicites si nécessaire.
 - [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
 - [ ] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
-- [ ] Les tests frontend actuels passent (dernière exécution impossible :
-  paquets de test absents de `node_modules`).
+- [x] Les tests frontend actuels passent (`npm test -- --watch=false` :
+  16/16, vérifié le 27/12/2026).
 - [x] Le build frontend (`npm run build`) passe après le nettoyage.
 - [x] Les routes et endpoints anciens encore utiles ont été retirés du
   frontend et du backend.

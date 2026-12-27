@@ -38,6 +38,20 @@ export type RegleValidation =
   | { type: 'min' | 'max' | 'minLength' | 'maxLength'; valeur: number; message: string }
   | { type: 'email' | 'pattern'; valeur?: string; message: string };
 
+/** Contexte transmis au calcul d'un champ généré automatiquement. */
+export interface ContexteGeneration {
+  valeurs: Readonly<Record<string, unknown>>;
+  libelles: Readonly<Record<string, string>>;
+  lignes: readonly {
+    valeurs: Readonly<Record<string, unknown>>;
+    libelles: Readonly<Record<string, string>>;
+  }[];
+}
+
+export interface GenerationChampMeta {
+  calculer: (contexte: ContexteGeneration) => string;
+}
+
 /** Description canonique d'un champ métier, déclarée une seule fois par ressource. */
 export interface ChampMeta {
   name: string;
@@ -48,6 +62,7 @@ export interface ChampMeta {
   options?: readonly OptionMeta[];
   lookup?: LookupMeta;
   validations?: readonly RegleValidation[];
+  generation?: GenerationChampMeta;
 }
 
 /** Options de présentation ou de saisie d'un champ sur un écran donné. */

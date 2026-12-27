@@ -52,15 +52,13 @@ import { ChampMeta, ChampVue, conditionChampVraie } from '../models';
             />
           } @else if (champ.type === 'date') {
             <input
-              type="text"
-              inputmode="numeric"
-              [value]="texteValeurDate"
-              [placeholder]="champ.placeholder ?? 'jj/mm/aaaa'"
+              type="date"
+              [value]="texteValeur"
               [required]="obligatoire"
-              [attr.pattern]="pattern ?? '[0-9]{2}/[0-9]{2}/[0-9]{4}'"
               [disabled]="desactive"
               [readOnly]="lectureSeule"
               (input)="emettreDate($event)"
+              (change)="emettreDate($event)"
             />
           } @else {
             <input
@@ -166,14 +164,6 @@ export class ApjChampComponent {
     return typeof this.valeur === 'string' || typeof this.valeur === 'number'
       ? String(this.valeur)
       : '';
-  }
-
-  get texteValeurDate(): string {
-    if (this.champ.type !== 'date' || typeof this.valeur !== 'string') {
-      return this.texteValeur;
-    }
-    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(this.valeur);
-    return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : this.valeur;
   }
 
   emettreValeur(event: Event): void {
