@@ -106,6 +106,9 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
             <span aria-hidden="true">+</span> Ajouter une ligne
           </button>
         </header>
+        @if (messageLignesManquantes) {
+          <p class="field-errors" role="alert">{{ messageLignesManquantes }}</p>
+        }
         <div formArrayName="details">
           @for (ligne of details.controls; track cleLigne(ligne); let index = $index) {
             <fieldset [formGroupName]="index">
@@ -147,15 +150,17 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
                     }
                   }
                 }
-                <button
-                  type="button"
-                  class="delete-detail"
-                  [attr.aria-label]="'Supprimer la personne concernée ' + (index + 1)"
-                  [disabled]="!peutSupprimer"
-                  (click)="supprimerLigne(index)"
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
+                <div class="detail-action">
+                  <button
+                    type="button"
+                    class="delete-detail"
+                    [attr.aria-label]="'Supprimer la personne concernée ' + (index + 1)"
+                    [disabled]="!peutSupprimer"
+                    (click)="supprimerLigne(index)"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </div>
               </div>
             </fieldset>
           }
@@ -236,16 +241,25 @@ type ApjFormRecord = FormRecord<AbstractControl<unknown>>;
       .detail-row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 40px;
-        align-items: end;
+        align-items: start;
         gap: 12px;
       }
       .detail-field {
         min-width: 0;
       }
+      .detail-action {
+        display: grid;
+        gap: 0.35rem;
+        align-self: start;
+      }
+      .detail-action::before {
+        content: '\\00a0';
+        visibility: hidden;
+        line-height: normal;
+      }
       .delete-detail {
         width: 40px;
         height: 40px;
-        margin-bottom: 1px;
         padding: 0;
         display: grid;
         place-items: center;
@@ -359,7 +373,16 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   get peutSupprimer(): boolean {
-    return this.details.length > (this.resource.masterDetail?.minRows ?? 0);
+    return this.details.length > 0;
+  }
+
+  get messageLignesManquantes(): string {
+    const manque = (this.resource.masterDetail?.minRows ?? 0) - this.details.length;
+    if (manque <= 0) return '';
+    if (manque === 1) {
+      return `Ajoutez au moins une ligne « ${this.detailLineTitle} ».`;
+    }
+    return `Ajoutez au moins ${manque} lignes « ${this.detailLineTitle} ».`;
   }
 
   get detailLineTitle(): string {
@@ -487,7 +510,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     if (!Number.isInteger(index) || index < 0 || index >= this.details.length) {
       throw new RangeError('Indice de ligne maître/détail invalide.');
     }
-    if (!this.peutSupprimer) throw new RangeError('Le nombre minimum de lignes est atteint.');
+    if (!this.peutSupprimer) throw new RangeError('Aucune ligne à supprimer.');
     const id = this.details.at(index).getRawValue()['id'];
     if (typeof id === 'string' && id) this.deletedIds.push(id);
     this.details.removeAt(index);
@@ -498,6 +521,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   enregistrer(): void {
     this.parentForm.markAllAsTouched();
     for (const ligne of this.details.controls) ligne.markAllAsTouched();
+    if (this.details.length < (this.resource.masterDetail?.minRows ?? 0)) return;
     if (this.state.loading() || this.parentForm.invalid || this.details.invalid) return;
 
     const payload = this.construirePayload();

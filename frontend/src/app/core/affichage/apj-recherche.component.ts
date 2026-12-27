@@ -49,8 +49,10 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         </div>
       }
       <div class="apj-actions">
-        <button type="submit">Rechercher</button>
-        <button type="button" class="secondary" (click)="effacer()">Réinitialiser</button>
+        <div class="apj-actions-buttons">
+          <button type="submit">Rechercher</button>
+          <button type="button" class="secondary" (click)="effacer()">Réinitialiser</button>
+        </div>
       </div>
     </form>
   `,
@@ -59,7 +61,7 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
       .apj-search {
         display: flex;
         flex-wrap: wrap;
-        align-items: end;
+        align-items: start;
         gap: 1rem;
       }
       .apj-field {
@@ -84,6 +86,16 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         color: var(--ink, #191c19);
       }
       .apj-actions {
+        display: grid;
+        gap: 0.35rem;
+        align-self: start;
+      }
+      .apj-actions::before {
+        content: '\\00a0';
+        visibility: hidden;
+        line-height: normal;
+      }
+      .apj-actions-buttons {
         display: flex;
         gap: 0.5rem;
       }

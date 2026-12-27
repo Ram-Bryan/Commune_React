@@ -534,6 +534,8 @@ describe('APJ core', () => {
       expect(fixture.componentInstance.resultats).toEqual([
         { value: 'C01', label: 'Analamanga' },
       ]);
+      fixture.detectChanges(false);
+      expect(fixture.nativeElement.textContent).toContain('Analamanga');
 
       fixture.componentInstance.selectionner({ value: 'C01', label: 'Analamanga' });
       fixture.detectChanges(false);
@@ -963,8 +965,8 @@ describe('APJ core', () => {
     component.changer(component.details.at(0), 'personne', 'P1 modifiée');
     component.supprimerLigne(1);
     expect(component.cleLigne(component.details.at(0))).toBe(clePremiereLigne);
-    expect(component.peutSupprimer).toBe(false);
-    expect(() => component.supprimerLigne(0)).toThrow('Le nombre minimum de lignes est atteint.');
+    expect(component.peutSupprimer).toBe(true);
+    expect(component.messageLignesManquantes).toBe('');
     component.ajouterLigne();
     component.changer(component.details.at(1), 'personne', 'P3');
     component.ajouterLigne();
@@ -991,6 +993,39 @@ describe('APJ core', () => {
       ],
     });
     expect(parentSauvegarde).toEqual({ id: 'ACT001', reference: 'R-2' });
+    fixture.destroy();
+  });
+
+  it('permet de supprimer la dernière ligne vide et signale le minimum avant enregistrement', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', masterDetailResource);
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+
+    expect(component.details.length).toBe(1);
+    expect(component.peutSupprimer).toBe(true);
+    component.supprimerLigne(0);
+    expect(component.details.length).toBe(0);
+    expect(component.peutSupprimer).toBe(false);
+    expect(component.messageLignesManquantes).toContain('au moins une ligne');
+    expect(() => component.supprimerLigne(0)).toThrow('Indice de ligne maître/détail invalide.');
+
+    component.changer(component.parentForm, 'reference', 'R-3');
+    component.enregistrer();
+    http.expectNone('/api/v1/apj/actes/actions/save-with-details');
+
+    component.ajouterLigne();
+    expect(component.messageLignesManquantes).toBe('');
+    component.changer(component.details.at(0), 'personne', 'P1');
+    component.enregistrer();
+    const request = http.expectOne('/api/v1/apj/actes/actions/save-with-details');
+    expect(request.request.body).toEqual({
+      parent: { reference: 'R-3' },
+      lignesAjoutees: [{ personne: 'P1' }],
+      lignesModifiees: [],
+      lignesSupprimees: [],
+    });
+    request.flush({ parent: { id: 'ACT003' }, details: [] });
     fixture.destroy();
   });
 });
