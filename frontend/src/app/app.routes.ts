@@ -5,6 +5,7 @@ import { apjResourceGuard } from './core/apj/apj-resource.guard';
 import { ApjResourcePageComponent, ApjRouteErrorComponent } from './core/apj/components';
 import { CartePageComponent } from './features/carte/carte-page.component';
 import { DashboardPageComponent } from './features/dashboard/dashboard-page.component';
+import { ActeSaisiePageComponent } from './features/commune/acte-saisie-page.component';
 
 function redirectionAccueil(): string {
   return '/dashboard';
@@ -31,13 +32,13 @@ export const routes: Routes = [
   // Routes dédiées de saisie Acte, déclarées avant les routes génériques.
   {
     path: 'apj/actes/nouvelle',
-    component: ApjResourcePageComponent,
+    component: ActeSaisiePageComponent,
     canActivate: [authGuard, apjResourceGuard],
     data: { apjView: 'create', apjResource: 'actes', apjCapability: 'create' },
   },
   {
     path: 'apj/actes/:id/modifier',
-    component: ApjResourcePageComponent,
+    component: ActeSaisiePageComponent,
     canActivate: [authGuard, apjResourceGuard],
     data: {
       apjView: 'edit',

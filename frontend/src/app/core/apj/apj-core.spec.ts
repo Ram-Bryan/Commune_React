@@ -61,6 +61,11 @@ import { typeActeChampMeta, typeActeChampNoms } from '../../features/commune/typ
 import { typeActeNecessaireMeta } from '../../features/commune/type-acte-necessaire.meta';
 import { typeActeMeta, typeActeOperations } from '../../features/commune/type-acte.meta';
 import { apjResourceGuard } from './apj-resource.guard';
+import {
+  construireMetaActeSaisie,
+  champEstObligatoireConfigure,
+  limitePersonnes,
+} from '../../features/commune/acte-saisie.config';
 
 interface TestRow {
   id: string;
@@ -2550,5 +2555,70 @@ describe('Étape 2 — CRUD des ressources', () => {
       expect(fixture.nativeElement.textContent).toContain(messageErreur);
       fixture.destroy();
     }
+  });
+});
+
+describe('Étape 3 — saisie d’acte dynamique', () => {
+  it('filtre les champs visibles et obligatoires selon la configuration du type', () => {
+    const configurations = [
+      { id: 'C1', idtypeacte: 'NAISSANCE', nomchamp: 'dateevenement' as const, obligatoire: 1 as const },
+      { id: 'C2', idtypeacte: 'NAISSANCE', nomchamp: 'designation' as const, obligatoire: 0 as const },
+    ];
+    const type = {
+      id: 'NAISSANCE',
+      nom: 'Acte de naissance',
+      operation: 'NAISSANCE' as const,
+      prix: 5000,
+      dureevaliditemois: null,
+      personnesmin: 1,
+      personnesmax: 1,
+      ageminimum: null,
+      ciblepossible: 0 as const,
+    };
+
+    const meta = construireMetaActeSaisie(configurations, type);
+    const champsParent = meta.pages.insertMultiple!.parentForm.fields;
+    expect(champsParent.map((champ) => champ.name)).toContain('dateevenement');
+    expect(champsParent.map((champ) => champ.name)).toContain('designation');
+    expect(champsParent.map((champ) => champ.name)).not.toContain('idlogement');
+    expect(champsParent.find((champ) => champ.name === 'dateevenement')?.required).toBe(true);
+    expect(champsParent.find((champ) => champ.name === 'designation')?.required).toBe(false);
+    expect(champEstObligatoireConfigure(configurations, 'dateevenement')).toBe(true);
+  });
+
+  it('adapte les personnes min/max et conserve une limite illimitée', () => {
+    const mariage = {
+      id: 'MARIAGE',
+      nom: 'Mariage',
+      operation: 'MARIAGE' as const,
+      prix: 10000,
+      dureevaliditemois: null,
+      personnesmin: 2,
+      personnesmax: 2,
+      ageminimum: 18,
+      ciblepossible: 0 as const,
+    };
+    const autre = { ...mariage, personnesmin: 1, personnesmax: null };
+
+    expect(construireMetaActeSaisie([], mariage).masterDetail?.minRows).toBe(2);
+    expect(construireMetaActeSaisie([], mariage).masterDetail?.maxRows).toBe(2);
+    expect(limitePersonnes(autre)).toBeUndefined();
+  });
+
+  it('déclare les routes dédiées avant les routes génériques', () => {
+    const nouvelle = routes.find((route) => route.path === 'apj/actes/nouvelle');
+    const modifier = routes.find((route) => route.path === 'apj/actes/:id/modifier');
+    const generiqueModifier = routes.find((route) => route.path === 'apj/:resource/:id/modifier');
+
+    expect(nouvelle?.data).toMatchObject({
+      apjResource: 'actes',
+      apjCapability: 'create',
+    });
+    expect(modifier?.data).toMatchObject({
+      apjResource: 'actes',
+      apjCapability: 'update',
+      apjRequiresId: true,
+    });
+    expect(routes.indexOf(nouvelle!)).toBeLessThan(routes.indexOf(generiqueModifier!));
   });
 });

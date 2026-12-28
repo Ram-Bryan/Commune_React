@@ -183,6 +183,33 @@ export const acteMeta: ResourceMeta<ActeDto> = {
       ],
       returnHref: '/apj/actes',
       editHref: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}/modifier`,
+      actions: [
+        {
+          id: 'valider',
+          label: 'Valider',
+          endpoint: '/apj/actes/{id}/actions/valider',
+          method: 'POST',
+          confirmation: 'Valider définitivement cet acte ?',
+          visibleSi: { champ: 'etat', operateur: 'egal', valeur: 1 },
+        },
+        {
+          id: 'annuler',
+          label: 'Annuler',
+          endpoint: '/apj/actes/{id}/actions/annuler',
+          method: 'POST',
+          confirmation: 'Annuler cet acte créé ?',
+          visibleSi: { champ: 'etat', operateur: 'inferieur', valeur: 11 },
+        },
+        {
+          id: 'supprimer',
+          label: 'Supprimer',
+          endpoint: '/apj/actes/{id}',
+          method: 'DELETE',
+          confirmation: 'Supprimer définitivement cet acte ?',
+          tone: 'danger',
+          visibleSi: { champ: 'etat', operateur: 'inferieur', valeur: 11 },
+        },
+      ],
     },
     insertMultiple: {
       title: 'Nouvel acte',

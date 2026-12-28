@@ -56,12 +56,11 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   Mariage sont saisis par identifiant texte ; `TypeActeChamp` et
   `TypeActeNecessaire` n'ont pas de champs `_LIB`, les listes/fiches affichent
   donc les identifiants de type d'acte.
-- **Saisie d'acte figée** : `acte.meta.ts` déclare tous les champs en dur. Elle
-  ne lit ni `TYPE_ACTE_CHAMP` ni `TYPE_ACTE_NECESSAIRE` : les champs
-  spécifiques ne sont pas filtrés/obligatoires selon le type, le nombre de
-  personnes n'est pas adapté à `personnesmin` / `personnesmax`, et les actes
-  requis ne sont pas présentés. La fiche acte n'a pas les actions `valider` /
-  `annuler`.
+- **Saisie d'acte pilotée (Étape 3 terminée)** : l'écran dédié charge
+  `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et `TYPE_ACTE_NECESSAIRE`, adapte les champs
+  spécifiques, les personnes min/max et les dépendances, puis conserve le
+  maître/détail `save-with-details`. La fiche acte expose les actions valider,
+  annuler et supprimer selon l'état.
 - **Géographie absente** : aucune dépendance Leaflet ni composant carte ; les
   `points` renvoyés par l'API sont affichés en fiche mais pas encore sur une
   carte. Les formulaires Commune et Fokontany ne gèrent pas de polygone et
@@ -162,7 +161,7 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 
 ### Travail à faire
 
-- [ ] Charger la configuration du type d'acte sélectionné :
+- [x] Charger la configuration du type d'acte sélectionné :
   - `TYPE_ACTE` : libellé, `operation`, `prix`, `personnesmin`,
     `personnesmax`, `ageminimum`, `ciblepossible` ;
   - `TYPE_ACTE_CHAMP` (`types-actes-champs` filtré par `idtypeacte`) : champs
@@ -170,9 +169,9 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
   - `TYPE_ACTE_NECESSAIRE` (`types-actes-necessaires` filtré par `idtypemere`) :
     actes requis, affichés à l'agent ; le serveur garde le contrôle et la
     création des actes requis.
-- [ ] Déclarer les routes dédiées de saisie Acte avec le guard du moteur et
+- [x] Déclarer les routes dédiées de saisie Acte avec le guard du moteur et
   brancher l'écran dédié (sans casser les routes génériques liste/fiche).
-- [ ] Construire le formulaire à partir de la configuration du type :
+- [x] Construire le formulaire à partir de la configuration du type :
   - n'afficher que les champs spécifiques configurés ; rendre obligatoires ceux
     marqués `obligatoire = 1` ; masquer et nettoyer les autres ;
   - adapter le nombre de lignes « personnes concernées » à `personnesmin` /
@@ -186,11 +185,11 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
     afficher tarif/âge/commune ;
   - conserver la désignation générée modifiable et le payload maître/détail
     `save-with-details` ; le serveur reste la seule autorité sur les règles.
-- [ ] Compléter la fiche acte : tous les champs utiles, personnes concernées,
+- [x] Compléter la fiche acte : tous les champs utiles, personnes concernées,
   libellés, état, montant, actes liés/requis ; actions explicites `valider`
   (si l'acte est créé), `annuler` et `supprimer` selon les conditions, avec
   rechargement après succès.
-- [ ] Ajouter des tests : champs visibles/obligatoires selon le type,
+- [x] Ajouter des tests : champs visibles/obligatoires selon le type,
   personnes min/max, actes nécessaires, payload, actions et erreurs serveur.
 
 ## Étape 4 — Géographie et Leaflet

@@ -290,6 +290,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   @Input() id: string | null = null;
   @Output() sauvegarde = new EventEmitter<Record<string, unknown>>();
   @Output() annuler = new EventEmitter<void>();
+  @Output() parentChange = new EventEmitter<Record<string, unknown>>();
 
   readonly state = new ApjPageState<ReponseMaitreDetail>();
   readonly parentForm = new FormRecord<AbstractControl<unknown>>({});
@@ -303,6 +304,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   private compteurLignes = 0;
   private libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
   private readonly generations = new SuiviGenerations();
+  private resourceCourante: ApjResourceDefinition | null = null;
 
   get page() {
     const definition = this.resource.pages.insertMultiple;
@@ -357,6 +359,10 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(): void {
     this.state.reinitialiser();
+    const premiereDefinition = this.resourceCourante === null;
+    const resourceChanged = this.resourceCourante !== this.resource;
+    const parentCourant = this.parentForm.getRawValue();
+    const detailsCourantes = this.details.controls.map((ligne) => ligne.getRawValue());
     for (const name of Object.keys(this.parentForm.controls)) this.parentForm.removeControl(name);
     this.details.clear();
     this.snapshots = [];
@@ -366,8 +372,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
 
     if (!this.resource) return;
+    this.resourceCourante = this.resource;
     this.detailResource;
-    if (this.id) {
+    if (this.id && (premiereDefinition || !resourceChanged)) {
       this.state.executer(
         this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(
           map(verifierReponseMaitreDetail),
@@ -375,7 +382,10 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
         (response) => this.initialiser(response),
       );
     } else {
-      this.initialiser({ parent: {}, details: [] });
+      this.initialiser({
+        parent: parentCourant,
+        details: resourceChanged ? detailsCourantes : [],
+      });
     }
   }
 
@@ -433,6 +443,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     }
     effacerErreurServeur(control);
     const meta = this.metaForForm(form, name);
+    if (form === this.parentForm) {
+      this.parentChange.emit(form.getRawValue());
+    }
     if (form === this.parentForm && meta.generation) {
       this.generations.signalerSaisie(name, value);
       this.rafraichirValidateurs(form);
@@ -504,6 +517,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     }
     this.initialiserGenerationsParent();
     this.rafraichirValidateurs(this.parentForm);
+    this.parentChange.emit(this.parentForm.getRawValue());
   }
 
   private enregistrerCleLigne(_ligne: ApjFormRecord): void {
