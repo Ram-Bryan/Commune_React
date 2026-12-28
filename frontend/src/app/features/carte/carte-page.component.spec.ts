@@ -207,6 +207,49 @@ describe('ApjMapComponent', () => {
     fixture.destroy();
   });
 
+  it('cadre la carte sur les polygones de référence sans être distrait par le marqueur', () => {
+    const fixture = TestBed.createComponent(ApjMapComponent);
+    fixture.componentRef.setInput('fitPolygonsOnly', true);
+    fixture.componentRef.setInput('polygons', [
+      {
+        id: 'COM1',
+        label: 'Commune 1',
+        points: [
+          { longitude: 47.5, latitude: -18.9 },
+          { longitude: 47.6, latitude: -18.9 },
+          { longitude: 47.6, latitude: -18.8 },
+          { longitude: 47.5, latitude: -18.9 },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('marker', { longitude: 50, latitude: -20 });
+    fixture.detectChanges();
+
+    const instance = fixture.componentInstance as unknown as { map: L.Map | null };
+    const fitBounds = vi.spyOn(instance.map!, 'fitBounds');
+    fixture.componentRef.setInput('polygons', [
+      {
+        id: 'COM2',
+        label: 'Commune 2',
+        points: [
+          { longitude: 47.1, latitude: -19.2 },
+          { longitude: 47.2, latitude: -19.2 },
+          { longitude: 47.2, latitude: -19.1 },
+          { longitude: 47.1, latitude: -19.2 },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    const bounds = fitBounds.mock.calls[0][0] as L.LatLngBounds;
+    expect(bounds.getWest()).toBeCloseTo(47.1);
+    expect(bounds.getEast()).toBeCloseTo(47.2);
+    expect(bounds.getSouth()).toBeCloseTo(-19.2);
+    expect(bounds.getNorth()).toBeCloseTo(-19.1);
+    fixture.destroy();
+  });
+
   it('détruit la carte Leaflet lors de la destruction du composant', () => {
     const fixture = TestBed.createComponent(ApjMapComponent);
     fixture.componentRef.setInput('polygons', [

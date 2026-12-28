@@ -2301,6 +2301,14 @@ describe('APJ parcours de modification', () => {
 
   it('charge la modification, enregistre puis revient à la fiche mise à jour', async () => {
     await harness.navigateByUrl('/apj/communes/COM01/modifier');
+    const communes = http.expectOne(
+      (request) =>
+        request.method === 'GET' &&
+        request.url === '/api/v1/apj/communes' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '200',
+    );
+    communes.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
     http
       .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/communes/COM01')
       .flush({ id: 'COM01', nom: 'Ancienne', points: [] });
@@ -3209,7 +3217,7 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
         provideRouter([]),
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [communeMeta, fokontanyMeta],
+          useValue: [communeMeta, fokontanyMeta, logementMeta],
         },
       ],
     });
@@ -3218,9 +3226,36 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
 
   afterEach(() => http.verify());
 
-  it('omet points vide à la création d’une Commune et affiche l’éditeur', () => {
+  it('omet points vide à la création d’une Commune, affiche toutes les communes et l’éditeur', () => {
     const fixture = TestBed.createComponent(ApjPageInsertComponent);
     fixture.componentRef.setInput('resource', communeMeta);
+    fixture.detectChanges();
+
+    const liste = http.expectOne(
+      (request) =>
+        request.method === 'GET' &&
+        request.url === '/api/v1/apj/communes' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '200',
+    );
+    liste.flush({
+      rows: [
+        { id: 'COM1', nom: 'Commune 1', points: anneau },
+        {
+          id: 'COM2',
+          nom: 'Commune 2',
+          points: [
+            { longitude: 47.7, latitude: -19 },
+            { longitude: 47.8, latitude: -19 },
+            { longitude: 47.8, latitude: -18.9 },
+            { longitude: 47.7, latitude: -19 },
+          ],
+        },
+      ],
+      page: 1,
+      pageSize: 200,
+      total: 2,
+    });
     fixture.detectChanges();
 
     const component = fixture.componentInstance as ApjPageInsertComponent<
@@ -3235,6 +3270,7 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
 
     expect(component.editeurPolygone).toBe(true);
     expect(carte.polygonEditable).toBe(true);
+    expect(carte.polygons.map((polygone) => polygone.id)).toEqual(['COM1', 'COM2']);
     expect(formulaire.form.controls['points'].value).toBe('');
 
     formulaire.changer('nom', 'Commune sans limite');
@@ -3252,6 +3288,12 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
     const commune = TestBed.createComponent(ApjPageInsertComponent);
     commune.componentRef.setInput('resource', communeMeta);
     commune.detectChanges();
+    http.expectOne(
+      (request) =>
+        request.method === 'GET' &&
+        request.url === '/api/v1/apj/communes' &&
+        request.params.get('pageSize') === '200',
+    ).flush({ rows: [], page: 1, pageSize: 200, total: 0 });
 
     const formulaireCommune = commune.debugElement
       .query(By.directive(ApjFormulaireComponent))
@@ -3284,6 +3326,13 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
       .query(By.directive(ApjMapComponent))
       .componentInstance as ApjMapComponent;
     formulaireFokontany.changer('idcommune', 'COM1');
+    http
+      .expectOne('/api/v1/apj/communes/COM1')
+      .flush({ id: 'COM1', nom: 'Commune 1', points: anneau });
+    fokontany.detectChanges();
+    expect(carteFokontany.polygons).toHaveLength(1);
+    expect(carteFokontany.polygons[0].id).toBe('COM1');
+    expect(carteFokontany.fitPolygonsOnly).toBe(true);
     formulaireFokontany.changer('nom', 'Fokontany dessiné');
     carteFokontany.polygonChange.emit(anneau);
     formulaireFokontany.soumettre();
@@ -3305,12 +3354,123 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
     fokontany.destroy();
   });
 
+  it('charge et cadre le fokontany choisi dans le formulaire Logement', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', logementMeta);
+    fixture.detectChanges();
+
+    const formulaire = fixture.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    formulaire.changer('idfokontany', 'FOK1');
+    const requete = http.expectOne(
+      (request) =>
+        request.method === 'GET' && request.url === '/api/v1/apj/fokontany/FOK1',
+    );
+    requete.flush({
+      id: 'FOK1',
+      idcommune: 'COM1',
+      nom: 'Fokontany 1',
+      points: anneau,
+    });
+    fixture.detectChanges();
+
+    const carte = fixture.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+    expect(carte.fitPolygonsOnly).toBe(true);
+    expect(carte.polygons).toEqual([
+      { id: 'FOK1', label: 'Fokontany 1', points: anneau },
+    ]);
+    fixture.destroy();
+  });
+
+  it('charge le fokontany délimité à l’ouverture en modification d’un logement', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', logementMeta);
+    fixture.componentRef.setInput('id', 'LOG1');
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/apj/logements/LOG1').flush({
+      id: 'LOG1',
+      idfokontany: 'FOK1',
+      fokontanylib: 'Fokontany 1',
+      nom: 'Maison',
+      longitude: 47.55,
+      latitude: -18.85,
+    });
+    http.expectOne('/api/v1/apj/fokontany/FOK1').flush({
+      id: 'FOK1',
+      idcommune: 'COM1',
+      nom: 'Fokontany 1',
+      points: anneau,
+    });
+    fixture.detectChanges();
+
+    const carte = fixture.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+    expect(carte.fitPolygonsOnly).toBe(true);
+    expect(carte.polygons).toEqual([
+      { id: 'FOK1', label: 'Fokontany 1', points: anneau },
+    ]);
+    fixture.destroy();
+  });
+
+  it('charge la commune délimitée à l’ouverture en modification d’un fokontany', () => {
+    const pointsCommune = [
+      { longitude: 47.4, latitude: -19 },
+      { longitude: 47.7, latitude: -19 },
+      { longitude: 47.7, latitude: -18.7 },
+      { longitude: 47.4, latitude: -19 },
+    ];
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', fokontanyMeta);
+    fixture.componentRef.setInput('id', 'FOK1');
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/apj/fokontany/FOK1').flush({
+      id: 'FOK1',
+      idcommune: 'COM1',
+      nom: 'Fokontany 1',
+      points: anneau,
+    });
+    http.expectOne('/api/v1/apj/communes/COM1').flush({
+      id: 'COM1',
+      nom: 'Commune 1',
+      points: pointsCommune,
+    });
+    fixture.detectChanges();
+
+    const carte = fixture.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+    expect(carte.fitPolygonsOnly).toBe(true);
+    expect(carte.polygons).toEqual([
+      { id: 'COM1', label: 'Commune 1', points: pointsCommune },
+    ]);
+    fixture.destroy();
+  });
+
   it('préremplit le polygone en modification et permet de l’effacer', () => {
     const fixture = TestBed.createComponent(ApjPageInsertComponent);
     fixture.componentRef.setInput('resource', communeMeta);
     fixture.componentRef.setInput('id', 'COM1');
     fixture.detectChanges();
 
+    http
+      .expectOne(
+        (request) =>
+          request.method === 'GET' &&
+          request.url === '/api/v1/apj/communes' &&
+          request.params.get('pageSize') === '200',
+      )
+      .flush({
+        rows: [{ id: 'COM1', nom: 'Commune existante', points: anneau }],
+        page: 1,
+        pageSize: 200,
+        total: 1,
+      });
     http
       .expectOne('/api/v1/apj/communes/COM1')
       .flush({ id: 'COM1', nom: 'Commune existante', points: anneau });

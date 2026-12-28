@@ -1,11 +1,12 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild, signal } from '@angular/core';
+import { Subscription, catchError, of } from 'rxjs';
 import { ApiProblem } from '../../api/api.models';
 import { apiProblemMessage } from '../../api/api-error';
 import { ChampVue, ResourceMeta } from '../models';
-import { ApjPageState, ApjResourceService } from '../services';
+import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { formulaireValeurs } from './apj-field-mapping';
 import { ApjFormulaireComponent } from './apj-formulaire.component';
-import { ApjMapComponent, MapPoint } from '../../../features/carte/apj-map.component';
+import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/apj-map.component';
 
 const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 const POINTS_VIDES: readonly MapPoint[] = [];
@@ -50,8 +51,10 @@ const POINTS_VIDES: readonly MapPoint[] = [];
           <h2>Position géographique</h2>
           <apj-map
             [label]="'Sélectionner la position du logement'"
+            [polygons]="polygonesContexte()"
             [marker]="markerLogement"
             [markerEditable]="true"
+            [fitPolygonsOnly]="true"
             (markerChange)="changerPosition($event)"
           />
         </section>
@@ -66,8 +69,10 @@ const POINTS_VIDES: readonly MapPoint[] = [];
           </div>
           <apj-map
             [label]="'Dessiner la limite géographique'"
+            [polygons]="polygonesContexte()"
             [polygonEditable]="true"
             [polygonPoints]="pointsEditeur"
+            [fitPolygonsOnly]="resource.name === 'fokontany'"
             (polygonChange)="changerPoints($event)"
           />
           <p class="map-help">
@@ -157,12 +162,19 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   @ViewChild('formulaire') formulaire?: ApjFormulaireComponent<T>;
 
   readonly state = new ApjPageState<T>();
+  readonly polygonesContexte = signal<readonly MapPolygon[]>([]);
   private valeursFormulaire: Record<string, unknown> = {};
   private champsMemo: readonly ChampVue[] | null = null;
   private ressourceChampsMemo: ResourceMeta<T> | null = null;
   private modeEditionMemo = false;
+  private subscriptionReference?: Subscription;
+  private subscriptionCommunes?: Subscription;
+  private referenceChargee: string | null = null;
 
-  constructor(private readonly resources: ApjResourceService) {}
+  constructor(
+    private readonly resources: ApjResourceService,
+    private readonly metadata: ApjMetaService,
+  ) {}
 
   get definition() {
     const definition = this.resource.pages.insert;
@@ -221,6 +233,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
 
   valeursChange(valeurs: Readonly<Record<string, unknown>>): void {
     this.valeursFormulaire = { ...valeurs };
+    this.actualiserReference();
   }
 
   changerPosition(point: MapPoint): void {
@@ -239,15 +252,23 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   ngOnChanges(): void {
     this.state.reinitialiser();
     this.valeursFormulaire = {};
+    this.annulerReferences();
+    if (this.resource?.name === 'communes') {
+      this.chargerToutesLesCommunes();
+    }
     if (this.resource && this.id) {
       this.state.executer(
         this.resources.obtenir(this.resource, this.id),
-        (row) => (this.valeursFormulaire = formulaireValeurs(row, this.champs)),
+        (row) => {
+          this.valeursFormulaire = formulaireValeurs(row, this.champs);
+          this.actualiserReference();
+        },
       );
     }
   }
 
   ngOnDestroy(): void {
+    this.annulerReferences();
     this.state.annuler();
   }
 
@@ -264,5 +285,80 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
 
   messageErreur(problem: ApiProblem): string {
     return apiProblemMessage(problem);
+  }
+
+  private annulerReferences(): void {
+    this.subscriptionReference?.unsubscribe();
+    this.subscriptionReference = undefined;
+    this.subscriptionCommunes?.unsubscribe();
+    this.subscriptionCommunes = undefined;
+    this.referenceChargee = null;
+    this.polygonesContexte.set([]);
+  }
+
+  private actualiserReference(): void {
+    let nomRessource: string;
+    let cle: string;
+    if (this.resource?.name === 'logements') {
+      const id = this.identifiantTexte(this.valeursFormulaire['idfokontany']);
+      nomRessource = 'fokontany';
+      cle = id ? `${nomRessource}:${id}` : '';
+    } else if (this.resource?.name === 'fokontany') {
+      const id = this.identifiantTexte(this.valeursFormulaire['idcommune']);
+      nomRessource = 'communes';
+      cle = id ? `${nomRessource}:${id}` : '';
+    } else {
+      return;
+    }
+
+    if (!cle) {
+      this.subscriptionReference?.unsubscribe();
+      this.subscriptionReference = undefined;
+      this.referenceChargee = null;
+      this.polygonesContexte.set([]);
+      return;
+    }
+    if (this.referenceChargee === cle) return;
+
+    this.referenceChargee = cle;
+    this.subscriptionReference?.unsubscribe();
+    this.polygonesContexte.set([]);
+    const meta = this.metadata.trouver(nomRessource);
+    if (!meta) return;
+    const id = cle.slice(nomRessource.length + 1);
+    this.subscriptionReference = this.resources.obtenir(meta, id).pipe(
+      catchError(() => of(null)),
+    ).subscribe((row) => {
+      if (this.referenceChargee !== cle || !row) return;
+      this.polygonesContexte.set([this.polygoneDepuis(row, nomRessource)]);
+    });
+  }
+
+  private chargerToutesLesCommunes(): void {
+    this.subscriptionCommunes?.unsubscribe();
+    const meta = this.metadata.trouver('communes');
+    if (!meta) return;
+    this.subscriptionCommunes = this.resources.rechercherTout(meta).pipe(
+      catchError(() => of([])),
+    ).subscribe((communes) => {
+      this.polygonesContexte.set(
+        communes.map((commune) => this.polygoneDepuis(commune, 'communes')),
+      );
+    });
+  }
+
+  private polygoneDepuis(row: object, ressource: string): MapPolygon {
+    const id = Reflect.get(row, 'id');
+    const nom = Reflect.get(row, 'nom');
+    const points = Reflect.get(row, 'points');
+    return {
+      id: this.identifiantTexte(id) || ressource,
+      label: typeof nom === 'string' && nom.trim() ? nom : ressource,
+      points: Array.isArray(points) ? points as readonly MapPoint[] : POINTS_VIDES,
+    };
+  }
+
+  private identifiantTexte(valeur: unknown): string {
+    return typeof valeur === 'string' ? valeur.trim() : '';
   }
 }

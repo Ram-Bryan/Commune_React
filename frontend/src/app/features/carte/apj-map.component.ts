@@ -71,6 +71,8 @@ export class ApjMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() markerEditable = false;
   @Input() polygonEditable = false;
   @Input() polygonPoints: readonly MapPoint[] = [];
+  /** Cadre la carte sur les polygones de référence plutôt que sur le marqueur ou le dessin. */
+  @Input() fitPolygonsOnly = false;
   @Output() polygonClick = new EventEmitter<MapPolygon>();
   @Output() markerChange = new EventEmitter<MapPoint>();
   @Output() polygonChange = new EventEmitter<MapPoint[]>();
@@ -119,6 +121,7 @@ export class ApjMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       || changes['polygons']
       || changes['markers']
       || changes['marker']
+      || changes['fitPolygonsOnly']
     ) {
       this.actualiser();
     }
@@ -177,7 +180,7 @@ export class ApjMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.marker) this.positionnerMarqueur(this.marker);
     this.dessinerEditionPolygone();
     const bounds = this.mapBounds();
-    if (bounds) this.map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 });
+    if (bounds) this.map.fitBounds(bounds, { padding: [20, 20], maxZoom: 17 });
   }
 
   private dessinerEditionPolygone(): void {
@@ -351,12 +354,22 @@ export class ApjMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private mapBounds(): L.LatLngBounds | null {
-    const bounds = L.latLngBounds([]);
+    const polygonBounds = L.latLngBounds([]);
     for (const polygon of this.polygons) {
+      if (this.coordinates(polygon.points).length < 3) continue;
       for (const point of polygon.points) {
         const position = this.position(point);
-        if (position) bounds.extend(position);
+        if (position) polygonBounds.extend(position);
       }
+    }
+    if (this.fitPolygonsOnly && polygonBounds.isValid()) {
+      return polygonBounds;
+    }
+
+    const bounds = L.latLngBounds([]);
+    if (polygonBounds.isValid()) {
+      bounds.extend(polygonBounds.getSouthWest());
+      bounds.extend(polygonBounds.getNorthEast());
     }
     for (const point of this.markers) {
       const position = this.position(point);

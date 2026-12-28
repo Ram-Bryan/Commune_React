@@ -1774,7 +1774,7 @@ assert_points "$valid_fokontany_points" "Points Fokontany relus"
 http_request -b "$COOKIE" -X PUT \
   -H 'Content-Type: application/json' \
   -H "X-CSRF-Token: $csrf" \
-  -d '{"nom":"Fokontany points temporaire sans champ points"}' \
+  -d "{\"idcommune\":\"$geo_commune_id\",\"nom\":\"Fokontany points temporaire sans champ points\"}" \
   "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
 [[ "$HTTP_CODE" == "200" ]] ||
   fail "Modification Fokontany sans points : HTTP 200 attendu, reçu $HTTP_CODE"
@@ -1791,7 +1791,7 @@ assert_error_key "points" "Création Fokontany points non fermés"
 http_request -b "$COOKIE" -X PUT \
   -H 'Content-Type: application/json' \
   -H "X-CSRF-Token: $csrf" \
-  -d '{"nom":"Fokontany points effacés","points":[]}' \
+  -d "{\"idcommune\":\"$geo_commune_id\",\"nom\":\"Fokontany points effacés\",\"points\":[]}" \
   "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
 [[ "$HTTP_CODE" == "200" ]] ||
   fail "Effacement points Fokontany : HTTP 200 attendu, reçu $HTTP_CODE"
