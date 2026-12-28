@@ -68,7 +68,7 @@ export const communeMeta: ResourceMeta<CommuneDto> = {
       ],
       pageSize: 25,
       createHref: '/apj/communes/nouvelle',
-      createLabel: 'Nouvelle commune',
+      createLabel: 'Créer une commune',
     },
     consulte: {
       title: (commune) => commune.nom,

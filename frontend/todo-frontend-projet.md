@@ -6,7 +6,9 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications récentes : `npm test` (53/53) et `npm run build` OK.
+> Vérifications récentes : `npm test` (54/54) et `npm run build` OK. Le build
+> signale toujours le dépassement du budget initial et l’usage CommonJS de
+> Leaflet.
 > Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
 > conditionnelle, le filtrage du payload (`champSoumis`), les helpers
 > maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
@@ -71,7 +73,15 @@ générique APJ, sans recréer de logique HTTP dans les pages :
 - **Tableau de bord (Étape 5 terminée)** : la période et l’ordre des communes
   sont envoyés au service dédié, qui convertit les erreurs API en `ApiProblem`.
   L’écran présente les totaux et les ventilations par jour, type et commune,
-  avec états chargement, vide et erreur.
+  avec états chargement, vide et erreur. Le graphique journalier affiche les
+  sept derniers jours renvoyés par l’API.
+- **Alignement visuel sur les maquettes** : le système de couleurs, la coque,
+  la navigation, les tableaux, formulaires, la carte, la connexion et le
+  tableau de bord suivent maintenant le design system de
+  [`frontend/modele/commune_design_system.md`](./modele/commune_design_system.md)
+  et ses écrans de référence. Les fonctionnalités non implémentées dans
+  l’application (recherche globale, dessin de polygones, etc.) ne sont pas
+  présentées comme actives.
 - **Tests** : le service et l’écran Tableau de bord ont des tests ciblés ;
   les scénarios carte mockée et recette métier restent à couvrir.
 

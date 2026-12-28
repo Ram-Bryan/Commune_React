@@ -18,6 +18,12 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
   standalone: true,
   imports: [ApjPageInsertMultipleComponent],
   template: `
+    <header class="heading">
+      <h1>{{ id ? 'Modifier l’acte' : 'Saisie d’acte' }}</h1>
+      @if (!id) {
+        <p>Les champs marqués d’un astérisque (*) sont obligatoires.</p>
+      }
+    </header>
     @if (typeSelectionne; as type) {
       <aside class="acte-config" aria-label="Configuration du type d'acte">
         <strong>{{ type.nom }}</strong>
@@ -37,6 +43,8 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
     }
 
     <apj-page-insert-multiple
+      [afficherTitre]="false"
+      class="compact-layout"
       [resource]="meta"
       [id]="id"
       (parentChange)="chargerConfiguration($event)"
@@ -47,19 +55,34 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
   styles: [
     `
       :host { display: block; }
+      .heading {
+        margin: 28px 24px 16px;
+      }
+      h1 {
+        margin: 0;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
+      }
+      .heading p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
       .acte-config {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px 16px;
-        margin: 28px 28px 0;
+        margin: 0 24px;
         padding: 14px 16px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
-        background: #edf4ed;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface-low);
       }
       .acte-config p { grid-column: 1 / -1; margin: 4px 0 0; }
       @media (max-width: 760px) {
-        .acte-config { grid-template-columns: 1fr; margin: 16px 16px 0; }
+        .heading { margin: 20px 16px 16px; }
+        .acte-config { grid-template-columns: 1fr; margin: 0 16px; }
       }
     `,
   ],

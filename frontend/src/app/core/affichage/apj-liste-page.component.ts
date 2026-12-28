@@ -25,7 +25,7 @@ import { ActionMeta } from '../apj/models';
     </header>
 
     <section class="page-card" aria-labelledby="recherche-title">
-      <h2 id="recherche-title">Recherche</h2>
+    <h2 id="recherche-title" class="visually-hidden">Recherche</h2>
       <apj-recherche
         [champs]="criteres"
         [criteres]="criteresActuels"
@@ -33,10 +33,8 @@ import { ActionMeta } from '../apj/models';
       />
     </section>
 
-    <section class="page-card" aria-labelledby="resultats-title">
-      <h2 id="resultats-title">
-        Résultats <span class="count">({{ page.total }})</span>
-      </h2>
+    <section class="page-card table-card" aria-labelledby="resultats-title">
+    <h2 id="resultats-title" class="visually-hidden">Résultats</h2>
       <apj-tableau
         [page]="page"
         [colonnes]="colonnes"
@@ -62,9 +60,9 @@ import { ActionMeta } from '../apj/models';
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 28px 46px;
-        color: var(--ink, #191c19);
-        background: var(--paper, #f8faf4);
+        padding: 28px 24px 46px;
+        color: var(--ink);
+        background: var(--paper);
       }
       .page-heading {
         display: flex;
@@ -73,41 +71,61 @@ import { ActionMeta } from '../apj/models';
         margin-bottom: 1.5rem;
       }
       .eyebrow {
-        margin: 0 0 0.35rem;
-        color: var(--forest, #003b1b);
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
+        display: none;
       }
       h1 {
         margin: 0;
-        font-size: 1.8rem;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
       }
       .description {
         margin: 0.45rem 0 0;
-        color: var(--muted, #404941);
+        color: var(--muted);
       }
       .page-card {
-        margin: 1rem 0;
-        padding: 22px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
+        margin: 16px 0;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--surface, #fff);
       }
-      h2 {
-        margin: 0 0 1rem;
-        font-size: 1.1rem;
+      .page-card.table-card {
+        padding: 0;
+        overflow: hidden;
       }
-      .count {
-        color: var(--muted, #404941);
-        font-weight: 400;
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
       }
       .create-link {
-        padding: 0.65rem 0.9rem;
-        border-radius: 5px;
-        background: var(--forest, #003b1b);
+        padding: 10px 16px;
+        border-radius: 4px;
+        background: var(--forest);
         color: white;
+        font-size: 13px;
+        font-weight: 600;
         text-decoration: none;
+      }
+      .create-link:hover {
+        background: var(--forest-dark);
+      }
+
+      @media (max-width: 640px) {
+        :host {
+          padding: 20px 16px 32px;
+        }
+        .page-heading {
+          align-items: flex-start;
+          gap: 16px;
+        }
       }
     `,
   ],

@@ -17,9 +17,6 @@ import {
   standalone: true,
   imports: [ApjListePageComponent],
   template: `
-    @if (state.loading()) {
-      <p role="status">Chargement…</p>
-    }
     @if (state.error(); as error) {
       <p class="error" role="alert">{{ messageErreur(error) }}</p>
     }

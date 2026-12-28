@@ -26,9 +26,6 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
   standalone: true,
   imports: [ApjFicheComponent, ApjActionBarComponent, ApjMapComponent, RouterLink],
   template: `
-    @if (state.loading()) {
-      <p role="status">Chargement…</p>
-    }
     @if (state.error(); as error) {
       <p class="error" role="alert">{{ messageErreur(error) }}</p>
     }
@@ -104,24 +101,45 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 28px 46px;
-        color: var(--ink, #191c19);
-        background: var(--paper, #f8faf4);
+        padding: 28px 24px 46px;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      .heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      .heading h1 {
+        margin: 0;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
+      }
+      .heading a {
+        padding: 10px 16px;
+        border-radius: 4px;
+        background: var(--forest);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
       }
       .page-card {
-        margin: 1rem 0;
-        padding: 22px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
+        margin: 16px 0;
+        padding: 22px 24px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--surface, #fff);
       }
       .detail-list {
         margin-top: 24px;
-        border-top: 1px solid var(--line, #c0c9be);
+        border-top: 1px solid var(--line);
       }
       .detail-list h2 {
         margin: 18px 0 10px;
-        font-size: 1.05rem;
+        font-size: 16px;
       }
       .detail-list ul {
         margin: 0;
@@ -133,13 +151,13 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         justify-content: space-between;
         gap: 12px;
         padding: 10px 0;
-        border-bottom: 1px solid var(--line, #c0c9be);
+        border-bottom: 1px solid var(--line);
       }
       .detail-list small {
-        color: var(--muted, #404941);
+        color: var(--muted);
       }
       .detail-list p {
-        color: var(--muted, #404941);
+        color: var(--muted);
       }
       .map-section {
         margin-top: 18px;

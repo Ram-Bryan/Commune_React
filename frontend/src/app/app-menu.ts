@@ -26,7 +26,7 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
   {
     label: 'Géographie',
     items: [
-      { label: 'Carte', href: '/carte' },
+      { label: 'Carte géographique', href: '/carte' },
       { resource: 'communes' },
       { resource: 'fokontany' },
       { resource: 'logements' },
@@ -34,7 +34,10 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
   },
   {
     label: 'Actes',
-    items: [{ resource: 'actes' }],
+    items: [
+      { label: 'Saisie d’acte', href: '/apj/actes/nouvelle' },
+      { resource: 'actes', label: 'Registre des actes' },
+    ],
   },
   {
     label: 'Personnes et familles',
@@ -75,7 +78,7 @@ export function construireMenuGroupes(metadata: ApjMetaService): MenuGroup[] {
         continue;
       }
       items.push({
-        label: resource.pages.recherche.title || resource.label,
+        label: item.label || resource.pages.recherche.title || resource.label,
         link: `/apj/${encodeURIComponent(resource.name)}`,
       });
     }

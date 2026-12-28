@@ -142,7 +142,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
   ],
   pages: {
     recherche: {
-      title: 'Actes',
+      title: 'Registre des actes',
       criteria: [
         { name: 'idtypeacte' },
         { name: 'idcommune' },
@@ -162,7 +162,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         { label: 'Modifier', href: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}/modifier` },
       ],
       createHref: '/apj/actes/nouvelle',
-      createLabel: 'Nouvel acte',
+      createLabel: 'Saisir un acte',
     },
     consulte: {
       title: (acte) => acte.typeactelib ?? acte.idtypeacte,

@@ -75,7 +75,7 @@ export const logementMeta: ResourceMeta<LogementDto> = {
         { label: 'Modifier', href: (logement) => `/apj/logements/${encodeURIComponent(logement.id)}/modifier` },
       ],
       createHref: '/apj/logements/nouvelle',
-      createLabel: 'Nouveau logement',
+      createLabel: 'Créer un logement',
     },
     consulte: {
       title: (logement) => logement.nom ?? `Logement ${logement.id}`,

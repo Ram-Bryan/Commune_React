@@ -12,11 +12,24 @@ import { FicheAffichage } from './affichage.models';
     </dl>
   `,
   styles: [`
-    .apj-detail { width:min(760px,100%); margin:0; display:grid; grid-template-columns:minmax(140px,200px) 1fr; gap:0; }
-    .apj-detail div { display:contents; }
-    dt, dd { padding:13px 10px; border-bottom:1px solid var(--line, #c0c9be); }
-    dt { color:var(--muted, #404941); font-size:13px; font-weight:700; }
-    dd { margin:0; overflow-wrap:anywhere; }
+    .apj-detail {
+      width: 100%;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 24px;
+    }
+    .apj-detail div {
+      display: grid;
+      gap: 4px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    dt { color:var(--muted); font-size:12px; }
+    dd { margin:0; overflow-wrap:anywhere; font-size:14px; }
+    @media (max-width: 640px) {
+      .apj-detail { grid-template-columns: 1fr; }
+    }
   `],
 })
 export class ApjFicheComponent {

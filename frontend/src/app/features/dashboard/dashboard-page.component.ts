@@ -2,6 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { toApiProblem } from '../../core/api/api-error';
 import { ApiProblem } from '../../core/api/api.models';
 import {
+  DashboardJourDto,
   DashboardOrdre,
   DashboardResponse,
 } from './dashboard.models';
@@ -13,10 +14,10 @@ import { DashboardService } from './dashboard.service';
   template: `
     <header class="heading">
       <div>
-        <h1>Tableau de bord</h1>
-        @if (donnees()?.libelle) {
-          <p class="subtitle">{{ donnees()?.libelle }}</p>
-        }
+        <h1>Tableau de bord des recettes</h1>
+        <p class="subtitle">
+          Période sélectionnée : {{ dateAffichage(du()) }} – {{ dateAffichage(au()) }}
+        </p>
       </div>
     </header>
 
@@ -63,12 +64,11 @@ import { DashboardService } from './dashboard.service';
           }
         </label>
         <button type="submit" [disabled]="chargement()">
-          {{ chargement() ? 'Chargement…' : 'Afficher' }}
+          Afficher
         </button>
       </form>
 
       @if (chargement()) {
-        <p class="status" role="status">Chargement du tableau de bord…</p>
       } @else if (erreur(); as problem) {
         <div class="error" role="alert">
           <strong>{{ problem.title }}</strong>
@@ -97,16 +97,78 @@ import { DashboardService } from './dashboard.service';
             Aucun acte enregistré du {{ resultat.du }} au {{ resultat.au }}.
           </p>
         } @else {
-          <section class="data-section">
+          <div class="comparison-grid">
+            <section class="data-section">
+              <h2>Recettes par type d’acte</h2>
+              @if (resultat.parType.length) {
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Type d’acte</th><th scope="col">Actes</th><th scope="col">Montant</th></tr></thead>
+                    <tbody>
+                      @for (ligne of resultat.parType; track ligne.idtypeacte) {
+                        <tr>
+                          <td>{{ ligne.libelle || ligne.idtypeacte }}</td>
+                          <td>{{ nombre(ligne.nb) }}</td>
+                          <td>{{ montant(ligne.montant) }} Ar</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="empty">Aucun type d’acte pour cette période.</p>
+              }
+            </section>
+
+            <section class="data-section">
+              <h2>Classement des communes</h2>
+              @if (resultat.parCommune.length) {
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Commune</th><th scope="col">Actes</th><th scope="col">Montant</th></tr></thead>
+                    <tbody>
+                      @for (ligne of resultat.parCommune; track ligne.idcommune) {
+                        <tr>
+                          <td>{{ ligne.communelib || ligne.libelle }}</td>
+                          <td>{{ nombre(ligne.nb) }}</td>
+                          <td>{{ montant(ligne.montant) }} Ar</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="empty">Aucune commune pour cette période.</p>
+              }
+            </section>
+          </div>
+
+          <section class="data-section daily-section">
             <h2>Recettes par jour</h2>
             @if (resultat.parJour.length) {
+              @let jours = derniersJours(resultat.parJour);
+              <div class="chart" role="img" [attr.aria-label]="resumeGraphique(jours)">
+                @for (jour of jours; track jour.jour; let index = $index) {
+                  <div class="chart-column">
+                    <span class="chart-value">{{ montantCourt(jour.montant) }}</span>
+                    <div class="chart-track">
+                      <div
+                        class="chart-bar"
+                        [class.chart-bar-highlight]="index === jours.length - 1"
+                        [style.height.%]="hauteurBarre(jour.montant, jours)"
+                      ></div>
+                    </div>
+                    <span class="chart-date">{{ dateCourte(jour.jour) }}</span>
+                  </div>
+                }
+              </div>
               <div class="table-scroll">
                 <table>
-                  <thead><tr><th scope="col">Jour</th><th scope="col">Actes</th><th scope="col">Montant</th></tr></thead>
+                  <thead><tr><th scope="col">Date</th><th scope="col">Nombre d’actes</th><th scope="col">Recettes du jour</th></tr></thead>
                   <tbody>
                     @for (ligne of resultat.parJour; track ligne.jour) {
                       <tr>
-                        <td>{{ ligne.jour }}</td>
+                        <td>{{ dateAffichage(ligne.jour) }}</td>
                         <td>{{ nombre(ligne.nb) }}</td>
                         <td>{{ montant(ligne.montant) }} Ar</td>
                       </tr>
@@ -118,50 +180,6 @@ import { DashboardService } from './dashboard.service';
               <p class="empty">Aucune recette par jour pour cette période.</p>
             }
           </section>
-
-          <section class="data-section">
-            <h2>Recettes par type d’acte</h2>
-            @if (resultat.parType.length) {
-              <div class="table-scroll">
-                <table>
-                  <thead><tr><th scope="col">Type d’acte</th><th scope="col">Actes</th><th scope="col">Montant</th></tr></thead>
-                  <tbody>
-                    @for (ligne of resultat.parType; track ligne.idtypeacte) {
-                      <tr>
-                        <td>{{ ligne.libelle || ligne.idtypeacte }}</td>
-                        <td>{{ nombre(ligne.nb) }}</td>
-                        <td>{{ montant(ligne.montant) }} Ar</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="empty">Aucun type d’acte pour cette période.</p>
-            }
-          </section>
-
-          <section class="data-section">
-            <h2>Classement des communes</h2>
-            @if (resultat.parCommune.length) {
-              <div class="table-scroll">
-                <table>
-                  <thead><tr><th scope="col">Commune</th><th scope="col">Actes</th><th scope="col">Montant</th></tr></thead>
-                  <tbody>
-                    @for (ligne of resultat.parCommune; track ligne.idcommune) {
-                      <tr>
-                        <td>{{ ligne.communelib || ligne.libelle }}</td>
-                        <td>{{ nombre(ligne.nb) }}</td>
-                        <td>{{ montant(ligne.montant) }} Ar</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="empty">Aucune commune pour cette période.</p>
-            }
-          </section>
         }
       }
     </section>
@@ -170,82 +188,153 @@ import { DashboardService } from './dashboard.service';
     `
       :host {
         display: block;
-        padding: 28px 28px 46px;
-        color: var(--ink, #191c19);
-        background: var(--paper, #f8faf4);
+        padding: 28px 24px 46px;
+        color: var(--ink);
+        background: var(--paper);
       }
       .heading { margin: 0 0 16px; }
-      h1 { margin: 0; font-size: 32px; line-height: 1.2; }
-      .subtitle { margin: 6px 0 0; color: var(--muted, #404941); }
+      h1 {
+        margin: 0;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
+      }
+      .subtitle { margin: 6px 0 0; color: var(--muted); }
       .page-card {
-        padding: 22px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--surface, #fff);
       }
       .filters {
         display: flex;
         flex-wrap: wrap;
         align-items: end;
-        gap: 14px;
-        padding-bottom: 20px;
-        border-bottom: 1px solid var(--line, #c0c9be);
+        gap: 16px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
       }
-      label { display: grid; gap: 5px; font-weight: 600; }
+      label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
       input, select {
-        min-height: 40px;
-        padding: 7px 9px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 5px;
+        min-height: 38px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
         font: inherit;
         background: #fff;
-        color: var(--ink, #191c19);
+        color: var(--ink);
+        font-size: 13px;
       }
       button {
-        min-height: 40px;
-        padding: 7px 14px;
+        min-height: 38px;
+        padding: 8px 16px;
         border: 1px solid transparent;
-        border-radius: 5px;
-        background: var(--forest, #003b1b);
+        border-radius: 4px;
+        background: var(--forest);
         color: #fff;
         font: inherit;
+        font-size: 13px;
+        font-weight: 600;
         cursor: pointer;
       }
       button:disabled { opacity: 0.6; cursor: wait; }
       .field-error, .error { color: #991b1b; }
       .field-error { max-width: 250px; font-weight: 400; }
-      .status, .empty { margin: 22px 0 0; color: var(--muted, #404941); }
+      .status, .empty { margin: 22px 0 0; color: var(--muted); }
       .error { margin-top: 20px; }
       .error p { margin: 8px 0 0; }
       .kpis {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
-        margin-top: 20px;
+        gap: 24px;
+        margin-top: 24px;
       }
       .kpi {
         display: grid;
-        gap: 8px;
-        padding: 18px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
-        background: #f8faf4;
+        gap: 12px;
+        padding: 22px 24px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface);
       }
-      .kpi span { color: var(--muted, #404941); }
-      .kpi strong { font-size: 24px; }
-      .data-section { margin-top: 28px; }
-      h2 { margin: 0 0 12px; font-size: 20px; }
+      .kpi span { color: var(--muted); font-weight: 600; }
+      .kpi strong {
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 32px;
+        line-height: 38px;
+        font-variant-numeric: tabular-nums;
+      }
+      .comparison-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        margin-top: 24px;
+      }
+      .data-section { min-width: 0; margin-top: 0; }
+      .daily-section { margin-top: 28px; }
+      h2 { margin: 0 0 12px; font-size: 18px; }
       .table-scroll { overflow-x: auto; }
       table { width: 100%; border-collapse: collapse; text-align: left; }
-      th, td { padding: 11px 12px; border-bottom: 1px solid var(--line, #c0c9be); }
-      th { background: #f1f5ee; }
+      th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+      th {
+        background: var(--surface-low);
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+      }
       td:nth-child(n + 2), th:nth-child(n + 2) { text-align: right; }
+      .chart {
+        min-height: 210px;
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        align-items: end;
+        gap: 12px;
+        margin-bottom: 8px;
+        padding: 22px 24px 12px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background:
+          repeating-linear-gradient(to top, transparent 0, transparent 38px, var(--line) 39px, transparent 40px),
+          var(--surface);
+      }
+      .chart-column {
+        min-width: 0;
+        height: 170px;
+        display: grid;
+        grid-template-rows: 18px 1fr 18px;
+        justify-items: center;
+        align-items: end;
+      }
+      .chart-value,
+      .chart-date {
+        color: var(--muted);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .chart-track {
+        width: min(100%, 48px);
+        height: 100%;
+        display: flex;
+        align-items: end;
+      }
+      .chart-bar {
+        width: 100%;
+        min-height: 3px;
+        border-radius: 4px 4px 0 0;
+        background: var(--forest);
+      }
+      .chart-bar-highlight { background: var(--gold); }
       @media (max-width: 760px) {
-        :host { padding: 18px 14px 32px; }
+        :host { padding: 20px 16px 32px; }
         .page-card { padding: 16px; }
         .filters { align-items: stretch; flex-direction: column; }
         input, select, button { width: 100%; }
         .kpis { grid-template-columns: 1fr; }
+        .comparison-grid { grid-template-columns: 1fr; }
+        .chart { gap: 6px; padding: 18px 10px 10px; }
+        .chart-value, .chart-date { font-size: 9px; }
       }
     `,
   ],
@@ -295,6 +384,36 @@ export class DashboardPageComponent implements OnInit {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(value);
+  }
+
+  derniersJours(jours: readonly DashboardJourDto[]): DashboardJourDto[] {
+    return [...jours].sort((a, b) => a.jour.localeCompare(b.jour)).slice(-7);
+  }
+
+  hauteurBarre(montant: number, jours: readonly DashboardJourDto[]): number {
+    const maximum = Math.max(...jours.map((jour) => jour.montant));
+    if (maximum <= 0) return 3;
+    return Math.max(3, Math.round((montant / maximum) * 100));
+  }
+
+  montantCourt(value: number): string {
+    if (value >= 1_000_000) return `${Math.round(value / 1_000_000)}M`;
+    if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
+    return this.nombre(value);
+  }
+
+  dateCourte(value: string): string {
+    const [year, month, day] = value.split('-');
+    return year && month && day ? `${day}/${month}` : value;
+  }
+
+  dateAffichage(value: string): string {
+    const [year, month, day] = value.split('-');
+    return year && month && day ? `${day}/${month}/${year}` : value;
+  }
+
+  resumeGraphique(jours: readonly DashboardJourDto[]): string {
+    return `Recettes quotidiennes sur ${jours.length} jours. Valeurs détaillées dans le tableau suivant.`;
   }
 
   private charger(): void {

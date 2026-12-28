@@ -35,7 +35,7 @@ import { ApjActionService } from '../services';
         padding: 0.55rem 0.85rem;
         border: 1px solid transparent;
         border-radius: 5px;
-        background: var(--forest, #003b1b);
+        background: var(--forest);
         color: #fff;
         cursor: pointer;
       }

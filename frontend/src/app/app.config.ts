@@ -1,8 +1,9 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withViewTransitions } from '@angular/router';
 
 import { csrfInterceptor } from './core/api/csrf.interceptor';
+import { globalLoadingInterceptor } from './core/api/global-loading.interceptor';
 import { APJ_RESOURCE_REGISTRY } from './core/apj/services';
 import { routes } from './app.routes';
 import { acteMeta } from './features/commune/acte.meta';
@@ -40,8 +41,8 @@ export const APJ_RESOURCES = [
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
-    provideHttpClient(withInterceptors([csrfInterceptor])),
+    provideRouter(routes, withViewTransitions({ skipInitialTransition: true })),
+    provideHttpClient(withInterceptors([globalLoadingInterceptor, csrfInterceptor])),
     {
       provide: APJ_RESOURCE_REGISTRY,
       useValue: APJ_RESOURCES,

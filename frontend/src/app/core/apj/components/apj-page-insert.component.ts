@@ -63,9 +63,9 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 28px 46px;
-        color: var(--ink, #191c19);
-        background: var(--paper, #f8faf4);
+        padding: 28px 24px 46px;
+        color: var(--ink);
+        background: var(--paper);
       }
       .heading {
         display: flex;
@@ -74,16 +74,17 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
       }
       h1 {
         margin: 0;
-        font-size: 32px;
-        line-height: 1.2;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
         letter-spacing: 0;
       }
       .page-card {
         margin: 0;
         width: min(900px, 100%);
         padding: 18px 22px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--surface, #fff);
       }
       .map-section {

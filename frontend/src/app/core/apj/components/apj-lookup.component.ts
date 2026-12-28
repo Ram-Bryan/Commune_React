@@ -76,10 +76,10 @@ import { ApjLookupOption, ApjLookupService } from '../services';
       button {
         font: inherit;
         padding: 0.55rem 0.7rem;
-        border: 1px solid var(--line, #c0c9be);
+        border: 1px solid var(--line);
         border-radius: 4px;
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
       }
       input {
         width: 100%;
@@ -95,10 +95,11 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         list-style: none;
         margin: 0;
         padding: 0.25rem;
-        border: 1px solid var(--line, #c0c9be);
+        border: 1px solid var(--line);
         border-radius: 4px;
         background: var(--surface, #fff);
-        box-shadow: 0 8px 20px rgba(25, 28, 25, 0.14);
+        box-shadow: none;
+        outline: 1px solid var(--line);
       }
       button {
         width: 100%;
@@ -108,7 +109,7 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         cursor: pointer;
       }
       button:hover {
-        background: #e2e8f0;
+        background: var(--surface-low);
       }
       .error {
         color: #991b1b;

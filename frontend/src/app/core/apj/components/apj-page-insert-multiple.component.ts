@@ -53,9 +53,11 @@ import {
       <p class="error" role="alert">{{ messageErreur }}</p>
     }
     <form [formGroup]="form" (ngSubmit)="enregistrer()">
-      <header class="heading">
-        <h1>{{ id ? (page.editTitle ?? 'Modifier ' + resource.label.toLowerCase()) : page.title }}</h1>
-      </header>
+      @if (afficherTitre) {
+        <header class="heading">
+          <h1>{{ id ? (page.editTitle ?? 'Modifier ' + resource.label.toLowerCase()) : page.title }}</h1>
+        </header>
+      }
 
       <section class="page-card" formGroupName="parent">
         <h2>Informations générales</h2>
@@ -140,9 +142,12 @@ import {
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 28px 46px;
-        color: var(--ink, #191c19);
-        background: var(--paper, #f8faf4);
+        padding: 28px 24px 46px;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      :host(.compact-layout) {
+        padding-top: 16px;
       }
       .heading {
         display: flex;
@@ -151,15 +156,16 @@ import {
       }
       h1 {
         margin: 0;
-        font-size: 32px;
-        line-height: 1.2;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 28px;
+        line-height: 34px;
         letter-spacing: 0;
       }
       .page-card {
-        margin: 1rem 0;
-        padding: 26px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
+        margin: 16px 0;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--surface, #fff);
       }
       .detail-heading,
@@ -172,10 +178,9 @@ import {
         justify-content: space-between;
       }
       .detail-heading > button {
-        border-color: #b8cdbb;
+        border-color: var(--line);
         background: #fff;
-        color: var(--forest, #003b1b);
-        box-shadow: 0 1px 2px rgba(25, 28, 25, 0.04);
+        color: var(--forest);
       }
       .detail-heading > button span {
         margin-right: 0.35rem;
@@ -184,13 +189,13 @@ import {
       fieldset {
         margin: 1rem 0;
         padding: 16px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
-        background: var(--surface, #fff);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface-low);
       }
       legend {
         padding: 0 0.4rem;
-        color: var(--ink, #191c19);
+        color: var(--ink);
         font-size: 14px;
         font-weight: 700;
       }
@@ -223,7 +228,7 @@ import {
         display: grid;
         place-items: center;
         border: 1px solid #d6bdb8;
-        border-radius: 5px;
+        border-radius: 4px;
         background: #fff8f6;
         color: #a63c35;
         font-size: 18px;
@@ -245,15 +250,15 @@ import {
         z-index: 5;
         margin-top: 8px;
         padding: 18px 0 4px;
-        border-top: 1px solid var(--line, #c0c9be);
-        background: var(--paper, #f8faf4);
+        border-top: 1px solid var(--line);
+        background: var(--paper);
       }
       button {
         font: inherit;
         padding: 0.6rem 0.9rem;
         border: 1px solid transparent;
-        border-radius: 5px;
-        background: var(--forest, #003b1b);
+        border-radius: 4px;
+        background: var(--forest);
         color: #fff;
         cursor: pointer;
       }
@@ -262,9 +267,9 @@ import {
         opacity: 0.6;
       }
       .secondary {
-        border-color: var(--line, #c0c9be);
+        border-color: var(--line);
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
       }
       .field-errors,
       .error {
@@ -288,6 +293,7 @@ import {
 export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) resource!: ApjResourceDefinition;
   @Input() id: string | null = null;
+  @Input() afficherTitre = true;
   @Output() sauvegarde = new EventEmitter<Record<string, unknown>>();
   @Output() annuler = new EventEmitter<void>();
   @Output() parentChange = new EventEmitter<Record<string, unknown>>();

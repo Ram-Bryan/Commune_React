@@ -192,7 +192,7 @@ export const personneMeta: ResourceMeta<PersonneDto> = {
       ],
       pageSize: 25,
       createHref: '/apj/personnes/nouvelle',
-      createLabel: 'Nouvelle personne',
+      createLabel: 'Créer une personne',
     },
     consulte: {
       title: (personne) => personne.nomcomplet ?? `${personne.nom} ${personne.prenom ?? ''}`.trim(),

@@ -172,7 +172,7 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       ],
       pageSize: 25,
       createHref: '/apj/types-actes/nouvelle',
-      createLabel: "Nouveau type d'acte",
+      createLabel: "Créer un type d’acte",
     },
     consulte: {
       title: (type) => type.nom,

@@ -1101,10 +1101,14 @@ describe('APJ core', () => {
       'Tableau de bord',
     ]);
     expect(menu[0].items).toEqual([
-      { label: 'Carte', link: '/carte' },
+      { label: 'Carte géographique', link: '/carte' },
       { label: 'Communes', link: '/apj/communes' },
       { label: 'Fokontany', link: '/apj/fokontany' },
       { label: 'Logements', link: '/apj/logements' },
+    ]);
+    expect(menu[1].items).toEqual([
+      { label: 'Saisie d’acte', link: '/apj/actes/nouvelle' },
+      { label: 'Registre des actes', link: '/apj/actes' },
     ]);
     expect(menu[4].items).toEqual([
       { label: 'Tableau de bord', link: '/dashboard' },

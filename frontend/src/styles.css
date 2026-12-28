@@ -5,20 +5,33 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #f8faf4;
-  color: #191c19;
-  font-family: "Aptos", "Segoe UI", Arial, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", "Aptos", "Segoe UI", Arial, sans-serif;
 }
 
 :root {
-  --ink: #191c19;
-  --muted: #404941;
-  --line: #c0c9be;
-  --paper: #f8faf4;
+  --ink: #1a1b21;
+  --muted: #444652;
+  --line: #c5c5d4;
+  --paper: #fbf8ff;
   --surface: #fff;
-  --forest: #003b1b;
-  --forest-dark: #14532d;
-  --danger: #a63c35;
+  --forest: #00227d;
+  --forest-dark: #1e3a9a;
+  --gold: #fdc425;
+  --gold-ink: #3f2e00;
+  --danger: #ba1a1a;
+  --surface-low: #f4f2fb;
+  --outline: #757684;
+  --outline-variant: #c5c5d4;
+  --font-display: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
 }
 
 a {
@@ -29,4 +42,54 @@ a {
 a:hover {
   color: var(--forest-dark);
   text-decoration: underline;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+td {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--forest-dark);
+  outline-offset: 2px;
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
+::view-transition-group(commune-route) {
+  animation: none;
+}
+
+::view-transition-old(commune-route) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(commune-route) {
+  animation: commune-route-in 150ms ease-out both;
+}
+
+@keyframes commune-route-in {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(commune-route),
+  ::view-transition-old(commune-route),
+  ::view-transition-new(commune-route) {
+    animation: none;
+  }
 }

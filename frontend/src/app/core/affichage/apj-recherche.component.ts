@@ -62,33 +62,40 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         display: flex;
         flex-wrap: wrap;
         align-items: start;
-        gap: 1rem;
+        gap: 12px 16px;
       }
       .apj-field {
         display: grid;
-        gap: 0.35rem;
+        gap: 6px;
         min-width: 12rem;
+        flex: 1 1 180px;
       }
       .apj-field label {
         display: grid;
-        gap: 0.35rem;
+        gap: 6px;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
       }
       .apj-field apj-lookup {
         display: block;
       }
       input,
       select {
+        min-height: 38px;
         font: inherit;
-        padding: 0.55rem 0.7rem;
-        border: 1px solid var(--line, #c0c9be);
+        padding: 8px 12px;
+        border: 1px solid var(--line);
         border-radius: 4px;
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
+        font-size: 13px;
       }
       .apj-actions {
         display: grid;
-        gap: 0.35rem;
+        gap: 6px;
         align-self: start;
+        margin-left: auto;
       }
       .apj-actions::before {
         content: '\\00a0';
@@ -97,21 +104,38 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
       }
       .apj-actions-buttons {
         display: flex;
-        gap: 0.5rem;
+        gap: 8px;
       }
       button {
         font: inherit;
-        padding: 0.55rem 0.8rem;
-        border: 1px solid transparent;
-        border-radius: 5px;
-        background: var(--forest, #003b1b);
+        min-height: 38px;
+        padding: 8px 14px;
+        border: 1px solid var(--forest);
+        border-radius: 4px;
+        background: var(--forest);
         color: #fff;
+        font-size: 12px;
+        font-weight: 600;
         cursor: pointer;
       }
       .secondary {
-        border-color: var(--line, #c0c9be);
+        border-color: var(--line);
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
+      }
+      button:hover {
+        background: var(--forest-dark);
+        color: white;
+      }
+      .secondary:hover {
+        background: var(--surface-low);
+        color: var(--ink);
+      }
+
+      @media (max-width: 640px) {
+        .apj-actions {
+          margin-left: 0;
+        }
       }
     `,
   ],

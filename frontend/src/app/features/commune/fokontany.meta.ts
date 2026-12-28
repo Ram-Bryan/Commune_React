@@ -79,7 +79,7 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
       ],
       pageSize: 25,
       createHref: '/apj/fokontany/nouvelle',
-      createLabel: 'Nouveau fokontany',
+      createLabel: 'Créer un fokontany',
     },
     consulte: {
       title: (fokontany) => fokontany.nom,

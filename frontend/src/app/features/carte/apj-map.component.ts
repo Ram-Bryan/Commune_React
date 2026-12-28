@@ -51,9 +51,9 @@ export function pointGeoValide(longitude: number, latitude: number): boolean {
       .leaflet-map {
         width: 100%;
         height: 420px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 7px;
-        background: #e8ede4;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface-low);
       }
       @media (max-width: 760px) {
         .leaflet-map { height: 320px; }
@@ -110,9 +110,9 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
       const coordinates = this.coordinates(polygon.points);
       if (coordinates.length < 3) continue;
       const layer = L.polygon(coordinates, {
-        color: '#14532d',
+        color: '#00227d',
         weight: 2,
-        fillColor: '#67ad73',
+        fillColor: '#DDE1FF',
         fillOpacity: 0.25,
       }).bindTooltip(polygon.label);
       layer.on('click', () => this.polygonClick.emit(polygon));
@@ -125,8 +125,8 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
       if (!position) continue;
       const layer = L.circleMarker(position, {
         radius: 7,
-        color: '#003b1b',
-        fillColor: '#fff',
+        color: '#00227d',
+        fillColor: '#fdc425',
         fillOpacity: 1,
         weight: 2,
       });

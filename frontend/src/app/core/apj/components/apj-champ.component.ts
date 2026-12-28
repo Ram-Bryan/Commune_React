@@ -87,24 +87,39 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
     `
       .field {
         display: grid;
-        gap: 0.35rem;
+        gap: 6px;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
       }
       input,
       select,
       textarea {
+        min-height: 38px;
         font: inherit;
-        padding: 0.55rem 0.7rem;
-        border: 1px solid var(--line, #c0c9be);
+        padding: 8px 12px;
+        border: 1px solid var(--line);
         border-radius: 4px;
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 400;
+      }
+      textarea {
+        min-height: 96px;
+        resize: vertical;
       }
       input[type='checkbox'] {
         justify-self: start;
       }
       .required {
         margin-left: 0.25rem;
-        color: #a63c35;
+        color: var(--danger);
+      }
+      small {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
       }
     `,
   ],

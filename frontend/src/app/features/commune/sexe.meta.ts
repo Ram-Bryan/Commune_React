@@ -51,7 +51,7 @@ export const sexeMeta: ResourceMeta<SexeDto> = {
       ],
       pageSize: 25,
       createHref: '/apj/sexes/nouvelle',
-      createLabel: 'Nouveau sexe',
+      createLabel: 'Ajouter un libellé',
     },
     consulte: {
       title: (sexe) => sexe.libelle,

@@ -60,7 +60,7 @@ import { erreursChamp } from './apj-form-validation';
         gap: 0.6rem;
         margin-top: 8px;
         padding-top: 12px;
-        border-top: 1px solid var(--line, #c0c9be);
+        border-top: 1px solid var(--line);
         position: sticky;
         bottom: 0;
         z-index: 5;
@@ -69,17 +69,24 @@ import { erreursChamp } from './apj-form-validation';
       }
       button {
         font: inherit;
-        padding: 0.6rem 0.9rem;
+        min-height: 38px;
+        padding: 8px 14px;
         border: 1px solid transparent;
-        border-radius: 5px;
-        background: var(--forest, #003b1b);
+        border-radius: 4px;
+        background: var(--forest);
         color: #fff;
+        font-size: 13px;
+        font-weight: 600;
         cursor: pointer;
       }
       .secondary {
-        border-color: var(--line, #c0c9be);
+        border-color: var(--line);
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
+      }
+      button:disabled {
+        cursor: wait;
+        opacity: 0.65;
       }
       @media (max-width: 760px) {
         .apj-form {

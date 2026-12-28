@@ -111,7 +111,7 @@ describe('DashboardPageComponent', () => {
 
     const fixture = TestBed.createComponent(DashboardPageComponent);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Chargement du tableau de bord');
+    expect(fixture.nativeElement.querySelector('button[type="submit"]')?.disabled).toBe(true);
 
     response.next(resultatDashboard);
     fixture.detectChanges();
@@ -122,6 +122,32 @@ describe('DashboardPageComponent', () => {
     expect(text).toContain('Recettes par type d’acte');
     expect(text).toContain('Classement des communes');
     expect(text).toContain('Commune 1');
+    expect(fixture.nativeElement.querySelectorAll('.chart-column')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[role="img"]')?.getAttribute('aria-label'))
+      .toContain('Valeurs détaillées dans le tableau suivant');
+    fixture.destroy();
+  });
+
+  it('limite le graphique aux sept derniers jours dans l’ordre chronologique', () => {
+    TestBed.configureTestingModule({
+      imports: [DashboardPageComponent],
+      providers: [{ provide: DashboardService, useValue: { charger: () => of(resultatDashboard) } }],
+    });
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const jours = Array.from({ length: 9 }, (_, index) => ({
+      jour: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      nb: 1,
+      montant: index + 1,
+    })).reverse();
+    expect(fixture.componentInstance.derniersJours(jours).map((jour) => jour.jour)).toEqual([
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+    ]);
     fixture.destroy();
   });
 

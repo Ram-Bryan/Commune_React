@@ -1,9 +1,10 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, shareReplay, switchMap, throwError, timer } from 'rxjs';
 import { API_BASE_URL } from '../../api/api.config';
 import { toApiProblem } from '../../api/api-error';
 import { ApiProblem } from '../../api/api.models';
+import { SKIP_GLOBAL_LOADING } from '../../api/global-loading.interceptor';
 import { LookupMeta } from '../models';
 
 export interface ApjLookupOption {
@@ -63,7 +64,10 @@ export class ApjLookupService {
     const params = new HttpParams().set('q', terme).set('limit', limit);
     const url = `${API_BASE_URL}/apj/lookups/${encodeURIComponent(lookup.resource)}`;
     const request = timer(debounceMs).pipe(
-      switchMap(() => this.http.get<unknown>(url, { params })),
+      switchMap(() => this.http.get<unknown>(url, {
+        params,
+        context: new HttpContext().set(SKIP_GLOBAL_LOADING, true),
+      })),
       map((response) => convertirReponse(response, lookup)),
       catchError((error: unknown) => {
         this.retirerDuCache(cacheKey);

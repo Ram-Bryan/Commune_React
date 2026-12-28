@@ -1,0 +1,131 @@
+<div class="commune-app" [class.commune-navigation-open]="menuMobileOuvert()">
+  <svg class="icon-library" aria-hidden="true" focusable="false">
+    <symbol id="icon-dashboard" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></symbol>
+    <symbol id="icon-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" /></symbol>
+    <symbol id="icon-city" viewBox="0 0 24 24"><path d="M3 21h18M5 21V8h14v13M8 8V4h8v4M8 12h2m4 0h2m-8 4h2m4 0h2" /></symbol>
+    <symbol id="icon-village" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7" /></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" /></symbol>
+    <symbol id="icon-document" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7m-7 4h7" /></symbol>
+    <symbol id="icon-edit-document" viewBox="0 0 24 24"><path d="M5 3h9l5 5v4M14 3v6h5M5 3v18h9m-1-3 6-6 3 3-6 6-4 1z" /></symbol>
+    <symbol id="icon-people" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m5-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-7a4 4 0 0 1 0 8m2 3a4 4 0 0 1 3 4v1" /></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4m7 2v4m-5 2v4" /></symbol>
+  </svg>
+  <aside class="app-sidebar" aria-label="Navigation Commune">
+    <header class="commune-sidebar-header">
+      <a class="commune-sidebar-brand" routerLink="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M3 9h18M5 9V20m4-11V20m6-11V20m4-11V20M3 20h18M12 3 2 8h20L12 3Z" />
+          </svg>
+        </span>
+        <span>
+          <strong>Commune Civique</strong>
+          <small>État civil &amp; territoire</small>
+        </span>
+      </a>
+      <button
+        type="button"
+        class="commune-mobile-menu-toggle"
+        [attr.aria-expanded]="menuMobileOuvert()"
+        aria-controls="communeNavigation"
+        [attr.aria-label]="menuMobileOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'"
+        (click)="basculerMenuMobile()"
+      >
+        {{ menuMobileOuvert() ? 'Fermer' : 'Menu' }}
+      </button>
+    </header>
+    <nav id="communeNavigation" class="sidebar-submenu-panel" aria-label="Navigation principale">
+      <div class="sidebar-menu-root">
+        @for (groupe of menuGroupes; track groupe.label) {
+          <section
+            class="menu-group"
+            [class.menu-group-ungrouped]="groupe.label === 'Tableau de bord'"
+            [class.menu-group-open]="menuGroupesOuverts()[groupe.label]"
+          >
+            <h2 class="menu-group-heading">
+              <button
+                type="button"
+                class="menu-group-toggle"
+                [attr.aria-expanded]="menuGroupesOuverts()[groupe.label]"
+                [attr.aria-controls]="'menu-group-content-' + $index"
+                (click)="basculerEtatGroupe(groupe.label)"
+              >
+                {{ groupe.label }}
+              </button>
+            </h2>
+            <div
+              class="menu-group-content"
+              [id]="'menu-group-content-' + $index"
+              [attr.aria-hidden]="!menuGroupesOuverts()[groupe.label]"
+              [attr.inert]="menuGroupesOuverts()[groupe.label] ? null : ''"
+            >
+              <ul class="menu-tree">
+                @for (item of groupe.items; track item.link) {
+                  <li>
+                    <a
+                      [routerLink]="item.link"
+                      [class.active]="estActif(item.link)"
+                    >
+                      <svg aria-hidden="true" focusable="false">
+                        <use [attr.href]="'#icon-' + iconeNavigation(item.link)" />
+                      </svg>
+                      <span>{{ item.label }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </div>
+          </section>
+        }
+      </div>
+    </nav>
+  </aside>
+
+  <main class="app-main">
+    <header class="commune-utilitybar">
+      <nav class="commune-breadcrumb" aria-label="Fil d'Ariane">
+        <a routerLink="/">Accueil</a>
+        @if (nomRessourceVisible) {
+          <span aria-hidden="true">›</span>
+          @if (breadcrumbGroup) {
+            <span>{{ breadcrumbGroup }}</span>
+            <span aria-hidden="true">›</span>
+          }
+          @if (breadcrumbAction) {
+            <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+            <span aria-hidden="true">›</span>
+            <strong>{{ breadcrumbAction }}</strong>
+          } @else {
+            <strong>{{ breadcrumbLabel }}</strong>
+          }
+        } @else if (breadcrumbDedie) {
+          <span aria-hidden="true">›</span>
+          @if (breadcrumbGroup) {
+            <span>{{ breadcrumbGroup }}</span>
+            <span aria-hidden="true">›</span>
+          }
+          <strong>{{ breadcrumbDedie }}</strong>
+        }
+      </nav>
+      <div class="commune-utility-actions">
+        <span class="user-context">
+          {{ auth.utilisateur()?.nomuser ?? auth.utilisateur()?.loginuser }}
+        </span>
+        @if (erreurDeconnexion()) {
+          <p class="deconnexion-erreur" role="alert">{{ erreurDeconnexion() }}</p>
+        }
+        <button
+          type="button"
+          class="button logout-button"
+          [disabled]="deconnexionEnCours()"
+          (click)="deconnecter()"
+        >
+          {{ deconnexionEnCours() ? 'Déconnexion…' : 'Déconnexion' }}
+        </button>
+      </div>
+    </header>
+    <div class="route-content">
+      <router-outlet />
+    </div>
+  </main>
+</div>

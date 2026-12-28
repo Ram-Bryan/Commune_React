@@ -9,9 +9,6 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
   standalone: true,
   imports: [RouterLink, ApjActionBarComponent],
   template: `
-    @if (chargement) {
-      <p class="loading" role="status">Chargement…</p>
-    }
     @if (erreur) {
       <p class="error" role="alert">{{ erreur }}</p>
     }
@@ -79,20 +76,28 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
               }
             </tr>
           } @empty {
-            <tr>
-              <td
-                class="empty"
-                [attr.colspan]="colonnes.length + (liens.length || actions.length ? 1 : 0)"
-              >
-                {{ messageVide }}
-              </td>
-            </tr>
+            @if (!chargement) {
+              <tr>
+                <td
+                  class="empty"
+                  [attr.colspan]="colonnes.length + (liens.length || actions.length ? 1 : 0)"
+                >
+                  {{ messageVide }}
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </table>
     </div>
-    <nav class="pagination" aria-label="Pagination">
+    <footer class="table-footer">
+      <span>
+        Affichage de {{ page.rows.length }} résultat{{ page.rows.length === 1 ? '' : 's' }} sur
+        {{ page.total }}
+      </span>
       <span>Page {{ page.page }} / {{ nombrePages }}</span>
+    </footer>
+    <nav class="pagination" aria-label="Pagination">
       <button type="button" [disabled]="page.page <= 1" (click)="changer(-1)">Précédent</button>
       <button type="button" [disabled]="page.page >= nombrePages" (click)="changer(1)">
         Suivant
@@ -104,7 +109,8 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       .table-tools {
         display: flex;
         justify-content: flex-end;
-        margin-bottom: 0.75rem;
+        padding: 12px 16px;
+        background: var(--surface-low);
       }
       .table-tools label {
         display: flex;
@@ -113,9 +119,10 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       }
       select {
         font: inherit;
-        padding: 0.45rem;
-        border: 1px solid var(--line, #c0c9be);
+        padding: 0.4rem 0.5rem;
+        border: 1px solid var(--line);
         border-radius: 0.4rem;
+        background: white;
       }
       .table-scroll {
         overflow-x: auto;
@@ -126,9 +133,10 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       }
       th,
       td {
-        padding: 0.7rem;
-        border-bottom: 1px solid #e8ece8;
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--line);
         text-align: left;
+        font-size: 13px;
       }
       th.align-center,
       td.align-center {
@@ -144,39 +152,71 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         background: transparent;
         font: inherit;
         font-weight: 600;
-        color: #41504a;
+        color: var(--forest);
         cursor: pointer;
       }
       th {
         font-weight: 600;
-        background: #edf2eb;
-        color: #41504a;
+        background: var(--surface-low);
+        color: var(--muted);
         font-size: 11px;
-        text-transform: uppercase;
+        letter-spacing: 0.02em;
       }
       .actions {
-        display: flex;
-        gap: 0.75rem;
+        white-space: nowrap;
+      }
+      .actions a {
+        display: inline-block;
+        margin-right: 12px;
+        font-size: 12px;
+        font-weight: 600;
       }
       .empty {
         text-align: center;
-        color: var(--muted, #404941);
+        color: var(--muted);
       }
       .pagination {
         display: flex;
         justify-content: flex-end;
         align-items: center;
-        gap: 0.6rem;
-        padding-top: 1rem;
+        gap: 8px;
+        padding: 0 16px 12px;
+      }
+      .table-footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 10px 16px;
+        background: var(--surface-low);
+        color: var(--muted);
+        font-size: 11px;
       }
       .pagination button {
-        padding: 7px 10px;
-        border: 1px solid var(--line, #c0c9be);
-        border-radius: 5px;
+        min-height: 32px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
         background: var(--surface, #fff);
-        color: var(--ink, #191c19);
+        color: var(--ink);
         font: inherit;
+        font-size: 12px;
         cursor: pointer;
+      }
+      .pagination button:disabled {
+        cursor: default;
+        opacity: 0.55;
+      }
+      @media (max-width: 640px) {
+        .table-tools {
+          justify-content: flex-start;
+        }
+        .table-footer {
+          flex-wrap: wrap;
+        }
+        .pagination {
+          justify-content: flex-start;
+          padding-top: 0;
+        }
       }
     `,
   ],
