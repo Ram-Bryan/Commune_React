@@ -46,7 +46,7 @@ import { ApjLookupComponent } from './apj-lookup.component';
   styles: [
     `
       :host {
-        display: block;
+        display: contents;
         min-width: 0;
       }
       .form-field {

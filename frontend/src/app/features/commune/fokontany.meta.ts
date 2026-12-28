@@ -1,5 +1,6 @@
 import { ResourceMeta } from '../../core/apj/models';
-import { FokontanyDto } from './commune-api.models';
+import { FokontanyDto } from './models';
+import { formaterPoints } from './points-format';
 
 export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
   name: 'fokontany',
@@ -48,6 +49,13 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
     },
     { name: 'communelib', label: 'Commune', type: 'text' },
     { name: 'nombrelogements', label: 'Nombre de logements', type: 'number' },
+    {
+      name: 'points',
+      label: 'Points géographiques',
+      type: 'text',
+      format: formaterPoints,
+      helpText: 'Coordonnées issues de la géométrie enregistrée côté serveur.',
+    },
   ],
   pages: {
     recherche: {
@@ -82,6 +90,7 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
         { name: 'nom', order: 2 },
         { name: 'communelib', label: 'Commune', order: 3 },
         { name: 'nombrelogements', label: 'Nombre de logements', order: 4 },
+        { name: 'points', order: 5 },
       ],
       actions: [
         {

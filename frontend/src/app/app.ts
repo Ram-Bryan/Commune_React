@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { apiProblemMessage, toApiProblem } from './core/api/api-error';
 import { AuthService } from './core/api/auth.service';
-import { ApjMetaService, ApjResourceDefinition } from './core/apj/services';
+import { ApjMetaService } from './core/apj/services';
+import { construireMenuGroupes, MenuGroup } from './app-menu';
 
 @Component({
   selector: 'app-root',
@@ -18,10 +19,7 @@ export class App {
   readonly deconnexionEnCours = signal(false);
   readonly erreurDeconnexion = signal('');
   readonly menuMobileOuvert = signal(false);
-
-  get ressourcesMenu(): ApjResourceDefinition[] {
-    return this.metadata.ressourcesListables();
-  }
+  readonly menuGroupes: readonly MenuGroup[] = construireMenuGroupes(this.metadata);
 
   private get nomRessource(): string | null {
     const correspondance = /^\/apj\/([^/?#]+)/.exec(this.router.url);
@@ -37,6 +35,17 @@ export class App {
     const nom = this.nomRessourceVisible;
     if (!nom) return 'APJ';
     return this.metadata.trouver(nom)?.label ?? nom;
+  }
+
+  get breadcrumbDedie(): string | null {
+    const chemin = this.router.url.split(/[?#]/)[0];
+    if (chemin === '/dashboard' || chemin.startsWith('/dashboard/')) {
+      return 'Tableau de bord';
+    }
+    if (chemin === '/carte' || chemin.startsWith('/carte/')) {
+      return 'Carte';
+    }
+    return null;
   }
 
   get breadcrumbAction(): string {

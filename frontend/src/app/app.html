@@ -20,20 +20,22 @@
       <nav id="communeNavigation" class="sidebar-submenu-panel" aria-label="Registres">
         <section class="sidebar-menu-root">
           <h2>Registres</h2>
-          <details class="menu-group" open>
-            <summary>Ressources</summary>
-            <ul class="menu-tree">
-              @for (ressource of ressourcesMenu; track ressource.name) {
-                <li>
-                  <a
-                    [routerLink]="['/apj', ressource.name]"
-                    routerLinkActive="active"
-                    [routerLinkActiveOptions]="{ exact: false }"
-                  >{{ ressource.pages.recherche?.title ?? ressource.label }}</a>
-                </li>
-              }
-            </ul>
-          </details>
+          @for (groupe of menuGroupes; track groupe.label) {
+            <details class="menu-group" open>
+              <summary>{{ groupe.label }}</summary>
+              <ul class="menu-tree">
+                @for (item of groupe.items; track item.link) {
+                  <li>
+                    <a
+                      [routerLink]="item.link"
+                      routerLinkActive="active"
+                      [routerLinkActiveOptions]="{ exact: false }"
+                    >{{ item.label }}</a>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
         </section>
       </nav>
     </aside>
@@ -51,6 +53,9 @@
             } @else {
               <strong>{{ breadcrumbLabel }}</strong>
             }
+          } @else if (breadcrumbDedie) {
+            <span aria-hidden="true">›</span>
+            <strong>{{ breadcrumbDedie }}</strong>
           }
         </nav>
         <div class="commune-utility-actions">

@@ -1,5 +1,6 @@
 import { ResourceMeta } from '../../core/apj/models';
-import { LogementDto } from './commune-api.models';
+import { LogementDto } from './models';
+import { formaterPoints } from './points-format';
 
 export const logementMeta: ResourceMeta<LogementDto> = {
   name: 'logements',
@@ -48,8 +49,16 @@ export const logementMeta: ResourceMeta<LogementDto> = {
       ],
     },
     { name: 'fokontanylib', label: 'Fokontany', type: 'text' },
+    { name: 'idcommune', label: 'Commune (identifiant)', type: 'text' },
     { name: 'communelib', label: 'Commune', type: 'text' },
     { name: 'nombrepersonnes', label: 'Occupants actuels', type: 'number' },
+    {
+      name: 'points',
+      label: 'Points géographiques',
+      type: 'text',
+      format: formaterPoints,
+      helpText: 'Point construit depuis la longitude et la latitude du logement.',
+    },
   ],
   pages: {
     recherche: {
@@ -73,10 +82,12 @@ export const logementMeta: ResourceMeta<LogementDto> = {
       fields: [
         { name: 'id', order: 1 },
         { name: 'fokontanylib', label: 'Fokontany', order: 2 },
-        { name: 'nom', label: 'Nom / adresse', order: 3 },
-        { name: 'longitude', order: 4 },
-        { name: 'latitude', order: 5 },
-        { name: 'nombrepersonnes', label: 'Occupants actuels', order: 6 },
+        { name: 'communelib', label: 'Commune', order: 3 },
+        { name: 'nom', label: 'Nom / adresse', order: 4 },
+        { name: 'longitude', order: 5 },
+        { name: 'latitude', order: 6 },
+        { name: 'nombrepersonnes', label: 'Occupants actuels', order: 7 },
+        { name: 'points', order: 8 },
       ],
       lists: [
         {

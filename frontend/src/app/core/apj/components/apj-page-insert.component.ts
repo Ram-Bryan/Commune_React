@@ -88,6 +88,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   private valeursFormulaire: Record<string, unknown> = {};
   private champsMemo: readonly ChampVue[] | null = null;
   private ressourceChampsMemo: ResourceMeta<T> | null = null;
+  private modeEditionMemo = false;
 
   constructor(private readonly resources: ApjResourceService) {}
 
@@ -100,11 +101,21 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   }
 
   get champs(): readonly ChampVue[] {
-    if (!this.champsMemo || this.ressourceChampsMemo !== this.resource) {
+    const modeEdition = Boolean(this.id);
+    if (
+      !this.champsMemo ||
+      this.ressourceChampsMemo !== this.resource ||
+      this.modeEditionMemo !== modeEdition
+    ) {
       this.ressourceChampsMemo = this.resource;
-      this.champsMemo = this.definition.form.sections?.length
-        ? this.definition.form.sections.flatMap((section) => section.fields)
-        : this.definition.form.fields;
+      this.modeEditionMemo = modeEdition;
+      const formulaire =
+        modeEdition && this.definition.editForm
+          ? this.definition.editForm
+          : this.definition.form;
+      this.champsMemo = formulaire.sections?.length
+        ? formulaire.sections.flatMap((section) => section.fields)
+        : formulaire.fields;
     }
     return this.champsMemo;
   }

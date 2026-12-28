@@ -42,13 +42,19 @@ import {
   ApjLookupService,
   ApjResourceService,
 } from './services';
-import { APJ_RESOURCE_REGISTRY } from './services';
+import { APJ_RESOURCE_REGISTRY, ApjMetaService } from './services';
+import type { ApjResourceDefinition } from './services';
 import { ApjRechercheComponent } from '../affichage/apj-recherche.component';
+import { APJ_RESOURCES } from '../../app.config';
+import { MENU_GROUPES, construireMenuGroupes } from '../../app-menu';
+import { routes } from '../../app.routes';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
 import { acteMeta } from '../../features/commune/acte.meta';
 import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
 import { logementMeta } from '../../features/commune/logement.meta';
 import { communeMeta } from '../../features/commune/commune.meta';
+import { personneMeta } from '../../features/commune/personne.meta';
+import { typeActeMeta } from '../../features/commune/type-acte.meta';
 import { apjResourceGuard } from './apj-resource.guard';
 
 interface TestRow {
@@ -1044,6 +1050,209 @@ describe('APJ core', () => {
     );
   });
 
+  it('enregistre les 12 ressources et construit le menu par groupes métier', () => {
+    const noms = APJ_RESOURCES.map((ressource) => ressource.name).sort();
+    expect(noms).toEqual([
+      'acte-personne',
+      'actes',
+      'communes',
+      'fokontany',
+      'logements',
+      'mariages',
+      'personnes',
+      'residences',
+      'sexes',
+      'types-actes',
+      'types-actes-champs',
+      'types-actes-necessaires',
+    ]);
+
+    const metadata = new ApjMetaService(
+      APJ_RESOURCES as unknown as readonly ApjResourceDefinition[],
+    );
+    const listables = metadata.ressourcesListables().map((ressource) => ressource.name);
+    expect(listables).toHaveLength(11);
+    expect(listables).not.toContain('acte-personne');
+
+    expect(MENU_GROUPES.map((groupe) => groupe.label)).toEqual([
+      'Géographie',
+      'Actes',
+      'Personnes et familles',
+      'Référentiels',
+      'Tableau de bord',
+    ]);
+    const menu = construireMenuGroupes(metadata);
+    expect(menu.map((groupe) => groupe.label)).toEqual([
+      'Géographie',
+      'Actes',
+      'Personnes et familles',
+      'Référentiels',
+      'Tableau de bord',
+    ]);
+    expect(menu[0].items).toEqual([
+      { label: 'Carte', link: '/carte' },
+      { label: 'Communes', link: '/apj/communes' },
+      { label: 'Fokontany', link: '/apj/fokontany' },
+      { label: 'Logements', link: '/apj/logements' },
+    ]);
+    expect(menu[4].items).toEqual([
+      { label: 'Tableau de bord', link: '/dashboard' },
+    ]);
+  });
+
+  it('déclare les routes dédiées avant les routes génériques APJ', () => {
+    const chemins = routes.map((route) => route.path);
+    expect(chemins).toContain('dashboard');
+    expect(chemins).toContain('carte');
+    expect(chemins).toContain('apj/actes/nouvelle');
+    expect(chemins).toContain('apj/actes/:id/modifier');
+    expect(chemins.indexOf('apj/actes/nouvelle')).toBeLessThan(
+      chemins.indexOf('apj/:resource/:id'),
+    );
+    expect(chemins.indexOf('apj/actes/nouvelle')).toBeLessThan(
+      chemins.indexOf('apj/:resource'),
+    );
+    expect(chemins.indexOf('apj/actes/:id/modifier')).toBeLessThan(
+      chemins.indexOf('apj/:resource/:id/modifier'),
+    );
+    expect(chemins.indexOf('dashboard')).toBeLessThan(chemins.indexOf('**'));
+    const accueil = routes.find((route) => route.path === '');
+    expect((accueil?.redirectTo as () => string)()).toBe('/dashboard');
+  });
+
+  it('complète les fiches avec points, libellés, état Acte et datedeces en lecture seule', () => {
+    const commune = ficheAffichage(
+      communeMeta,
+      {
+        id: 'COM1',
+        nom: 'Ambatondrazaka',
+        points: [{ longitude: 48.5, latitude: -17.8 }],
+      },
+      communeMeta.pages.consulte!.fields,
+    );
+    expect(commune).toContainEqual({
+      label: 'Points géographiques',
+      value: '-17.8, 48.5',
+    });
+    expect(
+      ficheAffichage(
+        fokontanyMeta,
+        { id: 'FOK1', idcommune: 'COM1', nom: 'Village', points: [] },
+        fokontanyMeta.pages.consulte!.fields,
+      ),
+    ).toContainEqual({ label: 'Points géographiques', value: null });
+
+    const acte = ficheAffichage(
+      acteMeta,
+      {
+        id: 'ACT1',
+        idtypeacte: 'NAISSANCE',
+        typeactelib: 'Acte de naissance',
+        idcommune: 'COM1',
+        communelib: 'Ambatondrazaka',
+        iddemandeur: 'PER1',
+        demandeurlib: 'Rabe Jean',
+        dateacte: '2026-01-02',
+        dateevenement: '2025-12-31',
+        dateexpiration: null,
+        idlogement: 'LOG1',
+        designation: 'Acte de naissance de Rakoto',
+        montant: 5000,
+        etat: 11,
+        etatlib: 'Vise',
+        idacteprecedent: null,
+        idactecible: null,
+      },
+      acteMeta.pages.consulte!.fields,
+    );
+    expect(acte).toContainEqual({ label: "Type d'acte", value: 'Acte de naissance' });
+    expect(acte).toContainEqual({ label: "Date de l'événement", value: '2025-12-31' });
+    expect(acte).toContainEqual({ label: 'Montant', value: 5000 });
+    expect(acte).toContainEqual({ label: 'État', value: 'Vise' });
+
+    const datedeces = personneMeta.pages.insert?.form.fields.find(
+      (champ) => champ.name === 'datedeces',
+    );
+    expect(datedeces).toMatchObject({
+      name: 'datedeces',
+      readonly: true,
+      submit: false,
+    });
+    expect(
+      ficheAffichage(
+        personneMeta,
+        {
+          id: 'PER1',
+          nom: 'Rabe',
+          prenom: 'Jean',
+          idsexe: 'SEX_M',
+          datenaissance: '1990-01-01',
+          lieunaissance: null,
+          idpere: null,
+          idmere: null,
+          datedeces: '2026-01-02',
+        },
+        personneMeta.pages.consulte!.fields,
+      ),
+    ).toContainEqual({ label: 'Date de décès', value: '2026-01-02' });
+  });
+
+  it('utilise editForm en modification pour le code TypeActe non modifiable', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', typeActeMeta);
+    fixture.componentRef.setInput('id', 'NAISSANCE');
+    fixture.detectChanges(false);
+
+    http
+      .expectOne('/api/v1/apj/types-actes/NAISSANCE')
+      .flush({
+        id: 'NAISSANCE',
+        nom: 'Acte de naissance',
+        operation: 'NAISSANCE',
+        prix: 5000,
+        dureevaliditemois: null,
+        personnesmin: 1,
+        personnesmax: 1,
+        ageminimum: null,
+        ciblepossible: 0,
+      });
+    fixture.detectChanges(false);
+
+    const formulaire = fixture.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    expect(formulaire.champs).toContainEqual(
+      expect.objectContaining({ name: 'id', readonly: true, submit: false }),
+    );
+    expect(formulaire.form.controls['id'].disabled).toBe(true);
+    expect(formulaire.form.controls['id'].value).toBe('NAISSANCE');
+
+    formulaire.changer('nom', 'Naissance modifiée');
+    formulaire.soumettre();
+    const requete = http.expectOne(
+      (request) =>
+        request.method === 'PUT' &&
+        request.url === '/api/v1/apj/types-actes/NAISSANCE',
+    );
+    expect(requete.request.body).not.toHaveProperty('id');
+    expect(requete.request.body).toMatchObject({
+      nom: 'Naissance modifiée',
+      operation: 'NAISSANCE',
+    });
+    requete.flush({
+      id: 'NAISSANCE',
+      nom: 'Naissance modifiée',
+      operation: 'NAISSANCE',
+      prix: 5000,
+      dureevaliditemois: null,
+      personnesmin: 1,
+      personnesmax: 1,
+      ageminimum: null,
+      ciblepossible: 0,
+    });
+    fixture.destroy();
+  });
+
   it('refuse une ressource inconnue, une capacité désactivée et un identifiant invalide', () => {
     const router = TestBed.inject(Router);
     const verifier = (
@@ -1661,6 +1870,40 @@ describe('APJ core et APJ_ENDPOINT_ADAPTER', () => {
       )
       .flush({ parent: { id: 'ACT/2' }, details: [] });
     expect(modification).toEqual({ parent: { id: 'ACT/2' }, details: [] });
+  });
+});
+
+describe('APJ route dédiée', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'apj/actes/nouvelle',
+            component: ApjResourcePageComponent,
+            data: { apjView: 'create', apjResource: 'actes' },
+          },
+        ]),
+        { provide: APJ_RESOURCE_REGISTRY, useValue: [acteMeta, actePersonneMeta] },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  it('résout la ressource depuis data.apjResource', async () => {
+    await harness.navigateByUrl('/apj/actes/nouvelle');
+    harness.detectChanges();
+    const texte = harness.routeDebugElement!.nativeElement.textContent;
+    expect(texte).toContain('Nouvel acte');
+    expect(texte).toContain('Personnes concernées');
   });
 });
 

@@ -1,5 +1,5 @@
 import { ContexteGeneration, ResourceMeta } from '../../core/apj/models';
-import { ActeDto } from './commune-api.models';
+import { ActeDto } from './models';
 
 function texte(valeur: unknown): string {
   return typeof valeur === 'string' ? valeur.trim() : '';
@@ -97,6 +97,12 @@ export const acteMeta: ResourceMeta<ActeDto> = {
     },
     { name: 'dateevenement', label: "Date de l'événement", type: 'date' },
     {
+      name: 'dateexpiration',
+      label: "Date d'expiration",
+      type: 'date',
+      helpText: 'Calculée par le serveur selon le type d’acte.',
+    },
+    {
       name: 'idlogement',
       label: 'Logement',
       type: 'select',
@@ -110,12 +116,25 @@ export const acteMeta: ResourceMeta<ActeDto> = {
       },
     },
     {
+      name: 'idacteprecedent',
+      label: 'Acte précédent (identifiant)',
+      type: 'text',
+      helpText: 'Acte lié précédent, contrôlé côté serveur.',
+    },
+    {
+      name: 'idactecible',
+      label: 'Acte cible (identifiant)',
+      type: 'text',
+      helpText: 'Acte visé par une certification ou une légalisation.',
+    },
+    {
       name: 'designation',
       label: 'Désignation',
       type: 'textarea',
       generation: { calculer: genererDesignation },
     },
     { name: 'montant', label: 'Montant', type: 'number' },
+    { name: 'etat', label: 'État (code)', type: 'number' },
     { name: 'typeactelib', label: "Type d'acte", type: 'text' },
     { name: 'communelib', label: 'Commune', type: 'text' },
     { name: 'demandeurlib', label: 'Demandeur', type: 'text' },
@@ -149,11 +168,18 @@ export const acteMeta: ResourceMeta<ActeDto> = {
       title: (acte) => acte.typeactelib ?? acte.idtypeacte,
       fields: [
         { name: 'id', order: 1 },
-        { name: 'idtypeacte', label: "Type d'acte", order: 2 },
-        { name: 'dateacte', label: 'Date', order: 3 },
-        { name: 'communelib', label: 'Commune', order: 4 },
-        { name: 'demandeurlib', label: 'Demandeur', order: 5 },
-        { name: 'designation', order: 6 },
+        { name: 'typeactelib', label: "Type d'acte", order: 2 },
+        { name: 'dateacte', label: "Date de l'acte", order: 3 },
+        { name: 'dateevenement', order: 4 },
+        { name: 'dateexpiration', order: 5 },
+        { name: 'communelib', label: 'Commune', order: 6 },
+        { name: 'demandeurlib', label: 'Demandeur', order: 7 },
+        { name: 'idlogement', label: 'Logement (identifiant)', order: 8 },
+        { name: 'designation', order: 9 },
+        { name: 'montant', order: 10 },
+        { name: 'etatlib', label: 'État', order: 11 },
+        { name: 'idacteprecedent', order: 12 },
+        { name: 'idactecible', order: 13 },
       ],
       returnHref: '/apj/actes',
       editHref: (acte) => `/apj/actes/${encodeURIComponent(acte.id)}/modifier`,

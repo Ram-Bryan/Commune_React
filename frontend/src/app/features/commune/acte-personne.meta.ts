@@ -1,5 +1,5 @@
 import { ResourceMeta } from '../../core/apj/models';
-import { ActePersonneDto } from './commune-api.models';
+import { ActePersonneDto } from './models';
 
 export const actePersonneMeta: ResourceMeta<ActePersonneDto> = {
   name: 'acte-personne',

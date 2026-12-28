@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Data, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { combineLatest, map } from 'rxjs';
 import { ApjResourceDefinition, ApjMetaService } from '../services';
 import { ApjPageConsulteComponent } from './apj-page-consulte.component';
 import { ApjPageInsertComponent } from './apj-page-insert.component';
@@ -72,8 +72,13 @@ export class ApjResourcePageComponent {
   private readonly metadata = inject(ApjMetaService);
 
   readonly resourceName = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('resource') ?? '')),
-    { initialValue: this.route.snapshot.paramMap.get('resource') ?? '' },
+    combineLatest([this.route.paramMap, this.route.data]).pipe(
+      map(([params, data]) => params.get('resource') ?? ressourceConfiguree(data)),
+    ),
+    {
+      initialValue:
+        this.route.snapshot.paramMap.get('resource') ?? ressourceConfiguree(this.route.snapshot.data),
+    },
   );
   readonly id = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id'))),
@@ -105,6 +110,11 @@ export class ApjResourcePageComponent {
       : ['/apj', this.resourceName()];
     void this.router.navigate(destination);
   }
+}
+
+function ressourceConfiguree(data: Data): string {
+  const value = data['apjResource'];
+  return typeof value === 'string' ? value : '';
 }
 
 function modeValide(value: unknown): ApjVue {

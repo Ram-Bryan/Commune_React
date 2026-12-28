@@ -63,6 +63,8 @@ export interface ChampMeta {
   lookup?: LookupMeta;
   validations?: readonly RegleValidation[];
   generation?: GenerationChampMeta;
+  /** Transforme une valeur de lecture (ex. `points`) pour l'affichage en fiche. */
+  format?: (valeur: unknown) => string | number | null;
 }
 
 /** Options de présentation ou de saisie d'un champ sur un écran donné. */
@@ -143,6 +145,8 @@ export interface PageInsert {
   title: string;
   editTitle?: string;
   form: Formulaire;
+  /** Formulaire spécifique à la modification (champs non modifiables, etc.). */
+  editForm?: Formulaire;
   submitLabel?: string;
 }
 

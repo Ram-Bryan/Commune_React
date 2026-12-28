@@ -6,7 +6,7 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications de référence : `npm test` (33/33) et `npm run build` OK.
+> Vérifications de référence : `npm test` (38/38) et `npm run build` OK.
 > Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
 > conditionnelle, le filtrage du payload (`champSoumis`), les helpers
 > maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
@@ -38,52 +38,48 @@ générique APJ, sans recréer de logique HTTP dans les pages :
 
 ## État actuel — écarts à corriger
 
-- **Ressources incomplètes** : seules 5 `ResourceMeta` sont enregistrées dans
-  `app.config.ts` (`communes`, `fokontany`, `logements`, `actes`,
-  `acte-personne`). Les 7 autres ressources exposées par le backend n'ont ni
-  configuration ni écrans : `sexes`, `types-actes`, `types-actes-champs`,
-  `types-actes-necessaires`, `personnes`, `residences`, `mariages`. Leurs DTO
-  existent déjà dans `commune-api.models.ts`.
+- **Ressources et coquille (Étape 1 terminée)** : les 12 `ResourceMeta` sont
+  enregistrées dans `app.config.ts`, le menu est groupé par métier avec les
+  entrées Carte et Tableau de bord, les routes dédiées `/dashboard`, `/carte`
+  et saisie Acte sont déclarées avant les routes génériques, les DTO sont
+  organisés par ressource (`features/commune/models`) avec les types dashboard
+  dans `features/dashboard/dashboard.models.ts`, et les fiches exploitent
+  `_LIB`, `points`, montant/état Acte et `datedeces` en lecture seule.
 - **Saisie d'acte figée** : `acte.meta.ts` déclare tous les champs en dur. Elle
   ne lit ni `TYPE_ACTE_CHAMP` ni `TYPE_ACTE_NECESSAIRE` : les champs
   spécifiques ne sont pas filtrés/obligatoires selon le type, le nombre de
   personnes n'est pas adapté à `personnesmin` / `personnesmax`, et les actes
   requis ne sont pas présentés. La fiche acte n'a pas les actions `valider` /
-  `annuler` et n'affiche pas tous les champs utiles (montant, état, date
-  d'événement, logement, libellés).
+  `annuler`.
 - **Géographie absente** : aucune dépendance Leaflet ni composant carte ; les
-  `points` renvoyés par l'API ne sont jamais affichés. Les formulaires Commune
-  et Fokontany ne gèrent pas de polygone et Logement n'a pas de sélection sur
-  carte. Côté backend, `geojson` reste exclu du CRUD générique : l'écriture des
-  polygones Commune/Fokontany demande d'abord un contrat d'écriture dédié.
-- **Tableau de bord absent** : pas de type TypeScript pour la réponse, pas de
-  service, pas de route ni d'écran ; `GET /api/v1/apj/dashboard` n'est jamais
-  appelé.
-- **Navigation et coquille** : le menu est une seule liste plate « Ressources »
-  dans l'ordre du registre ; il n'y a ni entrée Carte/Tableau de bord, ni
-  regroupement ou ordre métier. Le fil d'Ariane et la redirection d'accueil ne
-  comprennent que `/apj/:resource...`.
-- **Dette légère** : tous les DTO sont dans un seul fichier, les colonnes
-  `_LIB` et `points` ne sont pas exploitées partout, et les tests ne couvrent
-  pas encore les écrans à créer.
+  `points` renvoyés par l'API sont affichés en fiche mais pas encore sur une
+  carte. Les formulaires Commune et Fokontany ne gèrent pas de polygone et
+  Logement n'a pas de sélection sur carte. Côté backend, `geojson` reste exclu
+  du CRUD générique : l'écriture des polygones Commune/Fokontany demande
+  d'abord un contrat d'écriture dédié.
+- **Tableau de bord incomplet** : les types et la coquille de route existent,
+  mais il n'y a encore ni service ni écran complet appelant
+  `GET /api/v1/apj/dashboard`.
+- **Tests** : les écrans dédiés (saisie Acte dynamique, carte mockée, tableau
+  de bord) restent à couvrir aux étapes suivantes.
 
 ---
 
 ## Étape 1 — Nettoyer et compléter la base frontend
 
-- [ ] Enregistrer dans `app.config.ts` les `ResourceMeta` de toutes les
+- [x] Enregistrer dans `app.config.ts` les `ResourceMeta` de toutes les
   ressources exposées par le backend (les 5 existantes + les 7 manquantes).
-- [ ] Organiser le menu par groupes métier (Géographie, Actes, Personnes et
+- [x] Organiser le menu par groupes métier (Géographie, Actes, Personnes et
   familles, Référentiels, Tableau de bord) avec un ordre explicite, et ajouter
   les entrées Carte et Tableau de bord.
-- [ ] Adapter le fil d'Ariane, la redirection d'accueil et les routes dédiées
+- [x] Adapter le fil d'Ariane, la redirection d'accueil et les routes dédiées
   (`/dashboard`, `/carte`, saisie Acte) sans casser `/apj/:resource...`. Le
   guard du moteur accepte déjà `data.apjResource` et `data.apjRequiresId` ; il
   reste à déclarer les routes et le shell (les routes dédiées plus spécifiques
   doivent être déclarées avant les routes génériques).
-- [ ] Ajouter les types TypeScript manquants (réponse du tableau de bord) et
+- [x] Ajouter les types TypeScript manquants (réponse du tableau de bord) et
   clarifier l'organisation des modèles par ressource.
-- [ ] Compléter les fiches existantes avec les champs utiles déjà fournis par
+- [x] Compléter les fiches existantes avec les champs utiles déjà fournis par
   l'API (`_LIB`, `points`, montant/état pour Acte, `datedeces` en lecture seule
   pour Personne) sans dupliquer les champs dans les `ResourceMeta`.
 

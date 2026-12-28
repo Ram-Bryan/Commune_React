@@ -120,9 +120,14 @@ export function ficheAffichage<T extends object>(
   for (const champ of visibles) {
     const meta = metaDuChamp(resource, champ.name);
     const value: unknown = Reflect.get(row, champ.name);
+    const affichee = meta.format
+      ? meta.format(value)
+      : typeof value === 'string' || typeof value === 'number'
+        ? value
+        : null;
     resultat.push({
       label: champ.label ?? meta.label,
-      value: typeof value === 'string' || typeof value === 'number' ? value : null,
+      value: affichee,
     });
   }
   return resultat;

@@ -38,6 +38,9 @@ if [ "$WAR_ONLY" -eq 0 ] && [ -z "$DEPLOY_DIR" ]; then
 fi
 
 if [ "$WAR_ONLY" -eq 0 ] && [ -n "$DEPLOY_DIR" ]; then
+    if [ -d "$DEPLOY_DIR/commune" ]; then
+        rm -rf "$DEPLOY_DIR/commune"
+    fi
     ant -f build.xml deploy -Ddeploy.dir="$DEPLOY_DIR"
     echo "WAR copié dans $DEPLOY_DIR/commune.war"
 else

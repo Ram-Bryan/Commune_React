@@ -1,24 +1,50 @@
-import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/api/auth.guard';
 import { LoginPageComponent } from './core/api/login-page.component';
 import { apjResourceGuard } from './core/apj/apj-resource.guard';
 import { ApjResourcePageComponent, ApjRouteErrorComponent } from './core/apj/components';
-import { ApjMetaService } from './core/apj/services';
+import { CartePageComponent } from './features/carte/carte-page.component';
+import { DashboardPageComponent } from './features/dashboard/dashboard-page.component';
 
 function redirectionAccueil(): string {
-  const metadata = inject(ApjMetaService);
-  const nom = metadata.premiereRessourceListable();
-  return nom ? `/apj/${encodeURIComponent(nom)}` : '/apj/erreur?cause=route-inconnue';
+  return '/dashboard';
 }
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: redirectionAccueil },
   { path: 'login', component: LoginPageComponent },
   {
+    path: 'dashboard',
+    component: DashboardPageComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: 'carte',
+    component: CartePageComponent,
+    canActivate: [authGuard],
+  },
+  {
     path: 'apj/erreur',
     component: ApjRouteErrorComponent,
     canActivate: [authGuard],
+  },
+  // Routes dédiées de saisie Acte, déclarées avant les routes génériques.
+  {
+    path: 'apj/actes/nouvelle',
+    component: ApjResourcePageComponent,
+    canActivate: [authGuard, apjResourceGuard],
+    data: { apjView: 'create', apjResource: 'actes', apjCapability: 'create' },
+  },
+  {
+    path: 'apj/actes/:id/modifier',
+    component: ApjResourcePageComponent,
+    canActivate: [authGuard, apjResourceGuard],
+    data: {
+      apjView: 'edit',
+      apjResource: 'actes',
+      apjCapability: 'update',
+      apjRequiresId: true,
+    },
   },
   {
     path: 'apj/:resource/:id/modifier',

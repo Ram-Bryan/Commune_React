@@ -1,5 +1,6 @@
 import { ResourceMeta } from '../../core/apj/models';
-import { CommuneDto } from './commune-api.models';
+import { CommuneDto } from './models';
+import { formaterPoints } from './points-format';
 
 export const communeFields = [
   {
@@ -25,6 +26,13 @@ export const communeFields = [
         message: 'Le nom ne doit pas dépasser 255 caractères.',
       },
     ],
+  },
+  {
+    name: 'points',
+    label: 'Points géographiques',
+    type: 'text',
+    format: formaterPoints,
+    helpText: 'Coordonnées issues de la géométrie enregistrée côté serveur.',
   },
 ] as const;
 
@@ -69,6 +77,7 @@ export const communeMeta: ResourceMeta<CommuneDto> = {
       fields: [
         { name: 'id', order: 1 },
         { name: 'nom', order: 2 },
+        { name: 'points', order: 3 },
       ],
       actions: [
         {
