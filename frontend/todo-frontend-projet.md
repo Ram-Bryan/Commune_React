@@ -1,12 +1,12 @@
 # Todo frontend du projet — Écrans métier
 
-> État actualisé au 27/12/2026 : le moteur Angular générique et l'API
+> État actualisé au 28/12/2026 : le moteur Angular générique et l'API
 > `/api/v1/apj/*` sont prêts. Ce document ne décrit que les écrans et
 > configurations frontend restants, ainsi que les écarts à corriger pour un
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications de référence : `npm test` (38/38) et `npm run build` OK.
+> Vérifications de référence : `npm test` (43/43) et `npm run build` OK.
 > Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
 > conditionnelle, le filtrage du payload (`champSoumis`), les helpers
 > maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
@@ -45,6 +45,17 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   organisés par ressource (`features/commune/models`) avec les types dashboard
   dans `features/dashboard/dashboard.models.ts`, et les fiches exploitent
   `_LIB`, `points`, montant/état Acte et `datedeces` en lecture seule.
+- **CRUD des ressources (Étape 2 terminée)** : les 7 `ResourceMeta`
+  (`sexes`, `types-actes`, `types-actes-champs`, `types-actes-necessaires`,
+  `personnes`, `residences`, `mariages`) déclarent recherche, colonnes, fiche,
+  création/modification, suppression confirmée et lookups ; les libellés
+  d'opérations/champs, indicateurs 0/1 et erreurs serveur par champ sont
+  formatés via `libelles-format.ts` et le moteur générique. Réserves backend :
+  aucun lookup `sexes` ni `actes`, donc `Personne.idsexe` utilise les options
+  statiques `SEX_M`/`SEX_F` (seed) et `idactedebut`/`idactefin`/les actes liés
+  Mariage sont saisis par identifiant texte ; `TypeActeChamp` et
+  `TypeActeNecessaire` n'ont pas de champs `_LIB`, les listes/fiches affichent
+  donc les identifiants de type d'acte.
 - **Saisie d'acte figée** : `acte.meta.ts` déclare tous les champs en dur. Elle
   ne lit ni `TYPE_ACTE_CHAMP` ni `TYPE_ACTE_NECESSAIRE` : les champs
   spécifiques ne sont pas filtrés/obligatoires selon le type, le nombre de
@@ -89,29 +100,31 @@ Chaque ressource doit avoir sa description unique (`fields`, recherche,
 colonnes, fiche, formulaire, actions) et réutiliser le moteur générique. Les
 lookups et erreurs serveur (`ApiProblem.errors`) sont déjà gérés par le core.
 
-- [ ] `sexes` : CRUD simple (`libelle`), suppression protégée par le serveur.
-- [ ] `types-actes` : CRUD complet ; `id` obligatoire à la création et non
-  modifiable ; `operation` en liste (`NAISSANCE`, `DECES`, `MARIAGE`, `DIVORCE`,
-  `RESIDENCE`, `CERTIFICATION`, `LEGALISATION`, `DEMENAGEMENT`, `CIN`,
-  `AUTRE`) ; `prix`, `dureevaliditemois`, `personnesmin`, `personnesmax`,
-  `ageminimum`, `ciblepossible` (0/1) ; suppression protégée.
-- [ ] `types-actes-champs` : CRUD avec lookup `types-actes` ; `nomchamp` en
+- [x] `sexes` : CRUD simple (`libelle`), suppression protégée par le serveur.
+- [x] `types-actes` : CRUD complet ; `id` obligatoire à la création et non
+  modifiable (`editForm`) ; `operation` en liste (`NAISSANCE`, `DECES`, `MARIAGE`,
+  `DIVORCE`, `RESIDENCE`, `CERTIFICATION`, `LEGALISATION`, `DEMENAGEMENT`,
+  `CIN`, `AUTRE`) ; `prix`, `dureevaliditemois`, `personnesmin` (obligatoire,
+  >= 1), `personnesmax`, `ageminimum`, `ciblepossible` (0/1) ; suppression
+  protégée.
+- [x] `types-actes-champs` : CRUD avec lookup `types-actes` ; `nomchamp` en
   liste (`dateevenement`, `idlogement`, `idacteprecedent`, `idactecible`,
-  `designation`) ; `obligatoire` en 0/1 ; afficher le rappel d'unicité géré par
-  le serveur.
-- [ ] `types-actes-necessaires` : CRUD avec lookups `types-actes` pour
-  `idtypemere` et `idtyperequis` ; gérer les refus serveur (même type, cycle,
-  doublon).
-- [ ] `personnes` : CRUD ; lookups `sexes`, `idpere`, `idmere` (personnes) ;
+  `designation`) ; `obligatoire` en 0/1 ; rappel d'unicité géré par le serveur.
+- [x] `types-actes-necessaires` : CRUD avec lookups `types-actes` pour
+  `idtypemere` et `idtyperequis` ; refus serveur (même type, cycle, doublon)
+  affichés par champ.
+- [x] `personnes` : CRUD ; `idsexe` en options statiques `SEX_M`/`SEX_F` en
+  attendant le lookup backend `sexes`, lookups `idpere`/`idmere` (personnes) ;
   champs de lecture `nomcomplet`, `sexelib`, `statutlib`, logement/commune issus
   de `PersonneLib` ; `datedeces` en lecture seule (écrite par l'acte de décès).
-- [ ] `residences` : CRUD ; lookups personne et logement ; dates de début/fin ;
-  actes liés ; fiche avec libellés personne/logement/fokontany/commune.
-- [ ] `mariages` : CRUD ; lookups des deux conjoints et des actes liés ; dates ;
-  fiche lisible.
-- [ ] Vérifier pour chaque ressource : recherche paginée, tri, fiche, création,
+- [x] `residences` : CRUD ; lookups personne et logement ; dates de début/fin ;
+  `idactedebut` saisi en texte en attendant le lookup `actes` ; fiche avec
+  libellés personne/logement/fokontany/commune.
+- [x] `mariages` : CRUD ; lookups des deux conjoints ; actes liés en saisie
+  texte en attendant le lookup `actes` ; dates ; fiche lisible.
+- [x] Vérifier pour chaque ressource : recherche paginée, tri, fiche, création,
   modification, suppression confirmée, messages d'erreur par champ, et aucune
-  logique HTTP dans un composant métier.
+  logique HTTP dans un composant métier (43 tests frontend verts).
 
 ## Étape 3 — Saisie d'acte pilotée par les tables `TYPE_ACTE*`
 

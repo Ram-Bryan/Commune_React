@@ -1,4 +1,5 @@
 import { ResourceMeta } from '../../core/apj/models';
+import { libelleBooleen, libelleOption } from './libelles-format';
 import { TypeActeChampDto, TypeActeChampNom } from './models';
 
 export const typeActeChampNoms: readonly { value: TypeActeChampNom; label: string }[] = [
@@ -48,6 +49,7 @@ export const typeActeChampMeta: ResourceMeta<TypeActeChampDto> = {
       label: 'Champ configuré',
       type: 'select',
       options: typeActeChampNoms,
+      format: (valeur) => libelleOption(typeActeChampNoms, valeur),
       validations: [
         { type: 'required', message: 'Le champ configuré est obligatoire.' },
       ],
@@ -58,6 +60,7 @@ export const typeActeChampMeta: ResourceMeta<TypeActeChampDto> = {
       label: 'Obligatoire (0/1)',
       type: 'number',
       helpText: '0 = facultatif, 1 = obligatoire.',
+      format: libelleBooleen,
       validations: [
         { type: 'min', valeur: 0, message: 'La valeur doit être 0 ou 1.' },
         { type: 'max', valeur: 1, message: 'La valeur doit être 0 ou 1.' },
@@ -74,9 +77,19 @@ export const typeActeChampMeta: ResourceMeta<TypeActeChampDto> = {
       ],
       columns: [
         { key: 'id', sortable: true },
-        { key: 'idtypeacte', label: "Type d'acte", sortable: false },
-        { key: 'nomchamp', label: 'Champ configuré', sortable: false },
-        { key: 'obligatoire', sortable: false, align: 'center' },
+        { key: 'idtypeacte', label: "Type d'acte (identifiant)", sortable: false },
+        {
+          key: 'nomchamp',
+          label: 'Champ configuré',
+          sortable: false,
+          format: (champ) => libelleOption(typeActeChampNoms, champ.nomchamp) ?? '—',
+        },
+        {
+          key: 'obligatoire',
+          sortable: false,
+          align: 'center',
+          format: (champ) => libelleBooleen(champ.obligatoire) ?? '—',
+        },
       ],
       links: [
         {
@@ -94,10 +107,11 @@ export const typeActeChampMeta: ResourceMeta<TypeActeChampDto> = {
       createLabel: 'Nouveau champ',
     },
     consulte: {
-      title: (champ) => `${champ.nomchamp} — ${champ.idtypeacte}`,
+      title: (champ) =>
+        `${libelleOption(typeActeChampNoms, champ.nomchamp) ?? champ.nomchamp} — ${champ.idtypeacte}`,
       fields: [
         { name: 'id', order: 1 },
-        { name: 'idtypeacte', order: 2 },
+        { name: 'idtypeacte', label: "Type d'acte (identifiant)", order: 2 },
         { name: 'nomchamp', order: 3 },
         { name: 'obligatoire', order: 4 },
       ],

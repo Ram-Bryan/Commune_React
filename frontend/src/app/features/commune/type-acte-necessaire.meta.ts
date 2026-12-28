@@ -36,7 +36,8 @@ export const typeActeNecessaireMeta: ResourceMeta<TypeActeNecessaireDto> = {
       validations: [
         { type: 'required', message: "Le type d'acte mère est obligatoire." },
       ],
-      helpText: 'Les deux types doivent être distincts et ne pas créer de cycle.',
+      helpText:
+        'Les deux types doivent être distincts et ne pas créer de cycle ; le serveur refuse ces cas.',
     },
     {
       name: 'idtyperequis',
@@ -46,7 +47,8 @@ export const typeActeNecessaireMeta: ResourceMeta<TypeActeNecessaireDto> = {
       validations: [
         { type: 'required', message: "Le type d'acte requis est obligatoire." },
       ],
-      helpText: 'Une même dépendance ne peut être déclarée deux fois.',
+      helpText:
+        'Une même dépendance ne peut être déclarée deux fois ; le serveur refuse les doublons.',
     },
   ],
   pages: {
@@ -58,8 +60,16 @@ export const typeActeNecessaireMeta: ResourceMeta<TypeActeNecessaireDto> = {
       ],
       columns: [
         { key: 'id', sortable: true },
-        { key: 'idtypemere', label: "Type d'acte mère", sortable: false },
-        { key: 'idtyperequis', label: "Type d'acte requis", sortable: false },
+        {
+          key: 'idtypemere',
+          label: "Type d'acte mère (identifiant)",
+          sortable: false,
+        },
+        {
+          key: 'idtyperequis',
+          label: "Type d'acte requis (identifiant)",
+          sortable: false,
+        },
       ],
       links: [
         {
@@ -81,8 +91,16 @@ export const typeActeNecessaireMeta: ResourceMeta<TypeActeNecessaireDto> = {
       title: (necessaire) => `${necessaire.idtypemere} → ${necessaire.idtyperequis}`,
       fields: [
         { name: 'id', order: 1 },
-        { name: 'idtypemere', order: 2 },
-        { name: 'idtyperequis', order: 3 },
+        {
+          name: 'idtypemere',
+          label: "Type d'acte mère (identifiant)",
+          order: 2,
+        },
+        {
+          name: 'idtyperequis',
+          label: "Type d'acte requis (identifiant)",
+          order: 3,
+        },
       ],
       returnHref: '/apj/types-actes-necessaires',
       editHref: (necessaire) =>

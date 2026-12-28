@@ -53,8 +53,13 @@ import { acteMeta } from '../../features/commune/acte.meta';
 import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
 import { logementMeta } from '../../features/commune/logement.meta';
 import { communeMeta } from '../../features/commune/commune.meta';
+import { mariageMeta } from '../../features/commune/mariage.meta';
 import { personneMeta } from '../../features/commune/personne.meta';
-import { typeActeMeta } from '../../features/commune/type-acte.meta';
+import { residenceMeta } from '../../features/commune/residence.meta';
+import { sexeMeta } from '../../features/commune/sexe.meta';
+import { typeActeChampMeta, typeActeChampNoms } from '../../features/commune/type-acte-champ.meta';
+import { typeActeNecessaireMeta } from '../../features/commune/type-acte-necessaire.meta';
+import { typeActeMeta, typeActeOperations } from '../../features/commune/type-acte.meta';
 import { apjResourceGuard } from './apj-resource.guard';
 
 interface TestRow {
@@ -1969,5 +1974,581 @@ describe('APJ parcours de modification', () => {
       .flush({ id: 'COM01', nom: 'Nouvelle' });
     harness.detectChanges();
     expect(harness.routeDebugElement!.nativeElement.textContent).toContain('Nouvelle');
+  });
+});
+
+describe('Étape 2 — CRUD des ressources', () => {
+  type MetaEtape2 = ResourceMeta<Record<string, unknown>>;
+
+  const etape2Metas: readonly {
+    meta: MetaEtape2;
+    row: Record<string, unknown>;
+    write: Record<string, unknown>;
+    criteres: Record<string, unknown>;
+    champErreur: string;
+    messageErreur: string;
+  }[] = [
+    {
+      meta: sexeMeta as unknown as MetaEtape2,
+      row: { id: 'ID/1', libelle: 'Masculin' },
+      write: { libelle: 'Masculin' },
+      criteres: { libelle: 'Mas' },
+      champErreur: 'libelle',
+      messageErreur: 'Ce libellé existe déjà.',
+    },
+    {
+      meta: typeActeMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        nom: 'Acte de naissance',
+        operation: 'NAISSANCE',
+        prix: 5000,
+        dureevaliditemois: null,
+        personnesmin: 1,
+        personnesmax: 1,
+        ageminimum: null,
+        ciblepossible: 0,
+      },
+      write: {
+        id: 'NAISSANCE',
+        nom: 'Acte de naissance',
+        operation: 'NAISSANCE',
+        prix: 5000,
+        personnesmin: 1,
+      },
+      criteres: { nom: 'Naiss' },
+      champErreur: 'operation',
+      messageErreur: 'Opération métier inconnue.',
+    },
+    {
+      meta: typeActeChampMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        idtypeacte: 'NAISSANCE',
+        nomchamp: 'dateevenement',
+        obligatoire: 1,
+      },
+      write: {
+        idtypeacte: 'NAISSANCE',
+        nomchamp: 'dateevenement',
+        obligatoire: 1,
+      },
+      criteres: { nomchamp: 'dateevenement' },
+      champErreur: 'nomchamp',
+      messageErreur: 'Champ déjà configuré pour ce type d’acte.',
+    },
+    {
+      meta: typeActeNecessaireMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        idtypemere: 'MARIAGE',
+        idtyperequis: 'NAISSANCE',
+      },
+      write: { idtypemere: 'MARIAGE', idtyperequis: 'NAISSANCE' },
+      criteres: { idtypemere: 'MARIAGE' },
+      champErreur: 'idtyperequis',
+      messageErreur: 'Cette dépendance crée un cycle.',
+    },
+    {
+      meta: personneMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        nom: 'Rabe',
+        prenom: 'Jean',
+        idsexe: 'SEX_M',
+        datenaissance: '1990-01-01',
+        lieunaissance: null,
+        idpere: null,
+        idmere: null,
+        datedeces: null,
+        nomcomplet: 'Rabe Jean',
+      },
+      write: {
+        nom: 'Rabe',
+        prenom: 'Jean',
+        idsexe: 'SEX_M',
+        datenaissance: '1990-01-01',
+      },
+      criteres: { nom: 'Rab' },
+      champErreur: 'idsexe',
+      messageErreur: 'Sexe inconnu.',
+    },
+    {
+      meta: residenceMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        idpersonne: 'PER1',
+        idlogement: 'LOG1',
+        datedebut: '2020-01-01',
+        datefin: null,
+        idactedebut: null,
+        personne: 'Rabe Jean',
+        logementlib: 'Maison',
+      },
+      write: {
+        idpersonne: 'PER1',
+        idlogement: 'LOG1',
+        datedebut: '2020-01-01',
+      },
+      criteres: { idpersonne: 'PER1' },
+      champErreur: 'datefin',
+      messageErreur: 'La date de fin précède la date de début.',
+    },
+    {
+      meta: mariageMeta as unknown as MetaEtape2,
+      row: {
+        id: 'ID/1',
+        idconjoint1: 'PER1',
+        idconjoint2: 'PER2',
+        datedebut: '2020-01-01',
+        idactedebut: null,
+        idactefin: null,
+      },
+      write: {
+        idconjoint1: 'PER1',
+        idconjoint2: 'PER2',
+        datedebut: '2020-01-01',
+      },
+      criteres: { idconjoint1: 'PER1' },
+      champErreur: 'idconjoint2',
+      messageErreur: 'Les conjoints doivent être distincts.',
+    },
+  ];
+
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('déclare les sept ressources CRUD cohérentes et reliées aux lookups enregistrés', () => {
+    const nomsRessources = new Set<string>(
+      APJ_RESOURCES.map((ressource) => ressource.name),
+    );
+
+    expect(etape2Metas.map(({ meta }) => meta.name)).toEqual([
+      'sexes',
+      'types-actes',
+      'types-actes-champs',
+      'types-actes-necessaires',
+      'personnes',
+      'residences',
+      'mariages',
+    ]);
+
+    for (const { meta, row } of etape2Metas) {
+      expect(meta.endpoint).toBe(`/apj/${meta.name}`);
+      expect(meta.capabilities).toEqual({
+        list: true,
+        read: true,
+        create: true,
+        update: true,
+        delete: true,
+      });
+
+      const nomsChamps = new Set(meta.fields.map((champ) => champ.name));
+      const verifierChamps = (noms: readonly string[]) => {
+        for (const nom of noms) {
+          expect(nomsChamps.has(nom)).toBe(true);
+        }
+      };
+
+      const recherche = meta.pages.recherche;
+      expect(recherche).toBeTruthy();
+      if (!recherche) continue;
+      verifierChamps((recherche.criteria ?? []).map((critere) => critere.name));
+      verifierChamps(recherche.columns.map((colonne) => String(colonne.key)));
+      expect(recherche.createHref).toBe(`/apj/${meta.name}/nouvelle`);
+
+      const liens = recherche.links ?? [];
+      const lienConsulter = liens.find((lien) => lien.label === 'Consulter');
+      const lienModifier = liens.find((lien) => lien.label === 'Modifier');
+      expect(lienConsulter).toBeTruthy();
+      expect(lienModifier).toBeTruthy();
+      if (lienConsulter) {
+        const href =
+          typeof lienConsulter.href === 'function'
+            ? lienConsulter.href(row)
+            : lienConsulter.href;
+        expect(href).toBe(`/apj/${meta.name}/ID%2F1`);
+      }
+      if (lienModifier) {
+        const href =
+          typeof lienModifier.href === 'function'
+            ? lienModifier.href(row)
+            : lienModifier.href;
+        expect(href).toBe(`/apj/${meta.name}/ID%2F1/modifier`);
+      }
+
+      const consulte = meta.pages.consulte;
+      expect(consulte).toBeTruthy();
+      if (!consulte) continue;
+      verifierChamps(consulte.fields.map((champ) => champ.name));
+      expect(consulte.returnHref).toBe(`/apj/${meta.name}`);
+      const editHref = consulte.editHref;
+      expect(editHref).toBeTruthy();
+      if (editHref) {
+        const href = typeof editHref === 'function' ? editHref(row) : editHref;
+        expect(href).toBe(`/apj/${meta.name}/ID%2F1/modifier`);
+      }
+      const actionSuppression = (consulte.actions ?? []).find(
+        (action) => action.id === 'supprimer',
+      );
+      expect(actionSuppression).toMatchObject({
+        method: 'DELETE',
+        endpoint: `/apj/${meta.name}/{id}`,
+      });
+
+      const insert = meta.pages.insert;
+      expect(insert).toBeTruthy();
+      if (!insert) continue;
+      verifierChamps(insert.form.fields.map((champ) => champ.name));
+      if (insert.editForm) {
+        verifierChamps(insert.editForm.fields.map((champ) => champ.name));
+      }
+
+      for (const champ of meta.fields) {
+        if (champ.lookup) {
+          expect(nomsRessources.has(champ.lookup.resource)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('exécute recherche, lecture, création, modification et suppression via le service générique', () => {
+    const service = TestBed.inject(ApjResourceService);
+
+    for (const { meta, row, write, criteres } of etape2Metas) {
+      const [critereNom, critereValeur] = Object.entries(criteres)[0];
+
+      let page: unknown;
+      service
+        .rechercher(meta, criteres, 2, 25, 'id', 'desc')
+        .subscribe((valeur) => (page = valeur));
+      const requeteListe = http.expectOne(
+        (request) =>
+          request.method === 'GET' &&
+          request.url === `/api/v1/apj/${meta.name}` &&
+          request.params.get('page') === '2' &&
+          request.params.get('pageSize') === '25' &&
+          request.params.get('sort') === 'id' &&
+          request.params.get('order') === 'desc' &&
+          request.params.get(critereNom) === String(critereValeur),
+      );
+      requeteListe.flush({ rows: [row], page: 2, pageSize: 25, total: 1 });
+      expect(page).toEqual({ rows: [row], page: 2, pageSize: 25, total: 1 });
+
+      let lu: unknown;
+      service.obtenir(meta, 'ID/1').subscribe((valeur) => (lu = valeur));
+      const requeteLecture = http.expectOne(
+        (request) =>
+          request.method === 'GET' &&
+          request.url === `/api/v1/apj/${meta.name}/ID%2F1`,
+      );
+      requeteLecture.flush(row);
+      expect(lu).toEqual(row);
+
+      let cree: unknown;
+      service.creer(meta, write).subscribe((valeur) => (cree = valeur));
+      const requeteCreation = http.expectOne(
+        (request) =>
+          request.method === 'POST' && request.url === `/api/v1/apj/${meta.name}`,
+      );
+      expect(requeteCreation.request.body).toEqual(write);
+      requeteCreation.flush(row);
+      expect(cree).toEqual(row);
+
+      let modifie: unknown;
+      service.modifier(meta, 'ID/1', write).subscribe((valeur) => (modifie = valeur));
+      const requeteModification = http.expectOne(
+        (request) =>
+          request.method === 'PUT' &&
+          request.url === `/api/v1/apj/${meta.name}/ID%2F1`,
+      );
+      expect(requeteModification.request.body).toEqual(write);
+      requeteModification.flush(row);
+      expect(modifie).toEqual(row);
+
+      let supprime = false;
+      service.supprimer(meta, 'ID/1').subscribe(() => (supprime = true));
+      const requeteSuppression = http.expectOne(
+        (request) =>
+          request.method === 'DELETE' &&
+          request.url === `/api/v1/apj/${meta.name}/ID%2F1`,
+      );
+      requeteSuppression.flush(null);
+      expect(supprime).toBe(true);
+    }
+  });
+
+  it('formate les opérations, champs configurés et drapeaux 0/1 en libellés lisibles', () => {
+    expect(typeActeOperations).toHaveLength(10);
+    expect(typeActeOperations.map((option) => option.value)).toEqual([
+      'NAISSANCE',
+      'DECES',
+      'MARIAGE',
+      'DIVORCE',
+      'RESIDENCE',
+      'CERTIFICATION',
+      'LEGALISATION',
+      'DEMENAGEMENT',
+      'CIN',
+      'AUTRE',
+    ]);
+    expect(typeActeChampNoms.map((option) => option.value)).toEqual([
+      'dateevenement',
+      'idlogement',
+      'idacteprecedent',
+      'idactecible',
+      'designation',
+    ]);
+
+    const typeActe = {
+      id: 'NAISSANCE',
+      nom: 'Acte de naissance',
+      operation: 'NAISSANCE' as const,
+      prix: 5000,
+      dureevaliditemois: null,
+      personnesmin: 1,
+      personnesmax: 1,
+      ageminimum: null,
+      ciblepossible: 0 as const,
+    };
+    const ficheTypeActe = ficheAffichage(
+      typeActeMeta,
+      typeActe,
+      typeActeMeta.pages.consulte!.fields,
+    );
+    expect(ficheTypeActe).toContainEqual({
+      label: 'Opération métier',
+      value: 'Naissance',
+    });
+    expect(ficheTypeActe).toContainEqual({
+      label: 'Cible possible (0/1)',
+      value: 'Non',
+    });
+    const colonnesTypeActe = colonnesAffichage(
+      typeActeMeta,
+      typeActeMeta.pages.recherche!.columns,
+    );
+    expect(colonnesTypeActe.find((colonne) => colonne.key === 'operation')?.format?.(typeActe)).toBe(
+      'Naissance',
+    );
+    expect(
+      colonnesTypeActe.find((colonne) => colonne.key === 'ciblepossible')?.format?.(typeActe),
+    ).toBe('Non');
+    expect(
+      typeActeMeta.fields.find((champ) => champ.name === 'ciblepossible')?.format?.(1),
+    ).toBe('Oui');
+    expect(
+      typeActeMeta.fields.find((champ) => champ.name === 'operation')?.format?.('AUTRE'),
+    ).toBe('Autre');
+    expect(
+      typeActeMeta.fields.find((champ) => champ.name === 'personnesmin')?.validations,
+    ).toContainEqual(expect.objectContaining({ type: 'required' }));
+
+    const typeActeChamp = {
+      id: 'TAC1',
+      idtypeacte: 'NAISSANCE',
+      nomchamp: 'dateevenement' as const,
+      obligatoire: 0 as const,
+    };
+    const ficheChamp = ficheAffichage(
+      typeActeChampMeta,
+      typeActeChamp,
+      typeActeChampMeta.pages.consulte!.fields,
+    );
+    expect(ficheChamp).toContainEqual({
+      label: 'Champ configuré',
+      value: "Date de l'événement",
+    });
+    expect(ficheChamp).toContainEqual({ label: 'Obligatoire (0/1)', value: 'Non' });
+    const titreChamp = typeActeChampMeta.pages.consulte!.title;
+    expect(typeof titreChamp === 'function' ? titreChamp(typeActeChamp) : titreChamp).toBe(
+      "Date de l'événement — NAISSANCE",
+    );
+    const colonnesChamp = colonnesAffichage(
+      typeActeChampMeta,
+      typeActeChampMeta.pages.recherche!.columns,
+    );
+    expect(
+      colonnesChamp.find((colonne) => colonne.key === 'nomchamp')?.format?.(typeActeChamp),
+    ).toBe("Date de l'événement");
+    expect(
+      colonnesChamp.find((colonne) => colonne.key === 'obligatoire')?.format?.(typeActeChamp),
+    ).toBe('Non');
+    expect(
+      typeActeChampMeta.fields.find((champ) => champ.name === 'obligatoire')?.format?.(1),
+    ).toBe('Oui');
+  });
+
+  it('utilise les lookups disponibles et affiche les identifiants dans les fiches', () => {
+    expect(
+      typeActeChampMeta.fields.find((champ) => champ.name === 'idtypeacte')?.lookup,
+    ).toMatchObject({
+      resource: 'types-actes',
+      valueField: 'id',
+      labelField: 'nom',
+    });
+    for (const name of ['idtypemere', 'idtyperequis']) {
+      expect(
+        typeActeNecessaireMeta.fields.find((champ) => champ.name === name)?.lookup,
+      ).toMatchObject({
+        resource: 'types-actes',
+        valueField: 'id',
+        labelField: 'nom',
+      });
+    }
+
+    const idPersonne = residenceMeta.fields.find((champ) => champ.name === 'idpersonne');
+    const idLogement = residenceMeta.fields.find((champ) => champ.name === 'idlogement');
+    expect(idPersonne).toMatchObject({
+      placeholder: 'Rechercher une personne…',
+      lookup: {
+        resource: 'personnes',
+        valueField: 'id',
+        labelField: 'nomcomplet',
+        initialLabelField: 'personne',
+      },
+    });
+    expect(idLogement).toMatchObject({
+      placeholder: 'Rechercher un logement…',
+      lookup: {
+        resource: 'logements',
+        valueField: 'id',
+        labelField: 'nom',
+        initialLabelField: 'logementlib',
+      },
+    });
+    for (const name of ['idconjoint1', 'idconjoint2']) {
+      expect(
+        mariageMeta.fields.find((champ) => champ.name === name)?.lookup,
+      ).toMatchObject({
+        resource: 'personnes',
+        valueField: 'id',
+        labelField: 'nomcomplet',
+      });
+    }
+
+    const idsexe = personneMeta.fields.find((champ) => champ.name === 'idsexe');
+    expect(idsexe?.options).toEqual([
+      { value: 'SEX_M', label: 'Masculin' },
+      { value: 'SEX_F', label: 'Féminin' },
+    ]);
+    const fichePersonne = ficheAffichage(
+      personneMeta,
+      {
+        id: 'PER1',
+        nom: 'Rabe',
+        prenom: 'Jean',
+        idsexe: 'SEX_M',
+        datenaissance: '1990-01-01',
+        lieunaissance: null,
+        idpere: 'PER0',
+        idmere: 'PER9',
+        datedeces: null,
+        sexelib: 'Masculin',
+      },
+      personneMeta.pages.consulte!.fields,
+    );
+    expect(fichePersonne).toContainEqual({ label: 'Sexe', value: 'Masculin' });
+    expect(fichePersonne).toContainEqual({ label: 'Père (identifiant)', value: 'PER0' });
+    expect(fichePersonne).toContainEqual({ label: 'Mère (identifiant)', value: 'PER9' });
+    expect(
+      personneMeta.pages.insert?.form.fields.find((champ) => champ.name === 'datedeces'),
+    ).toMatchObject({ readonly: true, submit: false });
+
+    const residence = {
+      id: 'RES1',
+      idpersonne: 'PER1',
+      idlogement: 'LOG1',
+      datedebut: '2020-01-01',
+      datefin: null,
+      idactedebut: 'ACT1',
+      personne: 'Rabe Jean',
+      logementlib: 'Maison',
+      typeactelib: 'Acte de naissance',
+    };
+    expect(
+      ficheAffichage(
+        residenceMeta,
+        residence,
+        residenceMeta.pages.consulte!.fields,
+      ),
+    ).toContainEqual({ label: 'Acte de début (identifiant)', value: 'ACT1' });
+
+    const mariage = {
+      id: 'MAR1',
+      idconjoint1: 'PER1',
+      idconjoint2: 'PER2',
+      datedebut: '2020-01-01',
+      idactedebut: null,
+      idactefin: null,
+    };
+    const ficheMariage = ficheAffichage(
+      mariageMeta,
+      mariage,
+      mariageMeta.pages.consulte!.fields,
+    );
+    expect(ficheMariage).toContainEqual({
+      label: 'Premier conjoint (identifiant)',
+      value: 'PER1',
+    });
+    expect(ficheMariage).toContainEqual({
+      label: 'Second conjoint (identifiant)',
+      value: 'PER2',
+    });
+
+    const colonnesNecessaire = colonnesAffichage(
+      typeActeNecessaireMeta,
+      typeActeNecessaireMeta.pages.recherche!.columns,
+    );
+    expect(colonnesNecessaire.find((colonne) => colonne.key === 'idtypemere')?.label).toBe(
+      "Type d'acte mère (identifiant)",
+    );
+    expect(colonnesNecessaire.find((colonne) => colonne.key === 'idtyperequis')?.label).toBe(
+      "Type d'acte requis (identifiant)",
+    );
+  });
+
+  it('affiche les erreurs serveur par champ sur les sept formulaires', () => {
+    for (const { meta, write, champErreur, messageErreur } of etape2Metas) {
+      const fixture = TestBed.createComponent(ApjPageInsertComponent);
+      fixture.componentRef.setInput('resource', meta);
+      fixture.detectChanges();
+
+      fixture.componentInstance.enregistrer(write);
+      const requete = http.expectOne(
+        (request) =>
+          request.method === 'POST' && request.url === `/api/v1/apj/${meta.name}`,
+      );
+      expect(requete.request.body).toEqual(write);
+      requete.flush(
+        {
+          status: 400,
+          title: 'Requête invalide',
+          errors: { [champErreur]: [messageErreur] },
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.serverErrors[champErreur]).toEqual([messageErreur]);
+      const formulaire = fixture.debugElement
+        .query(By.directive(ApjFormulaireComponent))
+        .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+      expect(formulaire.erreurs(champErreur)).toContain(messageErreur);
+      expect(fixture.nativeElement.textContent).toContain(messageErreur);
+      fixture.destroy();
+    }
   });
 });

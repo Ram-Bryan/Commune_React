@@ -23,6 +23,7 @@ export const residenceMeta: ResourceMeta<ResidenceDto> = {
       name: 'idpersonne',
       label: 'Personne',
       type: 'select',
+      placeholder: 'Rechercher une personne…',
       lookup: {
         resource: 'personnes',
         valueField: 'id',
@@ -38,6 +39,7 @@ export const residenceMeta: ResourceMeta<ResidenceDto> = {
       name: 'idlogement',
       label: 'Logement',
       type: 'select',
+      placeholder: 'Rechercher un logement…',
       lookup: {
         resource: 'logements',
         valueField: 'id',

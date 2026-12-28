@@ -1,4 +1,5 @@
 import { ResourceMeta } from '../../core/apj/models';
+import { libelleBooleen, libelleOption } from './libelles-format';
 import { TypeActeDto, TypeActeOperation } from './models';
 
 export const typeActeOperations: readonly { value: TypeActeOperation; label: string }[] = [
@@ -60,6 +61,7 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       label: 'Opération métier',
       type: 'select',
       options: typeActeOperations,
+      format: (valeur) => libelleOption(typeActeOperations, valeur),
       validations: [
         { type: 'required', message: "L'opération du type d'acte est obligatoire." },
       ],
@@ -89,6 +91,10 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       label: 'Personnes minimum',
       type: 'number',
       validations: [
+        {
+          type: 'required',
+          message: 'Le nombre minimum de personnes est obligatoire.',
+        },
         {
           type: 'min',
           valeur: 1,
@@ -122,6 +128,7 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       label: 'Cible possible (0/1)',
       type: 'number',
       helpText: '0 = non, 1 = oui.',
+      format: libelleBooleen,
       validations: [
         { type: 'min', valeur: 0, message: 'La cible possible doit valoir 0 ou 1.' },
         { type: 'max', valeur: 1, message: 'La cible possible doit valoir 0 ou 1.' },
@@ -139,10 +146,19 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       columns: [
         { key: 'id', label: 'Code', sortable: true },
         { key: 'nom', sortable: true },
-        { key: 'operation', sortable: false },
-        { key: 'prix', sortable: false, align: 'right' },
+        {
+          key: 'operation',
+          sortable: false,
+          format: (type) => libelleOption(typeActeOperations, type.operation) ?? '—',
+        },
+        { key: 'prix', label: 'Tarif', sortable: false, align: 'right' },
         { key: 'personnesmin', sortable: false, align: 'right' },
-        { key: 'ciblepossible', sortable: false, align: 'center' },
+        {
+          key: 'ciblepossible',
+          sortable: false,
+          align: 'center',
+          format: (type) => libelleBooleen(type.ciblepossible) ?? '—',
+        },
       ],
       links: [
         {

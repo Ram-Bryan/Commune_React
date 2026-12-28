@@ -32,6 +32,7 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
       name: 'idconjoint1',
       label: 'Premier conjoint',
       type: 'select',
+      placeholder: 'Rechercher une personne…',
       lookup: lookupPersonnes,
       validations: [
         { type: 'required', message: 'Le premier conjoint est obligatoire.' },
@@ -41,6 +42,7 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
       name: 'idconjoint2',
       label: 'Second conjoint',
       type: 'select',
+      placeholder: 'Rechercher une personne…',
       lookup: lookupPersonnes,
       validations: [
         { type: 'required', message: 'Le second conjoint est obligatoire.' },
@@ -78,11 +80,27 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
       ],
       columns: [
         { key: 'id', sortable: true },
-        { key: 'idconjoint1', label: 'Premier conjoint', sortable: false },
-        { key: 'idconjoint2', label: 'Second conjoint', sortable: false },
+        {
+          key: 'idconjoint1',
+          label: 'Premier conjoint (identifiant)',
+          sortable: false,
+        },
+        {
+          key: 'idconjoint2',
+          label: 'Second conjoint (identifiant)',
+          sortable: false,
+        },
         { key: 'datedebut', label: 'Début', sortable: true },
-        { key: 'idactedebut', label: 'Acte de début', sortable: false },
-        { key: 'idactefin', label: 'Acte de fin', sortable: false },
+        {
+          key: 'idactedebut',
+          label: 'Acte de début (identifiant)',
+          sortable: false,
+        },
+        {
+          key: 'idactefin',
+          label: 'Acte de fin (identifiant)',
+          sortable: false,
+        },
       ],
       links: [
         {
@@ -102,11 +120,11 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
       title: (mariage) => `Mariage ${mariage.id}`,
       fields: [
         { name: 'id', order: 1 },
-        { name: 'idconjoint1', order: 2 },
-        { name: 'idconjoint2', order: 3 },
-        { name: 'datedebut', order: 4 },
-        { name: 'idactedebut', order: 5 },
-        { name: 'idactefin', order: 6 },
+        { name: 'idconjoint1', label: 'Premier conjoint (identifiant)', order: 2 },
+        { name: 'idconjoint2', label: 'Second conjoint (identifiant)', order: 3 },
+        { name: 'datedebut', label: 'Date de début', order: 4 },
+        { name: 'idactedebut', label: 'Acte de début (identifiant)', order: 5 },
+        { name: 'idactefin', label: 'Acte de fin (identifiant)', order: 6 },
       ],
       returnHref: '/apj/mariages',
       editHref: (mariage) => `/apj/mariages/${encodeURIComponent(mariage.id)}/modifier`,
