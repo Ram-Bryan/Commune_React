@@ -66,6 +66,7 @@ import { METADATA_BACKEND_FIXTURE } from './apj-metadata.fixture';
 import type { ActeDto } from '../../features/commune/models';
 import { fusionnerMetadata } from './services';
 import {
+  construireMetaActeInitiale,
   construireMetaActeSaisie,
   champEstObligatoireConfigure,
   limitePersonnes,
@@ -1132,6 +1133,8 @@ describe('APJ core', () => {
     expect(lookup.texte).toBe('Commune initiale');
     lookup.selectionner({ value: 'COM02', label: 'Nouvelle commune' });
     expect(fixture.componentInstance.form.controls['idcommune'].value).toBe('COM02');
+    expect(fixture.componentInstance.libelleInitial('idcommune', 'communelib'))
+      .toBe('Nouvelle commune');
 
     let payload: Record<string, unknown> | undefined;
     fixture.componentInstance.enregistrer.subscribe((value) => (payload = value));
@@ -1827,6 +1830,38 @@ describe('APJ core', () => {
       lignesSupprimees: ['AP2'],
     });
     reprise.flush({ parent: { id: 'ACT001' }, details: [] });
+    fixture.destroy();
+  });
+
+  it('ajuste les lignes conservées quand le type modifie les bornes min/max', () => {
+    chargerMetadataTest(http);
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', masterDetailResource);
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+    component.changer(component.details.at(0), 'personne', 'P1');
+    component.ajouterLigne();
+    component.changer(component.details.at(1), 'personne', 'P2');
+    expect(component.details.length).toBe(2);
+
+    const naissanceMeta: ResourceMeta<never> = {
+      ...masterDetailResource,
+      masterDetail: { ...masterDetailResource.masterDetail!, minRows: 1, maxRows: 1 },
+    };
+    fixture.componentRef.setInput('resource', naissanceMeta);
+    fixture.detectChanges(false);
+    expect(component.details.length).toBe(1);
+    expect(component.details.at(0).getRawValue()).toMatchObject({ personne: 'P1' });
+    expect(component.peutAjouter).toBe(false);
+
+    const mariageMeta: ResourceMeta<never> = {
+      ...masterDetailResource,
+      masterDetail: { ...masterDetailResource.masterDetail!, minRows: 2, maxRows: 2 },
+    };
+    fixture.componentRef.setInput('resource', mariageMeta);
+    fixture.detectChanges(false);
+    expect(component.details.length).toBe(2);
+    expect(component.peutAjouter).toBe(false);
     fixture.destroy();
   });
 
@@ -3107,6 +3142,11 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
     expect(champsParent.find((champ) => champ.name === 'dateevenement')?.required).toBe(true);
     expect(champsParent.find((champ) => champ.name === 'designation')?.required).toBeUndefined();
     expect(champEstObligatoireConfigure(configurations, 'dateevenement')).toBe(true);
+
+    const initiale = construireMetaActeInitiale(acteMeta);
+    expect(
+      initiale.pages.insertMultiple!.parentForm.fields.map((champ) => champ.name),
+    ).toEqual(['idtypeacte', 'idcommune', 'iddemandeur', 'dateacte']);
   });
 
   it('adapte les personnes min/max et conserve une limite illimitée', () => {
@@ -3340,8 +3380,174 @@ describe('ActeSaisiePageComponent — configuration du type', () => {
     necessairesInconnu.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
     expect(component.erreur()).toContain('Type d’acte introuvable : INCONNU.');
     expect(component.typeSelectionne).toBeNull();
-    expect(component.meta).toBe(TestBed.inject(ApjMetaService).obtenir('actes'));
+    expect(component.meta.pages.insertMultiple!.parentForm.fields.map((champ) => champ.name))
+      .toEqual(['idtypeacte', 'idcommune', 'iddemandeur', 'dateacte']);
     expect(component.chargement()).toBe(false);
+  });
+
+  it('conserve les libellés et active les lookups après le chargement du type', () => {
+    const fixture = TestBed.createComponent(ActeSaisiePageComponent);
+    fixture.detectChanges();
+    const child = fixture.debugElement
+      .query(By.directive(ApjPageInsertMultipleComponent))
+      .componentInstance as ApjPageInsertMultipleComponent;
+
+    expect(child.champsParent.map((champ) => champ.name)).toEqual([
+      'idtypeacte',
+      'idcommune',
+      'iddemandeur',
+      'dateacte',
+    ]);
+
+    child.changerOption(child.parentForm, 'idtypeacte', {
+      value: 'NAISSANCE',
+      label: 'Acte de naissance',
+    });
+    child.changerOption(child.parentForm, 'idcommune', {
+      value: 'COM001',
+      label: 'Commune initiale',
+    });
+    child.changerOption(child.details.at(0), 'idpersonne', {
+      value: 'PER001',
+      label: 'Rakoto Jean',
+    });
+
+    const typesRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes',
+    );
+    const champsRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+    typesRequete.flush({ rows: [typeNaissance], page: 1, pageSize: 200, total: 1 });
+    champsRequete.flush({
+      rows: [
+        { id: 'C1', idtypeacte: 'NAISSANCE', nomchamp: 'dateevenement', obligatoire: 0 },
+        { id: 'C2', idtypeacte: 'NAISSANCE', nomchamp: 'designation', obligatoire: 0 },
+      ],
+      page: 1,
+      pageSize: 200,
+      total: 2,
+    });
+    necessairesRequete.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    fixture.detectChanges();
+
+    expect(child.champsParent.map((champ) => champ.name)).toEqual([
+      'idtypeacte',
+      'idcommune',
+      'iddemandeur',
+      'dateacte',
+      'dateevenement',
+      'designation',
+    ]);
+    expect(child.parentForm.controls['idcommune'].value).toBe('COM001');
+    expect(child.libelleInitial(child.parentForm, 'idcommune', 'communelib'))
+      .toBe('Commune initiale');
+    expect(child.details.at(0).controls['idpersonne'].value).toBe('PER001');
+    expect(child.libelleInitial(child.details.at(0), 'idpersonne')).toBe('Rakoto Jean');
+    expect(child.parentForm.controls['designation'].value)
+      .toBe('Acte de naissance de Rakoto Jean');
+
+    const communeDebug = fixture.debugElement
+      .queryAll(By.directive(ApjLookupComponent))
+      .find((debug) =>
+        (debug.componentInstance as ApjLookupComponent).label.startsWith('Commune'),
+      );
+    expect(communeDebug).toBeTruthy();
+    const communeLookup = communeDebug!.componentInstance as ApjLookupComponent;
+    expect(communeLookup.texte).toBe('Commune initiale');
+    const input = communeDebug!.query(By.css('input')).nativeElement as HTMLInputElement;
+    vi.useFakeTimers();
+    try {
+      input.value = 'Comm';
+      input.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      const recherche = http.expectOne(
+        (request) =>
+          request.url === '/api/v1/apj/lookups/communes' &&
+          request.params.get('q') === 'Comm',
+      );
+      recherche.flush({ items: [{ value: 'COM002', label: 'Commune trouvée' }] });
+      fixture.detectChanges();
+      expect(communeDebug!.queryAll(By.css('[role="option"]')).length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.destroy();
+  });
+
+  it('envoie les dates optionnelles vides sans les champs non configurés', () => {
+    const fixture = TestBed.createComponent(ActeSaisiePageComponent);
+    fixture.detectChanges();
+    const child = fixture.debugElement
+      .query(By.directive(ApjPageInsertMultipleComponent))
+      .componentInstance as ApjPageInsertMultipleComponent;
+
+    child.changerOption(child.parentForm, 'idtypeacte', {
+      value: 'NAISSANCE',
+      label: 'Acte de naissance',
+    });
+    const typesRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes',
+    );
+    const champsRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesRequete = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+    typesRequete.flush({ rows: [typeNaissance], page: 1, pageSize: 200, total: 1 });
+    champsRequete.flush({
+      rows: [
+        { id: 'C1', idtypeacte: 'NAISSANCE', nomchamp: 'dateevenement', obligatoire: 0 },
+        { id: 'C2', idtypeacte: 'NAISSANCE', nomchamp: 'designation', obligatoire: 0 },
+      ],
+      page: 1,
+      pageSize: 200,
+      total: 2,
+    });
+    necessairesRequete.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    fixture.detectChanges();
+
+    child.changerOption(child.parentForm, 'idcommune', {
+      value: 'COM001',
+      label: 'Commune',
+    });
+    child.changerOption(child.parentForm, 'iddemandeur', {
+      value: 'PER001',
+      label: 'Rakoto Jean',
+    });
+    child.changer(child.parentForm, 'dateacte', '2026-12-25');
+    child.changer(child.parentForm, 'dateevenement', '');
+    child.changerOption(child.details.at(0), 'idpersonne', {
+      value: 'PER002',
+      label: 'Enfant Un',
+    });
+    child.enregistrer();
+
+    const requete = http.expectOne('/api/v1/apj/actes/actions/save-with-details');
+    expect(requete.request.method).toBe('POST');
+    expect(requete.request.body).toEqual({
+      parent: {
+        idtypeacte: 'NAISSANCE',
+        idcommune: 'COM001',
+        iddemandeur: 'PER001',
+        dateacte: '2026-12-25',
+        dateevenement: '',
+        designation: 'Acte de naissance de Enfant Un',
+      },
+      lignesAjoutees: [{ idpersonne: 'PER002' }],
+      lignesModifiees: [],
+      lignesSupprimees: [],
+    });
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    requete.flush({ parent: { id: 'ACT001' }, details: [] });
+    expect(navigate).toHaveBeenCalledWith(['/apj/actes', 'ACT001']);
+    fixture.destroy();
   });
 });
 

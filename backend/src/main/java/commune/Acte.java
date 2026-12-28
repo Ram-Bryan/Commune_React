@@ -219,9 +219,6 @@ public class Acte extends ClassMere {
         if (dateacte == null) {
             throw new Exception("La date de l'acte est obligatoire.");
         }
-        if (dateevenement != null && dateevenement.after(dateacte)) {
-            throw new Exception("La date de l'événement ne peut pas être postérieure à la date de l'acte.");
-        }
 
         TypeActe type = rechercherType(c);
         if (type == null) {
@@ -230,6 +227,9 @@ public class Acte extends ClassMere {
         montant = type.getPrix();
 
         verifierChampsType(type, c);
+        if (dateevenement != null && dateevenement.after(dateacte)) {
+            throw new Exception("La date de l'événement ne peut pas être postérieure à la date de l'acte.");
+        }
         if (type.getCiblepossible() == 1 || "CERTIFICATION".equals(type.getOperation())
                 || "LEGALISATION".equals(type.getOperation())) {
             preparerDepuisCible(type, c);
@@ -394,18 +394,31 @@ public class Acte extends ClassMere {
         filtre.setIdtypeacte(type.getId());
         TypeActeChamp[] champs = (TypeActeChamp[]) CGenUtil.rechercher(filtre, null, null, c,
                 " AND idtypeacte='" + type.getId() + "'");
-        if (champs == null) return;
-        for (TypeActeChamp champ : champs) {
-            if (champ.getObligatoire() != 1) continue;
-            String nom = champ.getNomchamp();
-            if ("dateevenement".equals(nom) && dateevenement == null
-                    || "idlogement".equals(nom) && vide(idlogement)
-                    || "idacteprecedent".equals(nom) && vide(idacteprecedent)
-                    || "idactecible".equals(nom) && vide(idactecible)
-                    || "designation".equals(nom) && vide(designation)) {
-                throw new Exception("Le champ " + nom + " est obligatoire pour ce type d'acte.");
+        HashSet<String> configures = new HashSet<String>();
+        if (champs != null) {
+            for (TypeActeChamp champ : champs) {
+                String nom = champ.getNomchamp();
+                configures.add(nom);
+                if (champ.getObligatoire() == 1 && champSpecifiqueVide(nom)) {
+                    throw new Exception(
+                            "Le champ " + nom + " est obligatoire pour ce type d'acte.");
+                }
             }
         }
+        if (!configures.contains("dateevenement")) dateevenement = null;
+        if (!configures.contains("idlogement")) idlogement = null;
+        if (!configures.contains("idacteprecedent")) idacteprecedent = null;
+        if (!configures.contains("idactecible")) idactecible = null;
+        if (!configures.contains("designation")) designation = null;
+    }
+
+    private boolean champSpecifiqueVide(String nom) {
+        if ("dateevenement".equals(nom)) return dateevenement == null;
+        if ("idlogement".equals(nom)) return vide(idlogement);
+        if ("idacteprecedent".equals(nom)) return vide(idacteprecedent);
+        if ("idactecible".equals(nom)) return vide(idactecible);
+        if ("designation".equals(nom)) return vide(designation);
+        return true;
     }
 
     private void validerNaissance(List<Personne> personnes, Date dateEvenement, Connection c) throws Exception {

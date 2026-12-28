@@ -29,7 +29,7 @@ import { erreursChamp } from './apj-form-validation';
             [vue]="champVue"
             [valeur]="form.controls[champVue.name]?.value ?? null"
             [valeurs]="form.getRawValue()"
-            [libelleInitial]="libelleInitial(champMeta.lookup?.initialLabelField)"
+            [libelleInitial]="libelleInitial(champVue.name, champMeta.lookup?.initialLabelField)"
             [obligatoire]="obligatoire(champMeta, champVue)"
             [erreurs]="erreurs(champVue.name)"
             (valeurChange)="changer(champVue.name, $event)"
@@ -116,6 +116,8 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   private readonly generations = new SuiviGenerations();
 
   ngOnChanges(): void {
+    const libellesPrecedents = { ...this.libelles };
+    const valeursPrecedentes = this.form.getRawValue();
     const nomsChamps: string[] = [];
     for (const champ of this.champs) {
       nomsChamps.push(champ.name);
@@ -133,7 +135,16 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     this.libelles = {};
     for (const champ of this.champs) {
       const meta = this.meta(champ.name);
-      const libelle = libelleInitialChamp(meta.lookup?.initialLabelField, this.valeurs);
+      const valeur = this.valeurs[champ.name];
+      const precedent = libellesPrecedents[champ.name];
+      const libelle =
+        precedent &&
+        Object.is(valeursPrecedentes[champ.name], valeur) &&
+        valeur !== null &&
+        valeur !== undefined &&
+        valeur !== ''
+          ? precedent
+          : libelleInitialChamp(meta.lookup?.initialLabelField, this.valeurs);
       if (libelle) this.libelles[champ.name] = libelle;
     }
     this.initialiserGenerations();
@@ -151,7 +162,9 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     return metaDuChamp(this.resource, name);
   }
 
-  libelleInitial(fieldName?: string): string {
+  libelleInitial(name: string, fieldName?: string): string {
+    const libelle = this.libelles[name];
+    if (libelle) return libelle;
     return libelleInitialChamp(fieldName, this.valeurs);
   }
 

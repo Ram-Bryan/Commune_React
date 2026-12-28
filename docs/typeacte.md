@@ -101,7 +101,7 @@ VALUES
   ('EXTRAIT_SPECIAL', 'Extrait spécial', 4000, NULL, 'AUTRE', 1, 1, NULL, 0);
 
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire)
-VALUES ('TAC012', 'EXTRAIT_SPECIAL', 'idlogement', 1);
+VALUES ('TAC014', 'EXTRAIT_SPECIAL', 'idlogement', 1);
 ```
 
 Les champs configurables autorisés actuellement sont :
@@ -128,15 +128,18 @@ réinitialisation.
 ### Règles des champs spécifiques dans `Acte`
 
 - `Acte.verifierChampsType(TypeActe, Connection)` parcourt les lignes
-  `TYPE_ACTE_CHAMP` du type et vérifie **uniquement** que chaque champ marqué
-  `obligatoire = 1` est renseigné dans l’acte.
+  `TYPE_ACTE_CHAMP` du type : chaque champ marqué `obligatoire = 1` doit être
+  renseigné, et les champs spécifiques non configurés sont effacés avant
+  enregistrement (création et modification). Le jeu de démonstration configure
+  notamment `designation` et `idlogement` facultatifs pour `AUTRE`.
 - Les règles de cible (`idactecible`, `designation`, `ciblepossible`) sont
   contrôlées dans `Acte` lors de la préparation et de la validation de l’acte
   (`preparerDepuisCible`, `validerDocument`, `appliquerCible`), pas dans le
   catalogue `TypeActeChamp` ni dans `TypeActe.controler`.
 - L’API générique n’accepte en écriture que les champs annotés
-  `@ApjChamp(ecriture = true)` ; un champ non déclaré est refusé et il n’existe
-  pas de suppression implicite de colonnes par un filtre de page.
+  `@ApjChamp(ecriture = true)` ; un champ non déclaré est refusé. Un champ
+  spécifique déclaré dans l’API mais absent de `TYPE_ACTE_CHAMP` pour le type
+  est accepté puis effacé par `Acte.verifierChampsType`.
 
 ## 3. Ajouter une nouvelle opération métier
 
@@ -318,6 +321,6 @@ Pour chaque nouvelle opération, vérifier au minimum :
 - Un contrôle Angular améliore l’expérience mais n’est jamais une protection métier ; refaire le contrôle côté serveur et au visa.
 - Les opérations possibles en base sont contraintes par le `CHECK` `typeacte_operation_ck` dans `4-schema.sql`.
 - Les nouveaux champs dynamiques doivent être ajoutés à `TypeActeChamp.NOMS_CHAMPS` et traités dans `Acte` ; l’ajout d’une ligne SQL seule ne crée pas de contrôle.
-- `Acte.verifierChampsType` ne contrôle que les champs configurés `obligatoire = 1` ; les règles de cible sont dans `Acte`, pas dans `TypeActeChamp`.
+- `Acte.verifierChampsType` contrôle les champs configurés `obligatoire = 1` et efface les champs spécifiques non configurés ; les règles de cible sont dans `Acte`, pas dans `TypeActeChamp`.
 - Ne pas insérer de valeurs utilisateur dans du SQL par concaténation. Utiliser les modèles/`CGenUtil` ou des requêtes préparées ; les fragments `apresWhere` sont construits et échappés côté serveur uniquement.
 - Un test unitaire ou compilation ne prouve pas l’atomicité Oracle ; tester un échec après le premier INSERT et vérifier le rollback. Les smoke-tests `backend/test-api.sh` couvrent ces parcours sur Tomcat/Oracle.

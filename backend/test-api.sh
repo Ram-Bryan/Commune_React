@@ -422,7 +422,7 @@ build_acte_payload() {
   local modifiees="${3:-[]}"
   local supprimees="${4:-[]}"
   local idlogement="${5:-null}"
-  printf '{"parent":{"idtypeacte":"AUTRE","idcommune":"COM001","iddemandeur":"PER001","dateacte":"2026-12-25","dateevenement":null,"idlogement":%s,"designation":"%s"},"lignesAjoutees":%s,"lignesModifiees":%s,"lignesSupprimees":%s}' \
+  printf '{"parent":{"idtypeacte":"AUTRE","idcommune":"COM001","iddemandeur":"PER001","dateacte":"2026-12-25","dateevenement":"","idlogement":%s,"designation":"%s"},"lignesAjoutees":%s,"lignesModifiees":%s,"lignesSupprimees":%s}' \
     "$idlogement" "$designation" "$ajoutees" "$modifiees" "$supprimees"
 }
 
@@ -1025,6 +1025,8 @@ if parent.get("etat") != 1:
     raise SystemExit("L'état initial de l'Acte doit être 1")
 if parent.get("iduser") != sys.argv[2]:
     raise SystemExit("L'iduser initial de l'Acte doit être l'utilisateur connecté")
+if parent.get("dateevenement") is not None:
+    raise SystemExit(f"Une date d'événement vide doit être enregistrée comme nulle : {parent.get('dateevenement')!r}")
 details = value.get("details")
 if not isinstance(details, list) or not details:
     raise SystemExit("Création maître/détail sans ligne")
@@ -1050,6 +1052,35 @@ if parent.get("etat") != 1 or parent.get("iduser") != sys.argv[3]:
 if not isinstance(value.get("details"), list) or not value["details"]:
     raise SystemExit("Détails maître/détail absents")
 PY
+
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"idtypeacte":"AUTRE","idcommune":"COM001","iddemandeur":"PER001","dateacte":"2026-12-25","dateevenement":"2026-12-30","idlogement":null,"idacteprecedent":"ACT001","idactecible":"ACT001","designation":"Champs non configures"},"lignesAjoutees":[{"idpersonne":"PER001"}],"lignesModifiees":[],"lignesSupprimees":[]}' \
+  "$BASE_URL/api/v1/apj/actes/actions/save-with-details"
+[[ "$HTTP_CODE" == "201" ]] ||
+  fail "Création Acte avec champs spécifiques non configurés : HTTP 201 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+acte_filtre_id="$(python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+parent = value.get("parent") or {}
+for champ in ("dateevenement", "idacteprecedent", "idactecible"):
+    if parent.get(champ) is not None:
+        raise SystemExit(f"Le champ non configuré {champ} doit être effacé : {parent.get(champ)!r}")
+if parent.get("designation") != "Champs non configures":
+    raise SystemExit("Le champ configuré designation doit être conservé")
+identifiant = parent.get("id")
+if not isinstance(identifiant, str) or not identifiant:
+    raise SystemExit("Identifiant Acte filtré absent")
+print(identifiant)
+PY
+)"
+http_request -b "$COOKIE" -X DELETE \
+  -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/actes/$acte_filtre_id"
+[[ "$HTTP_CODE" == "204" ]] ||
+  fail "Suppression Acte filtré : HTTP 204 attendu, reçu $HTTP_CODE"
 if [[ "$DB_CHECK" == "1" ]]; then
   etat_iduser="$(sql_scalar "SELECT ETAT || '|' || IDUSER FROM ACTE WHERE ID='$acte_id';")"
   [[ "$etat_iduser" == "1|$admin_id" ]] ||
@@ -2866,6 +2897,14 @@ expect_problem 400 "Création Résidence datefin avant datedebut" \
   "$BASE_URL/api/v1/apj/residences"
 assert_error_key "datefin" "Création Résidence datefin avant datedebut"
 
+expect_problem 400 "Création Résidence datefin invalide" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"idpersonne\":\"$personne_a_id\",\"idlogement\":\"LOG001\",\"datedebut\":\"2020-01-01\",\"datefin\":\"31/12/2020\"}" \
+  "$BASE_URL/api/v1/apj/residences"
+assert_error_key "datefin" "Création Résidence datefin invalide"
+
 expect_problem 400 "Création Résidence datée avant la naissance" \
   -b "$COOKIE" \
   -H 'Content-Type: application/json' \
@@ -2877,7 +2916,7 @@ assert_error_key "datedebut" "Création Résidence datée avant la naissance"
 http_request -b "$COOKIE" \
   -H 'Content-Type: application/json' \
   -H "X-CSRF-Token: $csrf" \
-  -d "{\"idpersonne\":\"$personne_a_id\",\"idlogement\":\"LOG001\",\"datedebut\":\"2020-01-01\",\"datefin\":null,\"idactedebut\":\"ACT001\"}" \
+  -d "{\"idpersonne\":\"$personne_a_id\",\"idlogement\":\"LOG001\",\"datedebut\":\"2020-01-01\",\"datefin\":\"\",\"idactedebut\":\"ACT001\"}" \
   "$BASE_URL/api/v1/apj/residences"
 [[ "$HTTP_CODE" == "201" ]] ||
   fail "Création Résidence : HTTP 201 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"

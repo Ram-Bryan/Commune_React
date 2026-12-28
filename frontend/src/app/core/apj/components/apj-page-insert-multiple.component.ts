@@ -89,7 +89,7 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
                 [vue]="champVue"
                 [valeur]="control(parentForm, champVue.name)?.value ?? null"
                 [valeurs]="parentForm.getRawValue()"
-                [libelleInitial]="libelleInitial(meta.lookup?.initialLabelField, parentForm.getRawValue())"
+                [libelleInitial]="libelleInitial(parentForm, champVue.name, meta.lookup?.initialLabelField)"
                 [obligatoire]="obligatoire(meta, champVue)"
                 [erreurs]="erreurs(parentForm, champVue.name)"
                 (valeurChange)="changer(parentForm, champVue.name, $event)"
@@ -129,7 +129,7 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
                       [vue]="champVue"
                       [valeur]="control(ligne, champVue.name)?.value ?? null"
                       [valeurs]="ligne.getRawValue()"
-                      [libelleInitial]="libelleInitial(meta.lookup?.initialLabelField, ligne.getRawValue())"
+                      [libelleInitial]="libelleInitial(ligne, champVue.name, meta.lookup?.initialLabelField)"
                       [obligatoire]="obligatoire(meta, champVue)"
                       [erreurs]="erreurs(ligne, champVue.name)"
                       [lookupPlaceholder]="'Rechercher par nom ou identifiant…'"
@@ -401,11 +401,14 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     const resourceChanged = this.resourceCourante !== this.resource;
     const parentCourant = this.parentForm.getRawValue();
     const detailsCourantes = this.details.controls.map((ligne) => ligne.getRawValue());
+    const libellesParent = { ...(this.libellesParForm.get(this.parentForm) ?? {}) };
+    const libellesDetails = this.details.controls.map((ligne) => ({
+      ...(this.libellesParForm.get(ligne) ?? {}),
+    }));
     for (const name of Object.keys(this.parentForm.controls)) this.parentForm.removeControl(name);
     this.details.clear();
     this.snapshots = [];
     this.deletedIds = [];
-    this.clesLignes = new WeakMap<ApjFormRecord, string>();
     this.generations.reinitialiser();
     this.libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
 
@@ -417,14 +420,26 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
         this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(
           map(verifierReponseMaitreDetail),
         ),
-        (response) => this.initialiser(response),
+        (response) => this.initialiser(response, libellesParent, libellesDetails),
       );
     } else {
-      this.initialiser({
-        parent: parentCourant,
-        details: resourceChanged ? detailsCourantes : [],
-      });
+      this.initialiser(
+        {
+          parent: parentCourant,
+          details: resourceChanged
+            ? this.limiterLignesSelonMaximum(detailsCourantes)
+            : [],
+        },
+        libellesParent,
+        libellesDetails,
+      );
     }
+  }
+
+  private limiterLignesSelonMaximum<T>(lignes: readonly T[]): readonly T[] {
+    const maxRows = this.resource.masterDetail?.maxRows;
+    if (maxRows === undefined) return lignes;
+    return lignes.slice(0, Math.max(0, maxRows));
   }
 
   ngOnDestroy(): void {
@@ -461,10 +476,13 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   libelleInitial(
-    fieldName: string | undefined,
-    values: Readonly<Record<string, unknown>>,
+    form: ApjFormRecord,
+    name: string,
+    fieldName?: string,
   ): string {
-    return libelleInitialChamp(fieldName, values);
+    const libelle = this.libellesParForm.get(form)?.[name];
+    if (libelle) return libelle;
+    return libelleInitialChamp(fieldName, form.getRawValue());
   }
 
   changerOption(form: ApjFormRecord, name: string, option: ApjLookupOption | null): void {
@@ -609,15 +627,21 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.erreursStructurelles.set(structurelles);
   }
 
-  private initialiser(response: ReponseMaitreDetail): void {
+  private initialiser(
+    response: ReponseMaitreDetail,
+    libellesParent: Readonly<Record<string, string>> = {},
+    libellesDetails: readonly Readonly<Record<string, string>>[] = [],
+  ): void {
     this.effacerErreursServeur();
     this.construireForm(this.parentForm, this.resource, this.champsParent, response.parent);
+    this.restaurerLibelles(this.parentForm, libellesParent);
     this.details.clear();
     this.snapshots = [];
     this.deletedIds = [];
-    this.clesLignes = new WeakMap<ApjFormRecord, string>();
-    for (const detail of response.details) {
+    for (let index = 0; index < response.details.length; index++) {
+      const detail = response.details[index];
       const ligne = this.creerForm(this.detailResource, this.page.detailFields, detail);
+      this.restaurerLibelles(ligne, libellesDetails[index] ?? {});
       this.enregistrerCleLigne(ligne);
       const snapshot = creerSnapshotLigne(ligne.getRawValue());
       if (snapshot) this.snapshots.push(snapshot);
@@ -629,6 +653,21 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.initialiserGenerationsParent();
     this.rafraichirValidateurs(this.parentForm);
     this.parentChange.emit(this.parentForm.getRawValue());
+  }
+
+  private restaurerLibelles(
+    form: ApjFormRecord,
+    libelles: Readonly<Record<string, string>>,
+  ): void {
+    const cibles = this.libellesParForm.get(form) ?? {};
+    for (const [name, libelle] of Object.entries(libelles)) {
+      const control = form.controls[name];
+      if (!control || !libelle) continue;
+      const valeur = control.value;
+      if (valeur === null || valeur === undefined || valeur === '') continue;
+      cibles[name] = libelle;
+    }
+    this.libellesParForm.set(form, cibles);
   }
 
   private enregistrerCleLigne(ligne: ApjFormRecord): void {

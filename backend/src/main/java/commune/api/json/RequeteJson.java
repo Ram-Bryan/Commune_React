@@ -450,10 +450,6 @@ public final class RequeteJson {
         if (texte.isEmpty()) {
             if (spec.obligatoire) {
                 erreurObligatoire(spec.nom);
-            } else {
-                ajouterErreur(spec.nom,
-                        "Le champ " + spec.nom
-                                + " doit être une date valide au format AAAA-MM-JJ.");
             }
             return null;
         }

@@ -11,7 +11,11 @@ import { ActeDto } from './models';
 import { TypeActeDto } from './models/type-acte.model';
 import { TypeActeChampDto } from './models/type-acte-champ.model';
 import { TypeActeNecessaireDto } from './models/type-acte-necessaire.model';
-import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config';
+import {
+  construireMetaActeInitiale,
+  construireMetaActeSaisie,
+  limitePersonnes,
+} from './acte-saisie.config';
 
 @Component({
   selector: 'acte-saisie-page',
@@ -107,10 +111,11 @@ export class ActeSaisiePageComponent implements OnDestroy {
   private readonly metadata = inject(ApjMetaService);
 
   private readonly acteBase = this.metadata.obtenir<ActeDto>('actes');
+  private readonly metaInitiale = construireMetaActeInitiale(this.acteBase);
   readonly id = this.route.snapshot.paramMap.get('id');
   readonly chargement = signal(false);
   readonly erreur = signal('');
-  meta: ResourceMeta<ActeDto> = this.acteBase;
+  meta: ResourceMeta<ActeDto> = this.metaInitiale;
   typeSelectionne: TypeActeDto | null = null;
   actesNecessaires: string[] = [];
   private signatureChargee = '';
@@ -132,7 +137,7 @@ export class ActeSaisiePageComponent implements OnDestroy {
       this.signatureChargee = '';
       this.typeSelectionne = null;
       this.actesNecessaires = [];
-      this.meta = this.acteBase;
+      this.meta = this.metaInitiale;
       this.chargement.set(false);
       this.erreur.set('');
       return;
@@ -170,7 +175,7 @@ export class ActeSaisiePageComponent implements OnDestroy {
           this.signatureChargee = '';
           this.typeSelectionne = null;
           this.actesNecessaires = [];
-          this.meta = this.acteBase;
+          this.meta = this.metaInitiale;
           this.erreur.set(`Type d’acte introuvable : ${idType}.`);
           this.chargement.set(false);
           return;

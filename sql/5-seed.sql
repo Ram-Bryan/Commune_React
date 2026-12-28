@@ -24,7 +24,7 @@ INSERT INTO TYPE_ACTE (id, nom, prix, dureevaliditemois, operation, personnesmin
 INSERT INTO TYPE_ACTE (id, nom, prix, dureevaliditemois, operation, personnesmin, personnesmax, ageminimum, ciblepossible) VALUES ('AUTRE',         'Autre acte',                   0, NULL, 'AUTRE',          1, NULL, NULL, 0);
 
 -- ----------------------------------------------------------------------------
--- 2 bis. TYPE_ACTE_CHAMP (11 champs spécifiques)
+-- 2 bis. TYPE_ACTE_CHAMP (13 champs spécifiques)
 -- ----------------------------------------------------------------------------
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC001', 'NAISSANCE',     'idlogement',      0);
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC002', 'DECES',         'dateevenement',   1);
@@ -37,6 +37,8 @@ INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC009', 'LEGALISATION',  'idactecible',     0);
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC010', 'LEGALISATION',  'designation',     0);
 INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC011', 'CIN',           'idacteprecedent', 0);
+INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC012', 'AUTRE',         'designation',     0);
+INSERT INTO TYPE_ACTE_CHAMP (id, idtypeacte, nomchamp, obligatoire) VALUES ('TAC013', 'AUTRE',         'idlogement',      0);
 
 -- ----------------------------------------------------------------------------
 -- 3. COMMUNE (5) — polygones rectangulaires simples, coordonnées [lon, lat]
