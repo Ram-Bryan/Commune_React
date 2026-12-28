@@ -194,6 +194,20 @@ public class PersonneLib extends Personne {
 Le libellé utilise le premier champ de `libelles` s'il est renseigné ; sinon il
 assemble les champs suivants dans l'ordre.
 
+Exemples du projet :
+
+```java
+@ApjLookup(nom = "sexes", recherche = "libelle", libelles = {"libelle"}, valeur = "id")
+public class Sexe extends ClassMAPTable { /* ... */ }
+
+@ApjLookup(
+        nom = "actes",
+        recherche = "typeactelib",
+        libelles = {"designation", "typeactelib", "communelib", "demandeurlib"},
+        valeur = "id")
+public class ActeLib extends Acte { /* ... */ }
+```
+
 ## Déclarer une relation : `@ApjRelation`
 
 Une relation ajoute une liste d'objets liés dans le JSON d'une fiche (par
@@ -288,13 +302,13 @@ L'API expose alors :
 - `POST /api/v1/apj/{parent}/actions/save-with-details` pour créer ;
 - `POST /api/v1/apj/{parent}/{id}/actions/save-with-details` pour modifier.
 
-## Enrichissement géographique `points`
+## Enrichissement et écriture géographiques `points`
 
-`geojson` n'est pas exposé comme champ CRUD : une tentative d'écriture est
-refusée. En lecture, `GeoJsonService.ajouterPoints(...)` enrichit les réponses
-de `Commune`, `Fokontany` et `Logement` (et de leurs classes `_Lib` héritées)
-sur la liste, la fiche, la création, la modification, les actions et
-`save-with-details` :
+`geojson` brut n'est pas exposé comme champ CRUD : toute tentative d'écriture
+est refusée (erreur indexée `geojson`). En lecture, `GeoJsonService.ajouterPoints(...)`
+enrichit les réponses de `Commune`, `Fokontany` et `Logement` (et de leurs
+classes `_Lib` héritées) sur la liste, la fiche, la création, la modification,
+les actions et `save-with-details` :
 
 ```json
 {
@@ -314,6 +328,38 @@ sur la liste, la fiche, la création, la modification, les actions et
   (y compris lorsque les deux valent `0`).
 - Il n'existe pas d'endpoint `/api/v1/geo/*` ni de réponse `FeatureCollection`.
   Le client convertit chaque point en `[latitude, longitude]` pour Leaflet.
+
+### Écriture sur Commune et Fokontany
+
+`points` est accepté en écriture (`POST` et `PUT`) sur `communes` et
+`fokontany` uniquement. Le servlet retire `points` du corps avant
+`RequeteJson` (le champ n'est pas déclaré dans `@ApjChamp`), puis
+`GeoJsonService.versGeoJson(...)` valide la liste et la canonicalise en
+`Polygon` GeoJSON :
+
+```json
+{
+  "points": [
+    { "longitude": 47.1, "latitude": -19.1 },
+    { "longitude": 47.2, "latitude": -19.1 },
+    { "longitude": 47.2, "latitude": -19.2 },
+    { "longitude": 47.1, "latitude": -19.1 }
+  ]
+}
+```
+
+- Chaque point est un objet `{ longitude, latitude }` avec deux nombres finis :
+  longitude dans `[-180, 180]`, latitude dans `[-90, 90]`.
+- L'anneau doit être fermé (dernier point identique au premier) et comporter au
+  moins trois points distincts. Toute violation renvoie `400` avec
+  `errors.points`.
+- La géométrie canonique est écrite dans le CLOB `GEOJSON` par
+  `GeoJsonService.ecrireGeometrie(...)` sur la **même connexion et transaction**
+  que la création/modification.
+- En modification, l'absence de `points` conserve la géométrie existante ;
+  `"points": []` ou `"points": null` l'efface.
+- Sur les autres ressources (y compris `Logement`), `points` reste un champ
+  inconnu refusé par `RequeteJson` (erreur `400` indexée `points`).
 
 ## Route spécialisée du tableau de bord
 

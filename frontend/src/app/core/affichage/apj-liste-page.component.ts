@@ -142,7 +142,7 @@ export class ApjListePageComponent<T extends object> {
   @Input() liens: readonly LienAffichage<T>[] = [];
   @Input() creerHref = '';
   @Input() creerLibelle = 'Nouvelle entrée';
-  @Input() cleLigne: keyof T | null = null;
+  @Input() cleLigne: keyof T | null = 'id' as keyof T;
   @Input() messageVide = 'Aucun résultat.';
   @Input() triColonne: string | null = null;
   @Input() sensTri: 'asc' | 'desc' = 'asc';

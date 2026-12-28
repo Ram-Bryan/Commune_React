@@ -301,7 +301,8 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
 - **Stockage** : `COMMUNE.GEOJSON` et `FOKONTANY.GEOJSON` contiennent **la géométrie seule** (`Polygon` ou
   `MultiPolygon`), sans propriétés. Coordonnées en **[longitude, latitude]** ; anneau fermé (dernier point = premier).
   Colonnes facultatives : sans polygone valide, l'élément est affiché sans limite. Elles restent exclues du CRUD
-  générique et des vues `_LIB`.
+  générique par annotation et des vues `_LIB`, mais `points` est accepté en écriture via le contrat explicite
+  ci-dessous.
 - **Lecture serveur** : `commune.utils.GeoJsonService` lit ces CLOB avec des requêtes paramétrées fixes, sur la même
   connexion que l'opération en cours. Chaque réponse JSON de Commune, Fokontany ou Logement expose un champ
   `points` de la forme `[{ "longitude": ..., "latitude": ... }]` : listes, fiches, créations, modifications,
@@ -309,11 +310,20 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
   `MultiPolygon` sont extraits (les anneaux intérieurs sont ignorés) ; une géométrie absente, vide ou invalide donne
   `points: []`. Pour Logement, `points` contient toujours un point construit depuis `LONGITUDE` et `LATITUDE`
   (y compris `0`). Les classes `_Lib` sont prises en charge par héritage.
+- **Écriture serveur** : `points` est accepté en `POST`/`PUT` sur `communes` et `fokontany` uniquement. Chaque
+  point doit être un objet `{ longitude, latitude }` avec des nombres finis bornés (`longitude` dans `[-180, 180]`,
+  `latitude` dans `[-90, 90]`) ; l'anneau doit être fermé et comporter au moins trois points distincts. La liste
+  est canonicalisée en `Polygon` GeoJSON et écrite dans le CLOB `GEOJSON` par `GeoJsonService.ecrireGeometrie`
+  sur la même connexion et dans la même transaction que l'opération. En modification, l'absence de `points`
+  conserve la géométrie existante, `[]` ou `null` l'efface. `geojson` brut et `points` sur les autres ressources
+  (dont Logement) sont refusés avec une erreur `400` indexée sur le champ.
 - **Pas d'endpoint GeoJSON dédié** : il n'y a ni `/geo/*` ni export `FeatureCollection`. Le contrat REST est
-  l'enrichissement `points` ci-dessus.
-- **Carte** : le frontend Angular utilisera ces points avec Leaflet ; les polygones se dessinent en convertissant
+  l'enrichissement `points` en lecture et son écriture sur Commune/Fokontany.
+- **Carte** : le frontend Angular consomme ces points avec Leaflet ; les polygones se dessinent en convertissant
   chaque point en `[latitude, longitude]`, et les logements avec un marqueur `[latitude, longitude]`. Les communes
-  s'affichent d'abord ; un clic peut charger et afficher ses fokontany. Fond OpenStreetMap chargé en ligne
+  s'affichent d'abord ; un clic peut charger et afficher ses fokontany. Le formulaire Commune/Fokontany intègre un
+  éditeur de polygone (ajout/suppression/déplacement de sommets, préremplissage depuis `points`, anneau fermé
+  émis vers le champ masqué `points`). Fond OpenStreetMap chargé en ligne
   (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, avec la mention « © OpenStreetMap contributors »). Repli :
   sans points valides, ne rien dessiner pour l'élément.
 - **Fiche personne** : la fiche pourra utiliser le logement actuel (`PersonneLib` expose `longitude`/`latitude`) et

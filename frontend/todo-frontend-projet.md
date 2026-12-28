@@ -6,9 +6,10 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications récentes : `npm test` (54/54) et `npm run build` OK. Le build
-> signale toujours le dépassement du budget initial et l’usage CommonJS de
-> Leaflet.
+> Vérifications récentes : `npm test` (71/71 sur 5 fichiers de spec) et
+> `npm run build` OK. Le build signale toujours le dépassement du budget
+> initial (668 kB pour 500 kB) et l’usage CommonJS de Leaflet ; ces deux
+> avertissements sont non bloquants.
 > Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
 > conditionnelle, le filtrage du payload (`champSoumis`), les helpers
 > maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
@@ -52,24 +53,43 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   `personnes`, `residences`, `mariages`) déclarent recherche, colonnes, fiche,
   création/modification, suppression confirmée et lookups ; les libellés
   d'opérations/champs, indicateurs 0/1 et erreurs serveur par champ sont
-  formatés via `libelles-format.ts` et le moteur générique. Réserves backend :
-  aucun lookup `sexes` ni `actes`, donc `Personne.idsexe` utilise les options
-  statiques `SEX_M`/`SEX_F` (seed) et `idactedebut`/`idactefin`/les actes liés
-  Mariage sont saisis par identifiant texte ; `TypeActeChamp` et
-  `TypeActeNecessaire` n'ont pas de champs `_LIB`, les listes/fiches affichent
-  donc les identifiants de type d'acte.
-- **Saisie d'acte pilotée (Étape 3 terminée)** : l'écran dédié charge
-  `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et `TYPE_ACTE_NECESSAIRE`, adapte les champs
-  spécifiques, les personnes min/max et les dépendances, puis conserve le
-  maître/détail `save-with-details`. La fiche acte expose les actions valider,
-  annuler et supprimer selon l'état.
-- **Géographie (Étape 4 en cours)** : Leaflet est installé localement et un
+  formatés via `libelles-format.ts` et le moteur générique. Les erreurs serveur
+  maître/détail sont réparties sur le parent, les lignes ajoutées/modifiées et
+  les erreurs structurelles/globales ; les erreurs de champ restent visibles
+  même sur un contrôle pristine. Les fiches et détails préfèrent le libellé
+  initial d'un lookup lorsqu'il est fourni (`initialLabelField`) et appliquent
+  `format`. Les lookups backend `sexes` et `actes` sont exposés et consommés :
+  `Personne.idsexe` (`sexes`, libellé initial `sexelib`),
+  `Residence.idactedebut`, `Mariage.idactedebut`/`idactefin` et
+  `Acte.idacteprecedent`/`idactecible` (`actes`). Réserve backend restante :
+  `TypeActeChamp` et `TypeActeNecessaire` n'ont pas de champs `_LIB`, les
+  listes/fiches affichent donc les identifiants de type d'acte.
+- **Saisie d'acte pilotée (Étape 3 terminée)** : l'écran dédié charge les
+  pages complètes de `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et `TYPE_ACTE_NECESSAIRE`
+  via `rechercherTout` (sans filtre `id` sur `types-actes`, filtré localement),
+  adapte les champs spécifiques, les personnes min/max et les dépendances,
+  puis conserve le maître/détail `save-with-details`. Les erreurs de chargement
+  sont lisibles, les requêtes remplacées sont annulées et les réponses périmées
+  ignorées (génération) ; la signature est réinitialisée après échec ou type
+  introuvable. La fiche acte expose les actions valider, annuler et supprimer
+  selon l'état.
+- **Géographie (Étape 4 terminée)** : Leaflet est installé localement et un
   composant carte partagé affiche les polygones et marqueurs issus des
-  `points`. La page Carte affiche les communes, puis les fokontany et
-  logements de la commune sélectionnée ; les fiches géographiques affichent les
-  zones ou positions, et le formulaire Logement permet de cliquer/déplacer le
-  marqueur. Le dessin/écriture des polygones Commune/Fokontany reste bloqué
-  jusqu’à la validation d’un contrat d’écriture dédié côté backend.
+  `points`. La page Carte charge toutes les pages des communes, fokontany et
+  logements (`rechercherTout`), conserve les zones sans points dans les listes,
+  ignore les coordonnées non finies/invalides, garde les liens de consultation,
+  modification et création, et détruit proprement la carte Leaflet à la sortie
+  de l'écran. Les fiches géographiques affichent les zones ou positions, et le
+  formulaire Logement permet de cliquer/déplacer le marqueur. Le formulaire
+  Commune/Fokontany intègre l'éditeur de polygone : clic pour ajouter un
+  sommet, glisser pour déplacer, clic sur un sommet pour supprimer, bouton
+  « Effacer la limite », préremplissage depuis `points` et émission d'un anneau
+  fermé. Le backend accepte `points` en écriture sur Commune/Fokontany
+  (validation géométrique et écriture du `Polygon` canonique dans la même
+  transaction ; `[]`/`null` effacent, l'absence en modification conserve la
+  géométrie), tandis que `geojson` brut et `points` sur les autres ressources
+  restent refusés. Les métadonnées déclarent `points` en champ masqué pour
+  omettre une valeur vide à la création.
 - **Tableau de bord (Étape 5 terminée)** : la période et l’ordre des communes
   sont envoyés au service dédié, qui convertit les erreurs API en `ApiProblem`.
   L’écran présente les totaux et les ventilations par jour, type et commune,
@@ -80,10 +100,13 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   tableau de bord suivent maintenant le design system de
   [`frontend/modele/commune_design_system.md`](./modele/commune_design_system.md)
   et ses écrans de référence. Les fonctionnalités non implémentées dans
-  l’application (recherche globale, dessin de polygones, etc.) ne sont pas
-  présentées comme actives.
-- **Tests** : le service et l’écran Tableau de bord ont des tests ciblés ;
-  les scénarios carte mockée et recette métier restent à couvrir.
+  l’application (recherche globale, etc.) ne sont pas présentées comme
+  actives.
+- **Tests** : `npm test` couvre le core APJ (services, formulaires, erreurs
+  maître/détail, fiches formatées, routes), la saisie Acte, le tableau de bord
+  et la carte/éditeur de polygone Leaflet (ajout, déplacement, suppression de
+  sommets, fermeture de l'anneau, soumission `points` Commune/Fokontany). La
+  recette métier avec backend connecté reste à jouer (voir Étape 6).
 
 ---
 
@@ -124,18 +147,18 @@ lookups et erreurs serveur (`ApiProblem.errors`) sont déjà gérés par le core
 - [x] `types-actes-necessaires` : CRUD avec lookups `types-actes` pour
   `idtypemere` et `idtyperequis` ; refus serveur (même type, cycle, doublon)
   affichés par champ.
-- [x] `personnes` : CRUD ; `idsexe` en options statiques `SEX_M`/`SEX_F` en
-  attendant le lookup backend `sexes`, lookups `idpere`/`idmere` (personnes) ;
-  champs de lecture `nomcomplet`, `sexelib`, `statutlib`, logement/commune issus
-  de `PersonneLib` ; `datedeces` en lecture seule (écrite par l'acte de décès).
+- [x] `personnes` : CRUD ; `idsexe` via le lookup backend `sexes` (libellé
+  initial `sexelib`), lookups `idpere`/`idmere` (personnes) ; champs de lecture
+  `nomcomplet`, `sexelib`, `statutlib`, logement/commune issus de
+  `PersonneLib` ; `datedeces` en lecture seule (écrite par l'acte de décès).
 - [x] `residences` : CRUD ; lookups personne et logement ; dates de début/fin ;
-  `idactedebut` saisi en texte en attendant le lookup `actes` ; fiche avec
-  libellés personne/logement/fokontany/commune.
-- [x] `mariages` : CRUD ; lookups des deux conjoints ; actes liés en saisie
-  texte en attendant le lookup `actes` ; dates ; fiche lisible.
+  `idactedebut` via le lookup `actes` ; fiche avec libellés
+  personne/logement/fokontany/commune.
+- [x] `mariages` : CRUD ; lookups des deux conjoints ; `idactedebut` et
+  `idactefin` via le lookup `actes` ; dates ; fiche lisible.
 - [x] Vérifier pour chaque ressource : recherche paginée, tri, fiche, création,
   modification, suppression confirmée, messages d'erreur par champ, et aucune
-  logique HTTP dans un composant métier (43 tests frontend verts).
+  logique HTTP dans un composant métier.
 
 ## Étape 3 — Saisie d'acte pilotée par les tables `TYPE_ACTE*`
 
@@ -206,11 +229,13 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 
 ## Étape 4 — Géographie et Leaflet
 
-> **Prérequis backend** : `geojson` est volontairement exclu du CRUD générique
-> et seules les réponses `points` sont exposées. Avant de persister un polygone
-> Commune/Fokontany depuis Leaflet, définir et valider un contrat d'écriture
-> côté serveur (champ ou action explicite, contrôle géométrique, anneaux
-> fermés). Ne pas simuler cet enregistrement uniquement côté client.
+> **Contrat backend disponible** : `geojson` brut reste exclu du CRUD générique,
+> mais `points` est accepté en écriture sur `communes` et `fokontany`
+> uniquement. Le serveur valide les coordonnées (nombres finis bornés), exige
+> un anneau fermé d'au moins trois points distincts et écrit un `Polygon`
+> GeoJSON canonique dans la même transaction ; `[]` ou `null` effacent la
+> géométrie et l'absence de `points` en modification la conserve. Les erreurs
+> sont indexées sous `points`.
 
 - [x] Ajouter Leaflet 1.9.4 localement (pas de CDN), ses styles/icônes et
   l'attribution « © OpenStreetMap contributors ».
@@ -222,10 +247,10 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
   déplacement du marqueur) pour renseigner `longitude`/`latitude`, et
   inversement ; afficher `points` sur la fiche ; attention au sentinelle `0`
   du backend (pas de marqueur à `0,0` considéré comme une position valide).
-- [ ] Commune et Fokontany : dessin/édition de polygone dans le formulaire,
+- [x] Commune et Fokontany : dessin/édition de polygone dans le formulaire,
   conversion vers des coordonnées `[longitude, latitude]` fermées ; préremplir
-  depuis `points` (seuls les anneaux extérieurs sont lus). Brancher
-  l'enregistrement après disponibilité du contrat backend ci-dessus.
+  depuis `points` (seuls les anneaux extérieurs sont lus) et enregistrer via le
+  champ masqué `points` du contrat backend.
 - [x] Ajouter la carte à la navigation (page dédiée ou carte des communes) et
   l'utiliser sur la fiche Personne pour la résidence actuelle.
 
@@ -248,9 +273,10 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 
 ## Étape 6 — Tests et recette
 
-- [ ] Compléter les tests frontend des nouveaux écrans (métadonnées, acte
-  dynamique, carte mockée) et faire passer `npm test` et
-  `npm run build`.
+- [x] Compléter les tests frontend des nouveaux écrans (métadonnées, acte
+  dynamique, carte, éditeur de polygone, soumission `points`) et faire passer
+  `npm test` (71/71) et `npm run build` (avertissements budgétaires/CommonJS non
+  bloquants).
 - [ ] Rejouer les scénarios de [`docs/recette.md`](../docs/recette.md) avec le
   backend connecté, y compris les erreurs de validation et les liens entre
   écrans.

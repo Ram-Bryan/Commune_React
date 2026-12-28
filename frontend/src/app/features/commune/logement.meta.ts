@@ -26,6 +26,7 @@ export const logementMeta: ResourceMeta<LogementDto> = {
         searchFields: ['nom'],
         minChars: 2,
         limit: 20,
+        initialLabelField: 'fokontanylib',
       },
       validations: [{ type: 'required', message: 'Le fokontany est obligatoire.' }],
     },

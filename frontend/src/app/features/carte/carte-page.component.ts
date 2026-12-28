@@ -1,27 +1,33 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { catchError, forkJoin, map, Observable, of, timeout } from 'rxjs';
+import { Component, OnDestroy, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Observable, Subscription, catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { ApjMetaService, ApjResourceService } from '../../core/apj/services';
-import { CommuneDto, FokontanyDto, LogementDto } from '../commune/models';
-import { ApjMapComponent, MapPoint, MapPolygon } from './apj-map.component';
-import { PageResult } from '../../core/affichage/affichage.models';
-import { apiProblemMessage } from '../../core/api/api-error';
-import { ApiProblem } from '../../core/api/api.models';
+import { CommuneDto, FokontanyDto, GeoPointDto, LogementDto } from '../commune/models';
+import { ApjMapComponent, MapPoint, MapPolygon, pointGeoValide } from './apj-map.component';
+import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
 
 @Component({
   selector: 'commune-carte-page',
   standalone: true,
-  imports: [ApjMapComponent],
+  imports: [ApjMapComponent, RouterLink],
   template: `
     <header class="heading">
       <div>
         <h1>Carte des communes, fokontany et logements</h1>
         <p class="subtitle">Sélectionnez une commune pour consulter ses fokontany et logements.</p>
       </div>
-      @if (communeSelectionnee()) {
-        <button type="button" class="secondary" (click)="afficherToutes()">
-          Toutes les communes
-        </button>
-      }
+      <div class="heading-actions">
+        @if (communeSelectionnee()) {
+          <button type="button" class="secondary" (click)="afficherToutes()">
+            Toutes les communes
+          </button>
+        }
+        <nav class="quick-links" aria-label="Créer une ressource géographique">
+          <a routerLink="/apj/communes/nouvelle">Nouvelle commune</a>
+          <a routerLink="/apj/fokontany/nouvelle">Nouveau fokontany</a>
+          <a routerLink="/apj/logements/nouvelle">Nouveau logement</a>
+        </nav>
+      </div>
     </header>
     @if (loading()) {
     } @else if (error()) {
@@ -40,7 +46,13 @@ import { ApiProblem } from '../../core/api/api.models';
         <aside class="context-panel">
           @if (communeSelectionnee(); as commune) {
             <p class="eyebrow">Commune sélectionnée</p>
-            <h2>{{ commune.label }}</h2>
+            <div class="section-heading">
+              <h2>{{ commune.label }}</h2>
+              <span class="record-links">
+                <a [routerLink]="['/apj/communes', commune.id]">Consulter</a>
+                <a [routerLink]="['/apj/communes', commune.id, 'modifier']">Modifier</a>
+              </span>
+            </div>
             <p class="context-summary">
               {{ fokontanyDeCommune(commune.id).length }} fokontany affichés ·
               {{ logementsDeCommune(commune.id).length }} logements chargés
@@ -49,7 +61,7 @@ import { ApiProblem } from '../../core/api/api.models';
               <h3>Fokontany</h3>
               <ul class="context-list">
                 @for (fokontany of fokontanyDeCommune(commune.id); track fokontany.id) {
-                  <li>
+                  <li class="context-row">
                     <button
                       type="button"
                       class="context-item"
@@ -59,6 +71,10 @@ import { ApiProblem } from '../../core/api/api.models';
                       <span>{{ fokontany.label }}</span>
                       <small>{{ logementsDeFokontany(fokontany.id).length }} log.</small>
                     </button>
+                    <span class="record-links">
+                      <a [routerLink]="['/apj/fokontany', fokontany.id]">Consulter</a>
+                      <a [routerLink]="['/apj/fokontany', fokontany.id, 'modifier']">Modifier</a>
+                    </span>
                   </li>
                 } @empty {
                   <li class="empty">Aucun fokontany disponible pour cette commune.</li>
@@ -67,12 +83,21 @@ import { ApiProblem } from '../../core/api/api.models';
             </section>
             @if (fokontanySelectionne(); as fokontany) {
               <section class="context-section">
-                <h3>Logements — {{ fokontany.label }}</h3>
+                <div class="section-heading">
+                  <h3>Logements — {{ fokontany.label }}</h3>
+                  <a routerLink="/apj/logements/nouvelle">Nouveau logement</a>
+                </div>
                 <ul class="logement-list">
                   @for (logement of logementsDeFokontany(fokontany.id); track logement.id) {
-                    <li>
-                      <strong>{{ logement.nom || 'Logement ' + logement.id }}</strong>
-                      <small>{{ coordonnees(logement) }}</small>
+                    <li class="logement-item">
+                      <div>
+                        <strong>{{ logement.nom || 'Logement ' + logement.id }}</strong>
+                        <small>{{ coordonnees(logement) }}</small>
+                      </div>
+                      <span class="record-links">
+                        <a [routerLink]="['/apj/logements', logement.id]">Consulter</a>
+                        <a [routerLink]="['/apj/logements', logement.id, 'modifier']">Modifier</a>
+                      </span>
                     </li>
                   } @empty {
                     <li class="empty">Aucun logement chargé pour ce fokontany.</li>
@@ -86,11 +111,15 @@ import { ApiProblem } from '../../core/api/api.models';
             <p class="context-summary">Sélectionnez une commune sur la carte ou dans la liste.</p>
             <ul class="context-list commune-list">
               @for (commune of polygons(); track commune.id) {
-                <li>
+                <li class="context-row">
                   <button type="button" class="context-item" (click)="selectionnerCommune(commune)">
                     <span>{{ commune.label }}</span>
                     <small>{{ logementsDeCommune(commune.id).length }} log.</small>
                   </button>
+                  <span class="record-links">
+                    <a [routerLink]="['/apj/communes', commune.id]">Consulter</a>
+                    <a [routerLink]="['/apj/communes', commune.id, 'modifier']">Modifier</a>
+                  </span>
                 </li>
               } @empty {
                 <li class="empty">Aucune commune disponible.</li>
@@ -115,6 +144,41 @@ import { ApiProblem } from '../../core/api/api.models';
         justify-content: space-between;
         gap: 16px;
         margin: 0 0 20px;
+      }
+      .heading-actions {
+        display: grid;
+        justify-items: end;
+        gap: 10px;
+      }
+      .quick-links,
+      .record-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .quick-links a,
+      .record-links a,
+      .section-heading > a {
+        color: var(--forest);
+        text-decoration: none;
+      }
+      .quick-links a:hover,
+      .record-links a:hover,
+      .section-heading > a:hover {
+        text-decoration: underline;
+      }
+      .section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .context-row {
+        display: grid;
+        gap: 6px;
       }
       h1 {
         margin: 0;
@@ -238,12 +302,20 @@ import { ApiProblem } from '../../core/api/api.models';
       }
       .logement-list li {
         display: grid;
-        gap: 3px;
+        gap: 6px;
         padding: 9px 10px;
         border: 1px solid var(--line);
         border-radius: 4px;
         background: var(--surface-low);
         font-size: 12px;
+      }
+      .logement-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+      }
+      .logement-item > div {
+        display: grid;
+        gap: 3px;
       }
       .empty {
         padding: 10px;
@@ -258,12 +330,13 @@ import { ApiProblem } from '../../core/api/api.models';
       @media (max-width: 640px) {
         :host { padding: 20px 16px 32px; }
         .heading { flex-direction: column; }
+        .heading-actions { justify-items: start; }
         .context-panel { padding: 16px; }
       }
     `,
   ],
 })
-export class CartePageComponent implements OnInit {
+export class CartePageComponent implements OnInit, OnDestroy {
   private readonly metadata = inject(ApjMetaService);
   private readonly resources = inject(ApjResourceService);
 
@@ -277,31 +350,26 @@ export class CartePageComponent implements OnInit {
   private communes: readonly CommuneDto[] = [];
   private fokontany: readonly FokontanyDto[] = [];
   private logements: readonly LogementDto[] = [];
+  private abonnement?: Subscription;
 
   ngOnInit(): void {
     const communes = this.metadata.obtenir<CommuneDto>('communes');
     const fokontany = this.metadata.obtenir<FokontanyDto>('fokontany');
     const logements = this.metadata.obtenir<LogementDto>('logements');
 
-    forkJoin({
-      communesPage: this.requete<PageResult<CommuneDto>>(
-        this.resources.rechercher<CommuneDto>(communes, {}, 1, 100),
-      ),
-      fokontanyPage: this.requete<PageResult<FokontanyDto>>(
-        this.resources.rechercher<FokontanyDto>(fokontany, {}, 1, 100),
-      ),
-      logementsPage: this.requete<PageResult<LogementDto>>(
-        this.resources.rechercher<LogementDto>(logements, {}, 1, 100),
-      ),
+    this.abonnement = forkJoin({
+      communes: this.requete(this.resources.rechercherTout<CommuneDto>(communes)),
+      fokontany: this.requete(this.resources.rechercherTout<FokontanyDto>(fokontany)),
+      logements: this.requete(this.resources.rechercherTout<LogementDto>(logements)),
     }).subscribe({
-      next: ({ communesPage, fokontanyPage, logementsPage }) => {
-        this.communes = communesPage.value.rows;
-        this.fokontany = fokontanyPage.value.rows;
-        this.logements = logementsPage.value.rows;
+      next: ({ communes: communesChargees, fokontany: fokontanyCharges, logements: logementsCharges }) => {
+        this.communes = communesChargees.value;
+        this.fokontany = fokontanyCharges.value;
+        this.logements = logementsCharges.value;
         const erreurs = [
-          communesPage.error,
-          fokontanyPage.error,
-          logementsPage.error,
+          communesChargees.error,
+          fokontanyCharges.error,
+          logementsCharges.error,
         ].filter((message): message is string => Boolean(message));
         this.error.set(erreurs.length
           ? `Chargement géographique partiel : ${erreurs.join(' | ')}`
@@ -310,37 +378,28 @@ export class CartePageComponent implements OnInit {
         this.loading.set(false);
       },
       error: (problem: unknown) => {
-        this.error.set(problem instanceof Error
-          ? problem.message
-          : typeof problem === 'object' && problem !== null
-            ? apiProblemMessage(problem as ApiProblem)
-            : 'Impossible de charger les données géographiques.');
+        this.error.set(apiProblemMessage(toApiProblem(problem)));
         this.loading.set(false);
       },
     });
   }
 
-  private requete<
-    T extends PageResult<CommuneDto> | PageResult<FokontanyDto> | PageResult<LogementDto>,
-  >(
-    observable: Observable<T>,
-  ) {
+  ngOnDestroy(): void {
+    this.abonnement?.unsubscribe();
+    this.abonnement = undefined;
+  }
+
+  private requete<T extends object>(
+    observable: Observable<readonly T[]>,
+  ): Observable<{ value: readonly T[]; error: string | null }> {
     return observable.pipe(
       timeout(15000),
       map((value) => ({ value, error: null as string | null })),
       catchError((problem: unknown) => {
-        const message = typeof problem === 'object' && problem !== null
-          ? apiProblemMessage(problem as ApiProblem)
-          : 'La requête géographique a expiré.';
-        return of({
-          value: {
-            rows: [],
-            page: 1,
-            pageSize: 100,
-            total: 0,
-          } as unknown as T,
-          error: message,
-        });
+        const message = problem instanceof Error && problem.name === 'TimeoutError'
+          ? 'La requête géographique a expiré.'
+          : apiProblemMessage(toApiProblem(problem));
+        return of({ value: [] as readonly T[], error: message });
       }),
     );
   }
@@ -351,12 +410,7 @@ export class CartePageComponent implements OnInit {
     this.polygons.set(this.communes.map((commune) => ({
       id: commune.id,
       label: commune.nom,
-      points: (commune.points ?? [])
-        .filter((point) => this.pointValide(point.longitude, point.latitude))
-        .map((point) => ({
-          longitude: point.longitude,
-          latitude: point.latitude,
-        })),
+      points: this.pointsValides(commune.points),
     })));
     this.markers.set([]);
   }
@@ -375,35 +429,18 @@ export class CartePageComponent implements OnInit {
     this.polygons.set(fokontanyCommune.map((fokontany) => ({
       id: fokontany.id,
       label: fokontany.nom,
-      points: (fokontany.points ?? [])
-        .filter((point) => this.pointValide(point.longitude, point.latitude))
-        .map((point) => ({
-          longitude: point.longitude,
-          latitude: point.latitude,
-        })),
+      points: this.pointsValides(fokontany.points),
     })));
-    this.markers.set(this.logements
-      .filter((logement) => idsFokontany.has(logement.idfokontany))
-      .map((logement) => ({
-        longitude: logement.longitude,
-        latitude: logement.latitude,
-        label: logement.nom ?? `Logement ${logement.id}`,
-        id: logement.id,
-      }))
-      .filter((point) => this.pointValide(point.longitude, point.latitude)));
+    this.markers.set(this.marqueursLogements(
+      this.logements.filter((logement) => idsFokontany.has(logement.idfokontany)),
+    ));
   }
 
   selectionnerFokontany(fokontany: MapPolygon): void {
     this.fokontanySelectionne.set(fokontany);
-    this.markers.set(this.logements
-      .filter((logement) => logement.idfokontany === fokontany.id)
-      .map((logement) => ({
-        longitude: logement.longitude,
-        latitude: logement.latitude,
-        label: logement.nom ?? `Logement ${logement.id}`,
-        id: logement.id,
-      }))
-      .filter((point) => this.pointValide(point.longitude, point.latitude)));
+    this.markers.set(this.marqueursLogements(
+      this.logements.filter((logement) => logement.idfokontany === fokontany.id),
+    ));
   }
 
   fokontanyDeCommune(idcommune: string): MapPolygon[] {
@@ -425,16 +462,56 @@ export class CartePageComponent implements OnInit {
   }
 
   coordonnees(logement: LogementDto): string {
+    if (
+      typeof logement.longitude !== 'number'
+      || typeof logement.latitude !== 'number'
+      || !this.pointValide(logement.longitude, logement.latitude)
+    ) {
+      return 'Coordonnées non renseignées';
+    }
     return `${logement.longitude.toFixed(4)}, ${logement.latitude.toFixed(4)}`;
   }
 
+  private marqueursLogements(logements: readonly LogementDto[]): MapPoint[] {
+    const points: MapPoint[] = [];
+    for (const logement of logements) {
+      if (
+        typeof logement.longitude !== 'number'
+        || typeof logement.latitude !== 'number'
+        || !this.pointValide(logement.longitude, logement.latitude)
+      ) {
+        continue;
+      }
+      points.push({
+        longitude: logement.longitude,
+        latitude: logement.latitude,
+        label: logement.nom ?? `Logement ${logement.id}`,
+        id: logement.id,
+      });
+    }
+    return points;
+  }
+
+  private pointsValides(points: readonly GeoPointDto[] | undefined): MapPoint[] {
+    if (!Array.isArray(points)) return [];
+    const resultat: MapPoint[] = [];
+    for (const point of points) {
+      if (typeof point !== 'object' || point === null) continue;
+      const longitude = point.longitude;
+      const latitude = point.latitude;
+      if (
+        typeof longitude !== 'number'
+        || typeof latitude !== 'number'
+        || !this.pointValide(longitude, latitude)
+      ) {
+        continue;
+      }
+      resultat.push({ longitude, latitude });
+    }
+    return resultat;
+  }
+
   private pointValide(longitude: number, latitude: number): boolean {
-    return Number.isFinite(longitude)
-      && Number.isFinite(latitude)
-      && !(longitude === 0 && latitude === 0)
-      && longitude >= -180
-      && longitude <= 180
-      && latitude >= -90
-      && latitude <= 90;
+    return pointGeoValide(longitude, latitude);
   }
 }

@@ -73,10 +73,10 @@ public class Acte extends ClassMere {
     @ApjChamp
     private Date dateexpiration;
 
-    @ApjChamp
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String idacteprecedent;
 
-    @ApjChamp
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String idactecible;
 
     @ApjChamp(ecriture = true, longueurMax = 255)

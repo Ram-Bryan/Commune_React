@@ -4,12 +4,14 @@ import bean.CGenUtil;
 import bean.ClassMAPTable;
 import bean.ValidationException;
 import commune.api.annotation.ApjChamp;
+import commune.api.annotation.ApjLookup;
 import commune.api.annotation.ApjRessource;
 import commune.api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
 @ApjRessource(nom = "sexes")
+@ApjLookup(nom = "sexes", recherche = "libelle", libelles = {"libelle"}, valeur = "id")
 public class Sexe extends ClassMAPTable {
     @ApjChamp(tri = true)
     private String id;

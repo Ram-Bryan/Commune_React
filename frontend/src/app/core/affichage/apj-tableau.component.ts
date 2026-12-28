@@ -226,7 +226,7 @@ export class ApjTableauComponent<T extends object> {
   @Input() colonnes: readonly ColonneAffichage<T>[] = [];
   @Input() liens: readonly LienAffichage<T>[] = [];
   @Input() messageVide = 'Aucun résultat.';
-  @Input() cleLigne: keyof T | null = null;
+  @Input() cleLigne: keyof T | null = 'id' as keyof T;
   @Input() triColonne: string | null = null;
   @Input() sensTri: 'asc' | 'desc' = 'asc';
   @Input() taillesPage: readonly number[] = [25, 50, 100, 200];
@@ -272,8 +272,8 @@ export class ApjTableauComponent<T extends object> {
   }
 
   cleDeTexte(ligne: T): string {
-    if (!this.cleLigne) return '';
-    const value = (ligne as Record<string, unknown>)[String(this.cleLigne)];
+    const cle = this.cleLigne ?? 'id';
+    const value = (ligne as Record<string, unknown>)[String(cle)];
     return value === null || value === undefined ? '' : String(value);
   }
 }

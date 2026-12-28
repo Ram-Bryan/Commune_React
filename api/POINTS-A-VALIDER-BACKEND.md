@@ -42,15 +42,23 @@ Elles valident les règles à suivre et guident l'implémentation du backend Jav
 10. **Enums — validé.** Utiliser strictement les valeurs SQL pour
     `TYPE_ACTE.operation` et `TYPE_ACTE_CHAMP.nomchamp`; garder SQL, backend et
     frontend cohérents.
-11. **GeoJSON — validé.** Exclure `geojson` du CRUD standard. La lecture
-    géographique est enrichie côté serveur par `GeoJsonService` sous la forme
-    d'un champ `points` (`[{ longitude, latitude }]`) dans les réponses des
-    communes, fokontany et logements, sans endpoint `/geo/*` ni
-    `FeatureCollection`. Pour Commune et Fokontany, `GeoJsonService` lit le
-    CLOB `GEOJSON` par requête fixe paramétrée et extrait les anneaux extérieurs
-    des `Polygon`/`MultiPolygon` ; une géométrie absente ou invalide donne
-    `points: []`. Pour Logement, `points` est construit depuis `longitude` et
-    `latitude`.
+11. **GeoJSON — validé, contrat d'écriture inclus.** `geojson` brut reste
+    exclu du CRUD standard et refusé en écriture. La lecture géographique est
+    enrichie côté serveur par `GeoJsonService` sous la forme d'un champ `points`
+    (`[{ longitude, latitude }]`) dans les réponses des communes, fokontany et
+    logements, sans endpoint `/geo/*` ni `FeatureCollection`. Pour Commune et
+    Fokontany, `GeoJsonService` lit le CLOB `GEOJSON` par requête fixe
+    paramétrée et extrait les anneaux extérieurs des `Polygon`/`MultiPolygon` ;
+    une géométrie absente ou invalide donne `points: []`. Pour Logement,
+    `points` est construit depuis `longitude` et `latitude`.
+    En écriture, `points` est accepté (`POST`/`PUT`) sur `communes` et
+    `fokontany` uniquement : chaque coordonnée doit être numérique finie et
+    bornée (`longitude ±180`, `latitude ±90`), l'anneau doit être fermé avec au
+    moins trois points distincts, puis est canonicalisé en `Polygon` GeoJSON et
+    écrit dans le CLOB sur la même transaction. En modification, l'absence de
+    `points` conserve la géométrie, `[]` ou `null` l'efface ; `points` sur les
+    autres ressources (dont Logement) et `geojson` brut sont refusés avec une
+    erreur `400` indexée sur le champ concerné.
 
 ## Erreurs, suppression et sécurité
 
@@ -103,9 +111,12 @@ Ces pratiques éclairent les décisions. L'API REST APJ générique est impléme
 pour les ressources validées : communes, fokontany, logements, actes,
 catalogues de référence (`sexes`, `types-actes`, `types-actes-champs`,
 `types-actes-necessaires`), personnes, résidences et mariages. Les réponses
-géographiques sont enrichies de `points`, le tableau de bord est exposé par
-`GET /api/v1/apj/dashboard` et les JSP/assets hérités ont été retirés. Les
-smoke-tests `backend/test-api.sh` ont été exécutés avec succès sur
+géographiques sont enrichies de `points` et acceptent `points` en écriture sur
+`communes`/`fokontany`. Les lookups `sexes` et `actes` sont exposés, et
+`Acte.idacteprecedent`/`idactecible` sont écrivables. Le tableau de bord est
+exposé par `GET /api/v1/apj/dashboard` et les JSP/assets hérités ont été
+retirés. Les smoke-tests `backend/test-api.sh` couvrent aussi l'écriture
+GeoJSON et les lookups ; les derniers cas ajoutés restent à rejouer sur
 Tomcat/Oracle. Les éléments exclus (métadonnées complètes, recettes et écrans
 spéciaux, pont/URLs JSP, permissions par champ, actions en masse, export et
 cache avancé) restent hors périmètre et sont récapitulés dans `backend/TODO.md`.

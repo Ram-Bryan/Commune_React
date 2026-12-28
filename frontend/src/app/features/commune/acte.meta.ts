@@ -1,6 +1,15 @@
 import { ContexteGeneration, ResourceMeta } from '../../core/apj/models';
 import { ActeDto } from './models';
 
+const lookupActes = {
+  resource: 'actes',
+  valueField: 'id',
+  labelField: 'designation',
+  searchFields: ['typeactelib'],
+  minChars: 2,
+  limit: 20,
+} as const;
+
 function texte(valeur: unknown): string {
   return typeof valeur === 'string' ? valeur.trim() : '';
 }
@@ -71,6 +80,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         searchFields: ['nom'],
         minChars: 2,
         limit: 20,
+        initialLabelField: 'communelib',
       },
       validations: [{ type: 'required', message: 'La commune est obligatoire.' }],
     },
@@ -117,14 +127,18 @@ export const acteMeta: ResourceMeta<ActeDto> = {
     },
     {
       name: 'idacteprecedent',
-      label: 'Acte précédent (identifiant)',
-      type: 'text',
+      label: 'Acte précédent',
+      type: 'select',
+      placeholder: 'Rechercher un acte…',
+      lookup: lookupActes,
       helpText: 'Acte lié précédent, contrôlé côté serveur.',
     },
     {
       name: 'idactecible',
-      label: 'Acte cible (identifiant)',
-      type: 'text',
+      label: 'Acte cible',
+      type: 'select',
+      placeholder: 'Rechercher un acte…',
+      lookup: lookupActes,
       helpText: 'Acte visé par une certification ou une légalisation.',
     },
     {
@@ -218,6 +232,7 @@ export const acteMeta: ResourceMeta<ActeDto> = {
         fields: [
           { name: 'id', visible: false, submit: false },
           { name: 'typeactelib', visible: false, submit: false },
+          { name: 'communelib', visible: false, submit: false },
           { name: 'demandeurlib', visible: false, submit: false },
           { name: 'idtypeacte', required: true, order: 1 },
           { name: 'idcommune', required: true, order: 2 },
@@ -225,7 +240,9 @@ export const acteMeta: ResourceMeta<ActeDto> = {
           { name: 'dateacte', required: true, order: 4 },
           { name: 'dateevenement', order: 5 },
           { name: 'idlogement', order: 6 },
-          { name: 'designation', order: 7 },
+          { name: 'idacteprecedent', order: 7 },
+          { name: 'idactecible', order: 8 },
+          { name: 'designation', order: 9 },
         ],
       },
       detailTitle: 'Personnes concernées',

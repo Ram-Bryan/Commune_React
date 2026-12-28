@@ -8,6 +8,7 @@ import { ApjFormulaireComponent } from './apj-formulaire.component';
 import { ApjMapComponent, MapPoint } from '../../../features/carte/apj-map.component';
 
 const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
+const POINTS_VIDES: readonly MapPoint[] = [];
 
 @Component({
   selector: 'apj-page-insert',
@@ -55,6 +56,26 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
           />
         </section>
       }
+      @if (editeurPolygone) {
+        <section class="map-section" aria-label="Limite géographique">
+          <div class="map-heading">
+            <h2>Limite géographique</h2>
+            <button type="button" class="secondary" (click)="effacerPoints()">
+              Effacer la limite
+            </button>
+          </div>
+          <apj-map
+            [label]="'Dessiner la limite géographique'"
+            [polygonEditable]="true"
+            [polygonPoints]="pointsEditeur"
+            (polygonChange)="changerPoints($event)"
+          />
+          <p class="map-help">
+            Cliquez sur la carte pour ajouter un sommet, glissez un sommet pour le déplacer,
+            cliquez sur un sommet pour le supprimer.
+          </p>
+        </section>
+      }
     </section>
   `,
   styles: [
@@ -94,6 +115,33 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
       .map-section h2 {
         margin: 0 0 10px;
         font-size: 18px;
+      }
+      .map-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .map-heading h2 {
+        margin: 0;
+      }
+      .map-help {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .secondary {
+        min-height: 34px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
       }
       .error {
         color: var(--danger);
@@ -161,6 +209,16 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     return { longitude, latitude };
   }
 
+  get editeurPolygone(): boolean {
+    return this.resource.name === 'communes' || this.resource.name === 'fokontany';
+  }
+
+  get pointsEditeur(): readonly MapPoint[] {
+    if (!this.editeurPolygone) return POINTS_VIDES;
+    const points = this.valeursFormulaire['points'];
+    return Array.isArray(points) ? (points as readonly MapPoint[]) : POINTS_VIDES;
+  }
+
   valeursChange(valeurs: Readonly<Record<string, unknown>>): void {
     this.valeursFormulaire = { ...valeurs };
   }
@@ -168,6 +226,14 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   changerPosition(point: MapPoint): void {
     this.formulaire?.changer('longitude', point.longitude);
     this.formulaire?.changer('latitude', point.latitude);
+  }
+
+  changerPoints(points: readonly MapPoint[]): void {
+    this.formulaire?.changer('points', points);
+  }
+
+  effacerPoints(): void {
+    this.changerPoints([]);
   }
 
   ngOnChanges(): void {

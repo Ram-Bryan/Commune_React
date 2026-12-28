@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { map } from 'rxjs';
 import { apiProblemMessage } from '../../api/api-error';
+import { ApiProblem } from '../../api/api.models';
 import {
   ApjLookupOption,
   ApjMetaService,
@@ -37,9 +38,21 @@ import { erreursChamp } from './apj-form-validation';
 import {
   construirePayloadMaitreDetail,
   creerSnapshotLigne,
+  ligneEstAjoutee,
+  ligneEstModifiee,
+  repartirErreursMaitreDetail,
   SnapshotLigneDetail,
   verifierReponseMaitreDetail,
 } from './apj-master-detail';
+
+const EMPTY_MESSAGES: readonly string[] = [];
+
+function messagesServeur(control: AbstractControl<unknown>): string[] {
+  const server = control.errors?.['server'];
+  return Array.isArray(server)
+    ? server.filter((item): item is string => typeof item === 'string')
+    : [];
+}
 
 @Component({
   selector: 'apj-page-insert-multiple',
@@ -51,6 +64,13 @@ import {
     }
     @if (state.error()) {
       <p class="error" role="alert">{{ messageErreur }}</p>
+    }
+    @if (erreursGlobales().length) {
+      <div class="field-errors" role="alert">
+        @for (message of erreursGlobales(); track $index) {
+          <p>{{ message }}</p>
+        }
+      </div>
     }
     <form [formGroup]="form" (ngSubmit)="enregistrer()">
       @if (afficherTitre) {
@@ -94,6 +114,13 @@ import {
           @for (ligne of details.controls; track cleLigne(ligne); let index = $index) {
             <fieldset [formGroupName]="index">
               <legend>{{ detailLineTitle }} {{ index + 1 }}</legend>
+              @if (erreursLigne(ligne).length) {
+                <div class="field-errors" role="alert">
+                  @for (message of erreursLigne(ligne); track $index) {
+                    <p>{{ message }}</p>
+                  }
+                </div>
+              }
               <div class="detail-row">
                 @for (champVue of page.detailFields; track champVue.name) {
                   @if (metaDetail(champVue.name); as meta) {
@@ -299,6 +326,10 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   @Output() parentChange = new EventEmitter<Record<string, unknown>>();
 
   readonly state = new ApjPageState<ReponseMaitreDetail>();
+  readonly erreursGlobales = signal<readonly string[]>([]);
+  readonly erreursStructurelles = signal<
+    ReadonlyMap<ApjFormRecord, readonly string[]>
+  >(new Map());
   readonly parentForm = new FormRecord<AbstractControl<unknown>>({});
   readonly details = new FormArray<ApjFormRecord>([]);
   readonly form = new FormGroup({ parent: this.parentForm, details: this.details });
@@ -306,7 +337,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   private readonly metadata = inject(ApjMetaService);
   private snapshots: SnapshotLigneDetail[] = [];
   private deletedIds: string[] = [];
-  private clesLignes: string[] = [];
+  private clesLignes = new WeakMap<ApjFormRecord, string>();
   private compteurLignes = 0;
   private libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
   private readonly generations = new SuiviGenerations();
@@ -364,6 +395,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(): void {
+    this.effacerErreursServeur();
     this.state.reinitialiser();
     const premiereDefinition = this.resourceCourante === null;
     const resourceChanged = this.resourceCourante !== this.resource;
@@ -373,7 +405,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.details.clear();
     this.snapshots = [];
     this.deletedIds = [];
-    this.clesLignes = [];
+    this.clesLignes = new WeakMap<ApjFormRecord, string>();
     this.generations.reinitialiser();
     this.libellesParForm = new WeakMap<ApjFormRecord, Record<string, string>>();
 
@@ -413,8 +445,15 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
 
   erreurs(form: ApjFormRecord, name: string): string[] {
     const control = form.controls[name];
-    if (!control || (!control.touched && !control.dirty)) return [];
-    return erreursChamp(this.metaForForm(form, name), control);
+    if (!control) return [];
+    if (control.touched || control.dirty) {
+      return erreursChamp(this.metaForForm(form, name), control);
+    }
+    return messagesServeur(control);
+  }
+
+  erreursLigne(ligne: ApjFormRecord): readonly string[] {
+    return this.erreursStructurelles().get(ligne) ?? EMPTY_MESSAGES;
   }
 
   obligatoire(meta: ChampMeta, vue: ChampVue): boolean {
@@ -471,8 +510,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   cleLigne(ligne: ApjFormRecord): string {
-    const index = this.details.controls.indexOf(ligne);
-    const cle = index >= 0 ? this.clesLignes[index] : undefined;
+    const cle = this.clesLignes.get(ligne);
     if (!cle) throw new Error('Clé temporaire de ligne maître/détail absente.');
     return cle;
   }
@@ -485,12 +523,13 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     const id = this.details.at(index).getRawValue()['id'];
     if (typeof id === 'string' && id) this.deletedIds.push(id);
     this.details.removeAt(index);
-    this.clesLignes.splice(index, 1);
     this.appliquerGenerations();
     this.rafraichirValidateurs(this.parentForm);
   }
 
   enregistrer(): void {
+    this.effacerErreursServeur();
+    this.state.effacerErreur();
     this.parentForm.markAllAsTouched();
     for (const ligne of this.details.controls) ligne.markAllAsTouched();
     if (this.details.length < (this.resource.masterDetail?.minRows ?? 0)) return;
@@ -502,15 +541,81 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
         .sauvegarderMaitreDetail(this.resource, this.id, payload)
         .pipe(map(verifierReponseMaitreDetail)),
       (response) => this.sauvegarde.emit(response.parent),
+      (problem) => this.appliquerErreursServeur(problem),
     );
   }
 
+  private effacerErreursServeur(): void {
+    for (const control of Object.values(this.parentForm.controls)) {
+      effacerErreurServeur(control);
+    }
+    for (const ligne of this.details.controls) {
+      for (const control of Object.values(ligne.controls)) {
+        effacerErreurServeur(control);
+      }
+    }
+    this.erreursGlobales.set([]);
+    this.erreursStructurelles.set(new Map());
+  }
+
+  private appliquerErreursServeur(problem: ApiProblem): void {
+    const erreurs = problem.errors;
+    if (!erreurs) return;
+    const globales: string[] = [];
+    const structurelles = new Map<ApjFormRecord, string[]>();
+    const ajouterStructurelle = (ligne: ApjFormRecord, messages: readonly string[]) => {
+      const existantes = structurelles.get(ligne) ?? [];
+      structurelles.set(ligne, [...existantes, ...messages]);
+    };
+    const ajouterChamp = (control: AbstractControl<unknown>, messages: readonly string[]) => {
+      control.setErrors({ ...(control.errors ?? {}), server: [...messages] });
+    };
+    const lignesAjoutees = this.details.controls.filter((ligne) =>
+      ligneEstAjoutee(ligne.getRawValue()),
+    );
+    const lignesModifiees = this.details.controls.filter((ligne) =>
+      ligneEstModifiee(ligne.getRawValue(), this.snapshots),
+    );
+
+    for (const cible of repartirErreursMaitreDetail(
+      erreurs,
+      this.champsParent.map((champ) => champ.name),
+    )) {
+      if (cible.type === 'parent') {
+        const control = this.parentForm.controls[cible.champ];
+        if (control) ajouterChamp(control, cible.messages);
+        else globales.push(...cible.messages);
+        continue;
+      }
+      if (cible.type === 'global') {
+        globales.push(...cible.messages);
+        continue;
+      }
+      const cibles = cible.type === 'ajout' ? lignesAjoutees : lignesModifiees;
+      const ligne = cibles[cible.indice];
+      if (!ligne) {
+        globales.push(...cible.messages);
+        continue;
+      }
+      if (cible.champ) {
+        const control = ligne.controls[cible.champ];
+        if (control) ajouterChamp(control, cible.messages);
+        else ajouterStructurelle(ligne, cible.messages);
+      } else {
+        ajouterStructurelle(ligne, cible.messages);
+      }
+    }
+    this.erreursGlobales.set(globales);
+    this.erreursStructurelles.set(structurelles);
+  }
+
   private initialiser(response: ReponseMaitreDetail): void {
+    this.effacerErreursServeur();
     this.construireForm(this.parentForm, this.resource, this.champsParent, response.parent);
     this.details.clear();
     this.snapshots = [];
     this.deletedIds = [];
-    this.clesLignes = [];
+    this.clesLignes = new WeakMap<ApjFormRecord, string>();
     for (const detail of response.details) {
       const ligne = this.creerForm(this.detailResource, this.page.detailFields, detail);
       this.enregistrerCleLigne(ligne);
@@ -526,9 +631,9 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
     this.parentChange.emit(this.parentForm.getRawValue());
   }
 
-  private enregistrerCleLigne(_ligne: ApjFormRecord): void {
+  private enregistrerCleLigne(ligne: ApjFormRecord): void {
     this.compteurLignes += 1;
-    this.clesLignes.push(`detail-${this.compteurLignes}`);
+    this.clesLignes.set(ligne, `detail-${this.compteurLignes}`);
   }
 
   private creerForm(

@@ -52,7 +52,7 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
     {
       name: 'points',
       label: 'Points géographiques',
-      type: 'text',
+      type: 'hidden',
       format: formaterPoints,
       helpText: 'Coordonnées issues de la géométrie enregistrée côté serveur.',
     },
@@ -112,6 +112,7 @@ export const fokontanyMeta: ResourceMeta<FokontanyDto> = {
           { name: 'communelib', visible: false, submit: false },
           { name: 'idcommune', label: 'Commune', required: true, order: 1 },
           { name: 'nom', required: true, order: 2 },
+          { name: 'points', visible: false },
         ],
       },
       submitLabel: 'Créer le fokontany',

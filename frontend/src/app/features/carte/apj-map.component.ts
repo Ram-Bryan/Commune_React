@@ -5,6 +5,7 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   ViewChild,
@@ -61,19 +62,24 @@ export function pointGeoValide(longitude: number, latitude: number): boolean {
     `,
   ],
 })
-export class ApjMapComponent implements AfterViewInit, OnChanges {
+export class ApjMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @ViewChild('mapElement', { static: true }) mapElement!: ElementRef<HTMLDivElement>;
   @Input() label = 'Carte géographique';
   @Input() polygons: readonly MapPolygon[] = [];
   @Input() markers: readonly MapPoint[] = [];
   @Input() marker: MapPoint | null = null;
   @Input() markerEditable = false;
+  @Input() polygonEditable = false;
+  @Input() polygonPoints: readonly MapPoint[] = [];
   @Output() polygonClick = new EventEmitter<MapPolygon>();
   @Output() markerChange = new EventEmitter<MapPoint>();
+  @Output() polygonChange = new EventEmitter<MapPoint[]>();
 
   private map: L.Map | null = null;
   private markerLayer: L.Marker | null = null;
   private layers: L.Layer[] = [];
+  private editionLayers: L.Layer[] = [];
+  private sommets: MapPoint[] = [];
 
   ngAfterViewInit(): void {
     this.map = L.map(this.mapElement.nativeElement, {
@@ -84,6 +90,10 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
       maxZoom: 19,
     }).addTo(this.map);
     this.map.on('click', (event: L.LeafletMouseEvent) => {
+      if (this.polygonEditable) {
+        this.ajouterSommet({ longitude: event.latlng.lng, latitude: event.latlng.lat });
+        return;
+      }
       if (!this.markerEditable) return;
       const point = { longitude: event.latlng.lng, latitude: event.latlng.lat };
       this.positionnerMarqueur(point);
@@ -93,18 +103,44 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.map && (
-      changes['polygons'] || changes['markers'] || changes['marker']
-    )) {
+    let actualiser = false;
+    if (changes['polygonPoints'] || changes['polygonEditable']) {
+      const normalises = this.normaliserSommets(this.polygonPoints);
+      if (!this.memesSommets(normalises, this.sommets)) {
+        this.sommets = normalises;
+        actualiser = true;
+      } else if (changes['polygonEditable']) {
+        actualiser = true;
+      }
+    }
+    if (!this.map) return;
+    if (
+      actualiser
+      || changes['polygons']
+      || changes['markers']
+      || changes['marker']
+    ) {
       this.actualiser();
     }
   }
 
+  ngOnDestroy(): void {
+    this.map?.remove();
+    this.map = null;
+    this.layers = [];
+    this.editionLayers = [];
+    this.markerLayer = null;
+    this.sommets = [];
+  }
+
   private actualiser(): void {
     if (!this.map) return;
+    if (this.markerLayer) {
+      this.map.removeLayer(this.markerLayer);
+      this.markerLayer = null;
+    }
     for (const layer of this.layers) this.map.removeLayer(layer);
     this.layers = [];
-    this.markerLayer = null;
     const styles = getComputedStyle(this.mapElement.nativeElement);
     const primary = styles.getPropertyValue('--primary').trim();
     const accent = styles.getPropertyValue('--accent').trim();
@@ -139,8 +175,133 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
     }
 
     if (this.marker) this.positionnerMarqueur(this.marker);
+    this.dessinerEditionPolygone();
     const bounds = this.mapBounds();
     if (bounds) this.map.fitBounds(bounds, { padding: [20, 20], maxZoom: 15 });
+  }
+
+  private dessinerEditionPolygone(): void {
+    if (!this.map) return;
+    for (const layer of this.editionLayers) this.map.removeLayer(layer);
+    this.editionLayers = [];
+    if (!this.polygonEditable) return;
+
+    const positions = this.coordinates(this.sommets);
+    if (positions.length >= 3) {
+      const polygone = L.polygon(positions, {
+        color: '#1f6f5c',
+        weight: 2,
+        fillColor: '#1f6f5c',
+        fillOpacity: 0.15,
+        interactive: false,
+      }).addTo(this.map);
+      this.editionLayers.push(polygone);
+    } else if (positions.length === 2) {
+      const ligne = L.polyline(positions, {
+        color: '#1f6f5c',
+        weight: 2,
+        interactive: false,
+      }).addTo(this.map);
+      this.editionLayers.push(ligne);
+    }
+
+    const icone = L.divIcon({
+      className: 'apj-sommet',
+      html: '<span style="display:block;width:14px;height:14px;margin:1px;border-radius:50%;background:#1f6f5c;border:2px solid #ffffff;box-sizing:border-box;"></span>',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+    for (let index = 0; index < this.sommets.length; index++) {
+      const position = this.position(this.sommets[index]);
+      if (!position) continue;
+      const rang = index;
+      const marqueur = L.marker(position, {
+        draggable: true,
+        keyboard: true,
+        icon: icone,
+        bubblingMouseEvents: false,
+      }).addTo(this.map);
+      marqueur.on('click', (event: L.LeafletMouseEvent) => {
+        if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        this.supprimerSommet(rang);
+      });
+      marqueur.on('dragend', () => {
+        const latlng = marqueur.getLatLng();
+        this.remplacerSommet(rang, { longitude: latlng.lng, latitude: latlng.lat });
+      });
+      this.editionLayers.push(marqueur);
+    }
+  }
+
+  private ajouterSommet(point: MapPoint): void {
+    if (!this.polygonEditable || !pointGeoValide(point.longitude, point.latitude)) return;
+    this.sommets = [
+      ...this.sommets,
+      { longitude: point.longitude, latitude: point.latitude },
+    ];
+    this.dessinerEditionPolygone();
+    this.emettrePolygone();
+  }
+
+  private supprimerSommet(index: number): void {
+    if (index < 0 || index >= this.sommets.length) return;
+    this.sommets = this.sommets.filter((_, position) => position !== index);
+    this.dessinerEditionPolygone();
+    this.emettrePolygone();
+  }
+
+  private remplacerSommet(index: number, point: MapPoint): void {
+    if (index < 0 || index >= this.sommets.length) return;
+    if (!pointGeoValide(point.longitude, point.latitude)) return;
+    this.sommets = this.sommets.map((courant, position) =>
+      position === index
+        ? { longitude: point.longitude, latitude: point.latitude }
+        : courant,
+    );
+    this.dessinerEditionPolygone();
+    this.emettrePolygone();
+  }
+
+  private emettrePolygone(): void {
+    const points: MapPoint[] = this.sommets.map((point) => ({
+      longitude: point.longitude,
+      latitude: point.latitude,
+    }));
+    if (points.length) points.push({ ...points[0] });
+    this.polygonChange.emit(points);
+  }
+
+  private normaliserSommets(points: readonly MapPoint[] | null | undefined): MapPoint[] {
+    if (!points || !Array.isArray(points)) return [];
+    const resultat: MapPoint[] = [];
+    for (const point of points) {
+      if (!point || typeof point !== 'object') continue;
+      const longitude = Number(point.longitude);
+      const latitude = Number(point.latitude);
+      if (!pointGeoValide(longitude, latitude)) continue;
+      resultat.push({ longitude, latitude });
+    }
+    if (resultat.length > 1) {
+      const premier = resultat[0];
+      const dernier = resultat[resultat.length - 1];
+      if (premier.longitude === dernier.longitude && premier.latitude === dernier.latitude) {
+        resultat.pop();
+      }
+    }
+    return resultat;
+  }
+
+  private memesSommets(gauche: readonly MapPoint[], droite: readonly MapPoint[]): boolean {
+    if (gauche.length !== droite.length) return false;
+    for (let i = 0; i < gauche.length; i++) {
+      if (
+        gauche[i].longitude !== droite[i].longitude
+        || gauche[i].latitude !== droite[i].latitude
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private positionnerMarqueur(point: MapPoint): void {
@@ -204,6 +365,12 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
     if (this.marker) {
       const position = this.position(this.marker);
       if (position) bounds.extend(position);
+    }
+    if (this.polygonEditable) {
+      for (const point of this.sommets) {
+        const position = this.position(point);
+        if (position) bounds.extend(position);
+      }
     }
     return bounds.isValid() ? bounds : null;
   }

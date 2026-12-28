@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
+import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
 import {
   ApjPageInsertMultipleComponent,
 } from '../../core/apj/components';
@@ -42,6 +43,13 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
       </aside>
     }
 
+    @if (chargement()) {
+      <p class="config-status" role="status">Chargement de la configuration du type d’acte…</p>
+    }
+    @if (erreur(); as message) {
+      <p class="config-error" role="alert">{{ message }}</p>
+    }
+
     <apj-page-insert-multiple
       [afficherTitre]="false"
       class="compact-layout"
@@ -80,6 +88,12 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
         background: var(--surface-low);
       }
       .acte-config p { grid-column: 1 / -1; margin: 4px 0 0; }
+      .config-status,
+      .config-error {
+        margin: 0 24px 12px;
+        font-size: 13px;
+      }
+      .config-error { color: var(--danger); }
       @media (max-width: 760px) {
         .heading { margin: 20px 16px 16px; }
         .acte-config { grid-template-columns: 1fr; margin: 0 16px; }
@@ -87,76 +101,94 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
     `,
   ],
 })
-export class ActeSaisiePageComponent {
+export class ActeSaisiePageComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly resources = inject(ApjResourceService);
   private readonly metadata = inject(ApjMetaService);
 
   readonly id = this.route.snapshot.paramMap.get('id');
+  readonly chargement = signal(false);
+  readonly erreur = signal('');
   meta: ResourceMeta<ActeDto> = acteMeta;
   typeSelectionne: TypeActeDto | null = null;
   actesNecessaires: string[] = [];
   private signatureChargee = '';
+  private abonnement?: Subscription;
+  private generation = 0;
+
+  ngOnDestroy(): void {
+    this.generation += 1;
+    this.abonnement?.unsubscribe();
+    this.abonnement = undefined;
+  }
 
   chargerConfiguration(parent: Record<string, unknown>): void {
     const idType = typeof parent['idtypeacte'] === 'string'
       ? parent['idtypeacte'].trim()
       : '';
     if (!idType) {
+      this.annulerChargement();
       this.signatureChargee = '';
       this.typeSelectionne = null;
       this.actesNecessaires = [];
       this.meta = acteMeta;
+      this.chargement.set(false);
+      this.erreur.set('');
       return;
     }
+
+    const signature = `type:${idType}`;
+    if (signature === this.signatureChargee) return;
+    this.abonnement?.unsubscribe();
+    this.abonnement = undefined;
+    const generation = ++this.generation;
+    this.signatureChargee = signature;
+    this.chargement.set(true);
+    this.erreur.set('');
 
     const types = this.metadata.obtenir<TypeActeDto>('types-actes');
     const champs = this.metadata.obtenir<TypeActeChampDto>('types-actes-champs');
     const necessaires = this.metadata.obtenir<TypeActeNecessaireDto>('types-actes-necessaires');
 
-    const signature = `type:${idType}`;
-    if (signature === this.signatureChargee) return;
-    this.signatureChargee = signature;
-
-    forkJoin({
-      typesPage: this.resources.rechercher<TypeActeDto>(types, { id: idType }, 1, 100),
-      champsPage: this.resources.rechercher<TypeActeChampDto>(
+    this.abonnement = forkJoin({
+      types: this.resources.rechercherTout<TypeActeDto>(types),
+      champs: this.resources.rechercherTout<TypeActeChampDto>(
         champs,
         { idtypeacte: idType },
-        1,
-        100,
       ),
-      necessairesPage: this.resources.rechercher<TypeActeNecessaireDto>(
+      necessaires: this.resources.rechercherTout<TypeActeNecessaireDto>(
         necessaires,
         { idtypemere: idType },
-        1,
-        100,
       ),
     }).subscribe({
-      next: ({ typesPage, champsPage, necessairesPage }) => {
-        const type = typesPage.rows.find((item) => item.id === idType)
-          ?? typesPage.rows[0]
-          ?? null;
+      next: ({ types: tousTypes, champs: champsConfigures, necessaires: necessairesConfigures }) => {
+        if (generation !== this.generation) return;
+        this.abonnement = undefined;
+        const type = tousTypes.find((item) => item.id === idType) ?? null;
         if (!type) {
           this.signatureChargee = '';
+          this.typeSelectionne = null;
+          this.actesNecessaires = [];
+          this.meta = acteMeta;
+          this.erreur.set(`Type d’acte introuvable : ${idType}.`);
+          this.chargement.set(false);
           return;
         }
         this.typeSelectionne = type;
-        this.meta = construireMetaActeSaisie(champsPage.rows, type);
-
-        const ids = necessairesPage.rows.map((item) => item.idtyperequis);
-        if (!ids.length) {
-          this.actesNecessaires = [];
-          return;
-        }
-        this.resources.rechercher<TypeActeDto>(types, {}, 1, 100).subscribe({
-          next: (page) => {
-            this.actesNecessaires = ids.map((idRequis) =>
-              page.rows.find((item) => item.id === idRequis)?.nom ?? idRequis,
-            );
-          },
+        this.meta = construireMetaActeSaisie(champsConfigures, type);
+        this.actesNecessaires = necessairesConfigures.map((item) => {
+          const idRequis = item.idtyperequis;
+          return tousTypes.find((candidat) => candidat.id === idRequis)?.nom ?? idRequis;
         });
+        this.chargement.set(false);
+      },
+      error: (problem: unknown) => {
+        if (generation !== this.generation) return;
+        this.abonnement = undefined;
+        this.signatureChargee = '';
+        this.erreur.set(apiProblemMessage(toApiProblem(problem)));
+        this.chargement.set(false);
       },
     });
   }
@@ -197,5 +229,11 @@ export class ActeSaisiePageComponent {
     void this.router.navigate(
       this.id ? ['/apj/actes', this.id] : ['/apj/actes'],
     );
+  }
+
+  private annulerChargement(): void {
+    this.generation += 1;
+    this.abonnement?.unsubscribe();
+    this.abonnement = undefined;
   }
 }

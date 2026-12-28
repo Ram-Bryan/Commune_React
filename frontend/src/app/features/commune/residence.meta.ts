@@ -1,6 +1,15 @@
 import { ResourceMeta } from '../../core/apj/models';
 import { ResidenceDto } from './models';
 
+const lookupActes = {
+  resource: 'actes',
+  valueField: 'id',
+  labelField: 'designation',
+  searchFields: ['typeactelib'],
+  minChars: 2,
+  limit: 20,
+} as const;
+
 export const residenceMeta: ResourceMeta<ResidenceDto> = {
   name: 'residences',
   label: 'Résidence',
@@ -64,9 +73,11 @@ export const residenceMeta: ResourceMeta<ResidenceDto> = {
     },
     {
       name: 'idactedebut',
-      label: 'Acte de début (identifiant)',
-      type: 'text',
-      helpText: 'Saisie de l’identifiant en attendant le lookup backend « actes ».',
+      label: 'Acte de début',
+      type: 'select',
+      placeholder: 'Rechercher un acte…',
+      lookup: lookupActes,
+      helpText: 'Acte lié au début de la résidence.',
     },
     { name: 'nom', label: 'Nom', type: 'text' },
     { name: 'prenom', label: 'Prénom', type: 'text' },
@@ -125,7 +136,7 @@ export const residenceMeta: ResourceMeta<ResidenceDto> = {
         { name: 'communelib', label: 'Commune', order: 5 },
         { name: 'datedebut', label: 'Date de début', order: 6 },
         { name: 'datefin', label: 'Date de fin', order: 7 },
-        { name: 'idactedebut', label: 'Acte de début (identifiant)', order: 8 },
+        { name: 'idactedebut', label: 'Acte de début', order: 8 },
         { name: 'typeactelib', label: "Type d'acte de début", order: 9 },
         { name: 'longitude', order: 10 },
         { name: 'latitude', order: 11 },

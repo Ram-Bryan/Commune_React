@@ -30,7 +30,7 @@ export const communeFields = [
   {
     name: 'points',
     label: 'Points géographiques',
-    type: 'text',
+    type: 'hidden',
     format: formaterPoints,
     helpText: 'Coordonnées issues de la géométrie enregistrée côté serveur.',
   },
@@ -97,6 +97,7 @@ export const communeMeta: ResourceMeta<CommuneDto> = {
         fields: [
           { name: 'id', visible: false, submit: false },
           { name: 'nom', required: true, order: 1 },
+          { name: 'points', visible: false },
         ],
       },
       submitLabel: 'Créer la commune',

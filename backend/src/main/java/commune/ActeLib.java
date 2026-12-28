@@ -1,7 +1,13 @@
 package commune;
 
 import commune.api.annotation.ApjChamp;
+import commune.api.annotation.ApjLookup;
 
+@ApjLookup(
+        nom = "actes",
+        recherche = "typeactelib",
+        libelles = {"designation", "typeactelib", "communelib", "demandeurlib"},
+        valeur = "id")
 public class ActeLib extends Acte {
     @ApjChamp
     private String typeactelib;

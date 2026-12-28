@@ -10,7 +10,11 @@ export class ApjPageState<T> {
   readonly error = signal<ApiProblem | null>(null);
   private request?: Subscription;
 
-  executer(request: Observable<T>, onValue?: (value: T) => void): void {
+  executer(
+    request: Observable<T>,
+    onValue?: (value: T) => void,
+    onError?: (problem: ApiProblem) => void,
+  ): void {
     this.request?.unsubscribe();
     this.request = undefined;
     this.value.set(null);
@@ -22,11 +26,17 @@ export class ApjPageState<T> {
         onValue?.(value);
       },
       error: (error) => {
-        this.error.set(toApiProblem(error));
+        const problem = toApiProblem(error);
+        this.error.set(problem);
+        onError?.(problem);
         this.loading.set(false);
       },
       complete: () => this.loading.set(false),
     });
+  }
+
+  effacerErreur(): void {
+    this.error.set(null);
   }
 
   annuler(): void {

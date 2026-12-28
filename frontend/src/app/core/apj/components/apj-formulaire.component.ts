@@ -137,6 +137,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     }
     this.initialiserGenerations();
     this.rafraichirValidateurs();
+    this.effacerErreursServeur();
     for (const [name, messages] of Object.entries(this.serverErrors)) {
       const control = this.form.controls[name];
       if (control && messages.length) {
@@ -188,6 +189,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   }
 
   soumettre(): void {
+    this.effacerErreursServeur();
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const values = this.form.getRawValue();
@@ -201,6 +203,12 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
       }
     }
     this.enregistrer.emit(values);
+  }
+
+  private effacerErreursServeur(): void {
+    for (const control of Object.values(this.form.controls)) {
+      effacerErreurServeur(control);
+    }
   }
 
   private initialiserGenerations(): void {

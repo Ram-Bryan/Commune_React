@@ -20,6 +20,21 @@ export function empreinteValeurs(valeurs: Readonly<Record<string, unknown>>): st
   );
 }
 
+export function ligneEstAjoutee(ligne: Readonly<Record<string, unknown>>): boolean {
+  const id = ligne['id'];
+  return typeof id !== 'string' || !id;
+}
+
+export function ligneEstModifiee(
+  ligne: Readonly<Record<string, unknown>>,
+  snapshots: readonly SnapshotLigneDetail[],
+): boolean {
+  const id = ligne['id'];
+  return typeof id === 'string'
+    && id.length > 0
+    && empreinteSnapshot(snapshots, id) !== empreinteValeurs(ligne);
+}
+
 export function creerSnapshotLigne(
   ligne: Readonly<Record<string, unknown>>,
 ): SnapshotLigneDetail | null {
@@ -62,12 +77,12 @@ export function construirePayloadMaitreDetail(
       if (!champSoumis(champ, ligne)) delete valeurs[champ.name];
     }
     delete valeurs[options.parentLinkField];
-    if (typeof id !== 'string' || !id) {
+    if (ligneEstAjoutee(ligne)) {
       delete valeurs['id'];
       lignesAjoutees.push(valeurs);
-    } else if (empreinteSnapshot(options.snapshots, id) !== empreinteValeurs(ligne)) {
+    } else if (ligneEstModifiee(ligne, options.snapshots)) {
       delete valeurs['id'];
-      lignesModifiees.push({ ...valeurs, id });
+      lignesModifiees.push({ ...valeurs, id: id as string });
     }
   }
 
@@ -97,6 +112,47 @@ export function verifierReponseMaitreDetail(value: unknown): ReponseMaitreDetail
     throw new TypeError('Réponse maître/détail invalide.');
   }
   return value as ReponseMaitreDetail;
+}
+
+export type CibleErreurMaitreDetail =
+  | { type: 'parent'; champ: string; messages: readonly string[] }
+  | { type: 'ajout'; indice: number; champ?: string; messages: readonly string[] }
+  | { type: 'modification'; indice: number; champ?: string; messages: readonly string[] }
+  | { type: 'global'; cle: string; messages: readonly string[] };
+
+/**
+ * Répartit les clés `ApiProblem.errors` d'un maître/détail selon le contrat
+ * backend : champs parent sans préfixe, lignes `lignesAjoutees[i].champ` et
+ * `lignesModifiees[i].champ`, et clés structurelles/globales.
+ */
+export function repartirErreursMaitreDetail(
+  erreurs: Readonly<Record<string, readonly string[]>>,
+  champsParent: readonly string[],
+): CibleErreurMaitreDetail[] {
+  const cibles: CibleErreurMaitreDetail[] = [];
+  for (const [cle, messages] of Object.entries(erreurs)) {
+    if (!messages?.length) continue;
+    const correspondance = /^(lignesAjoutees|lignesModifiees)\[(\d+)\](?:\.(.+))?$/.exec(cle);
+    if (correspondance) {
+      const indice = Number(correspondance[2]);
+      const champ = correspondance[3];
+      if (Number.isInteger(indice) && indice >= 0) {
+        cibles.push({
+          type: correspondance[1] === 'lignesAjoutees' ? 'ajout' : 'modification',
+          indice,
+          ...(champ ? { champ } : {}),
+          messages,
+        });
+        continue;
+      }
+    }
+    if (champsParent.includes(cle)) {
+      cibles.push({ type: 'parent', champ: cle, messages });
+    } else {
+      cibles.push({ type: 'global', cle, messages });
+    }
+  }
+  return cibles;
 }
 
 function empreinteSnapshot(

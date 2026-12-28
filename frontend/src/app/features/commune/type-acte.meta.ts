@@ -141,7 +141,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       criteria: [
         { name: 'nom', order: 1 },
         { name: 'operation', order: 2 },
-        { name: 'id', order: 3 },
       ],
       columns: [
         { key: 'id', label: 'Code', sortable: true },

@@ -14,12 +14,15 @@ modèles et la façade APJ.
 > `AbstractCrudServlet`), les chemins JDBC dédiés du CRUD et la propriété
 > `apj.resources` ont été supprimés. Les ressources validées sont exposées :
 > communes, fokontany, logements, actes, catalogues de référence, personnes,
-> résidences et mariages ; les réponses géographiques portent `points` et le
-> tableau de bord utilise `GET /api/v1/apj/dashboard`. Les JSP et assets
-> hérités ont été retirés. Les smoke-tests sont exécutés sur Tomcat/Oracle
-> (droits, rollback, erreurs indexées, traces et nouveaux endpoints) ; les
-> migrations Oracle sont en place. Les éléments explicitement exclus restent
-> hors périmètre (voir la fin du document).
+> résidences et mariages ; les réponses géographiques portent `points`, et
+> `points` est accepté en écriture sur `communes`/`fokontany` (contrat GeoJSON,
+> CLOB écrit dans la même transaction). Les lookups `sexes` et `actes` sont
+> exposés, et `Acte.idacteprecedent`/`idactecible` sont écrivables. Le tableau
+> de bord utilise `GET /api/v1/apj/dashboard`. Les JSP et assets hérités ont été
+> retirés. Les smoke-tests couvrent droits, rollback, erreurs indexées, traces,
+> nouveaux endpoints, écriture GeoJSON et lookups ; les derniers ajouts restent
+> à rejouer sur Tomcat/Oracle. Les migrations Oracle sont en place. Les éléments
+> explicitement exclus restent hors périmètre (voir la fin du document).
 
 ## Règle d'architecture REST/APJ
 
@@ -147,6 +150,9 @@ modèles et la façade APJ.
     `(idtypemere, idtyperequis)`, garde-fou de cycle).
   - Suppression refusée (`409`) lorsqu'une ligne est référencée par Acte,
     Personne, champ ou dépendance nécessaire.
+  - Les lookups `sexes` (`Sexe`, recherche `libelle`) et `actes` (`ActeLib`,
+    recherche `typeactelib`, libellés `designation`, `typeactelib`,
+    `communelib`, `demandeurlib`) sont exposés pour les formulaires.
   - Les règles croisées `idactecible`/`designation`/`ciblepossible` ne sont pas
     ajoutées au catalogue dans cette tranche ; `Acte` contrôle les champs
     requis configurés et la cible.
@@ -167,6 +173,8 @@ modèles et la façade APJ.
   `backend-auth-json` et `backend-apj-rest-integration`)
   - `save-with-details` crée et modifie les lignes Acte/ActePersonne dans une
     transaction ; la fiche renvoie `{ parent, details }`.
+  - `idacteprecedent` et `idactecible` sont écrivables dans le CRUD générique
+    (`ecriture = true`, longueur maximale 255) et exposés au lookup `actes`.
   - Les actions explicites `valider` et `annuler` vérifient les droits,
     l'état et appellent `UserEJB`.
   - [x] Tester le cycle de vie des actes (`valider`, `annuler`, transitions
@@ -197,6 +205,18 @@ modèles et la façade APJ.
     absent, vide ou invalide donne `points: []`. Un logement expose toujours
     son point depuis `longitude`/`latitude`, y compris `0`. Les classes `_Lib`
     sont prises en charge.
+  - [x] Écriture GeoJSON : `points` est accepté en écriture sur `communes` et
+    `fokontany` uniquement ; chaque point est validé (longitude/latitude
+    numériques finies, bornes ±180/±90), l'anneau doit être fermé avec au moins
+    trois points distincts, puis est canonicalisé en `Polygon` GeoJSON stocké
+    dans le CLOB sur la même transaction que l'écriture. En modification,
+    `points` absent conserve la géométrie, `[]` ou `null` l'efface ; `geojson`
+    brut et `points` sur les autres ressources (dont Logement) sont refusés
+    avec une erreur indexée `points`.
+  - [x] Étendre `backend/test-api.sh` avec les cas d'écriture/effacement/
+    conservation, les coordonnées invalides, le refus `geojson`/Logement et les
+    lookups `sexes`/`actes`.
+  - [ ] Rejouer `backend/test-api.sh` sur Tomcat/Oracle après ces ajouts.
 
 - [x] **Exposer le tableau de bord** (`backend-reporting-api`;
   dépend de `backend-actes-workflow`, `backend-relations-api` et

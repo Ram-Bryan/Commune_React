@@ -54,7 +54,7 @@ import {
 })
 export class ApjPageRechercheComponent<T extends object> implements OnInit, OnDestroy {
   @Input({ required: true }) resource!: ResourceMeta<T>;
-  @Input() cleLigne: keyof T | null = null;
+  @Input() cleLigne: keyof T | null = 'id' as keyof T;
 
   readonly state = new ApjPageState<PageResult<T>>();
   readonly pageVide: PageResult<T> = { rows: [], page: 1, pageSize: 25, total: 0 };

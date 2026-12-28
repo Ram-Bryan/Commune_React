@@ -100,6 +100,27 @@ function ordonnerChamps(champs: ChampVue[]): void {
   }
 }
 
+/**
+ * Valeur lisible d'un champ en consultation : le libellé initial du lookup est
+ * préféré à l'identifiant lorsqu'il est présent dans la ligne, puis `format`
+ * est appliqué s'il est déclaré.
+ */
+export function valeurAffichageChamp(
+  meta: ChampMeta,
+  valeurs: Readonly<Record<string, unknown>>,
+): string | number | null {
+  const brut = Reflect.get(valeurs, meta.name);
+  const champLibelle = meta.lookup?.initialLabelField;
+  const libelle = champLibelle ? Reflect.get(valeurs, champLibelle) : undefined;
+  const source = typeof libelle === 'string' && libelle.trim()
+    ? libelle
+    : typeof libelle === 'number' && Number.isFinite(libelle)
+      ? libelle
+      : brut;
+  if (meta.format) return meta.format(source);
+  return typeof source === 'string' || typeof source === 'number' ? source : null;
+}
+
 export function ficheAffichage<T extends object>(
   resource: ResourceMeta<T>,
   row: T,
@@ -119,15 +140,9 @@ export function ficheAffichage<T extends object>(
   const resultat: FicheAffichage[] = [];
   for (const champ of visibles) {
     const meta = metaDuChamp(resource, champ.name);
-    const value: unknown = Reflect.get(row, champ.name);
-    const affichee = meta.format
-      ? meta.format(value)
-      : typeof value === 'string' || typeof value === 'number'
-        ? value
-        : null;
     resultat.push({
       label: champ.label ?? meta.label,
-      value: affichee,
+      value: valeurAffichageChamp(meta, row as unknown as Record<string, unknown>),
     });
   }
   return resultat;

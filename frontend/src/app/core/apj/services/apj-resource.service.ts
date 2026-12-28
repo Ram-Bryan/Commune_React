@@ -1,11 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, InjectionToken } from '@angular/core';
-import { catchError, Observable, OperatorFunction, throwError } from 'rxjs';
+import { catchError, Observable, OperatorFunction, Subscription, throwError } from 'rxjs';
 import { PageResult } from '../../affichage/affichage.models';
 import { ApiProblem } from '../../api/api.models';
 import { API_BASE_URL } from '../../api/api.config';
 import { toApiProblem } from '../../api/api-error';
 import { MasterDetailMeta, PayloadMaitreDetail, ReponseMaitreDetail, ResourceMeta } from '../models';
+
+const TAILLE_PAGE_RECHERCHER_TOUT = 200;
+const MAX_PAGES_RECHERCHER_TOUT = 10_000;
 
 export interface ApjEndpointResource {
   endpoint: string;
@@ -85,6 +88,59 @@ export class ApjResourceService {
     return this.http
       .get<PageResult<T>>(this.endpoints.collectionUrl(resource), { params })
       .pipe(this.convertirErreurs<PageResult<T>>());
+  }
+
+  /**
+   * Parcourt toutes les pages d'une ressource avec la taille de page maximale
+   * acceptée par l'API (200) et s'arrête dès que la fin est atteinte.
+   */
+  rechercherTout<T extends object>(
+    resource: ResourceMeta<T>,
+    criteres: Readonly<Record<string, unknown>> = {},
+    sort?: string,
+    order?: 'asc' | 'desc',
+  ): Observable<T[]> {
+    const pageSize = TAILLE_PAGE_RECHERCHER_TOUT;
+    return new Observable<T[]>((subscriber) => {
+      let souscription: Subscription | undefined;
+      let annule = false;
+      const lignes: T[] = [];
+
+      const charger = (page: number): void => {
+        if (annule) return;
+        souscription = this.rechercher(resource, criteres, page, pageSize, sort, order)
+          .subscribe({
+            next: (reponse) => {
+              if (annule) return;
+              const rows = Array.isArray(reponse.rows) ? reponse.rows : [];
+              lignes.push(...rows);
+              const total = typeof reponse.total === 'number' && Number.isFinite(reponse.total)
+                ? Math.max(reponse.total, lignes.length)
+                : lignes.length;
+              const terminee =
+                rows.length === 0 ||
+                rows.length < pageSize ||
+                lignes.length >= total ||
+                page >= MAX_PAGES_RECHERCHER_TOUT;
+              if (terminee) {
+                subscriber.next(lignes.slice());
+                subscriber.complete();
+                return;
+              }
+              charger(page + 1);
+            },
+            error: (error) => {
+              if (!annule) subscriber.error(error);
+            },
+          });
+      };
+
+      charger(1);
+      return () => {
+        annule = true;
+        souscription?.unsubscribe();
+      };
+    });
   }
 
   obtenir<T extends object>(resource: ResourceMeta<T>, id: string): Observable<T> {

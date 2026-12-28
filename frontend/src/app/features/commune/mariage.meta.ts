@@ -10,6 +10,15 @@ const lookupPersonnes = {
   limit: 20,
 } as const;
 
+const lookupActes = {
+  resource: 'actes',
+  valueField: 'id',
+  labelField: 'designation',
+  searchFields: ['typeactelib'],
+  minChars: 2,
+  limit: 20,
+} as const;
+
 export const mariageMeta: ResourceMeta<MariageDto> = {
   name: 'mariages',
   label: 'Mariage',
@@ -59,15 +68,19 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
     },
     {
       name: 'idactedebut',
-      label: 'Acte de début (identifiant)',
-      type: 'text',
-      helpText: 'Saisie de l’identifiant en attendant le lookup backend « actes ».',
+      label: 'Acte de début',
+      type: 'select',
+      placeholder: 'Rechercher un acte…',
+      lookup: lookupActes,
+      helpText: 'Acte lié au début du mariage.',
     },
     {
       name: 'idactefin',
-      label: 'Acte de fin (identifiant)',
-      type: 'text',
-      helpText: 'Saisie de l’identifiant en attendant le lookup backend « actes ».',
+      label: 'Acte de fin',
+      type: 'select',
+      placeholder: 'Rechercher un acte…',
+      lookup: lookupActes,
+      helpText: 'Acte lié à la fin du mariage.',
     },
   ],
   pages: {
@@ -123,8 +136,8 @@ export const mariageMeta: ResourceMeta<MariageDto> = {
         { name: 'idconjoint1', label: 'Premier conjoint (identifiant)', order: 2 },
         { name: 'idconjoint2', label: 'Second conjoint (identifiant)', order: 3 },
         { name: 'datedebut', label: 'Date de début', order: 4 },
-        { name: 'idactedebut', label: 'Acte de début (identifiant)', order: 5 },
-        { name: 'idactefin', label: 'Acte de fin (identifiant)', order: 6 },
+        { name: 'idactedebut', label: 'Acte de début', order: 5 },
+        { name: 'idactefin', label: 'Acte de fin', order: 6 },
       ],
       returnHref: '/apj/mariages',
       editHref: (mariage) => `/apj/mariages/${encodeURIComponent(mariage.id)}/modifier`,

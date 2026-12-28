@@ -33,6 +33,7 @@ admin_id=""
 denied_csrf=""
 denied_user_id=""
 geo_commune_id=""
+geo_fokontany_id=""
 sexe_id=""
 type_acte_a_id=""
 type_acte_b_id=""
@@ -151,6 +152,11 @@ cleanup() {
     curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
       -H "X-CSRF-Token: $csrf" \
       "$BASE_URL/api/v1/apj/personnes/$personne_a_id" >/dev/null 2>&1
+  fi
+  if [[ -n "${geo_fokontany_id:-}" && -s "$COOKIE" && -n "${csrf:-}" ]]; then
+    curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
+      -H "X-CSRF-Token: $csrf" \
+      "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id" >/dev/null 2>&1
   fi
   if [[ -n "${geo_commune_id:-}" && -s "$COOKIE" && -n "${csrf:-}" ]]; then
     curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
@@ -620,6 +626,59 @@ expect_problem 405 "Lookup en POST" -b "$COOKIE" --max-time 6 -X POST \
   -H "X-CSRF-Token: $csrf" \
   "$BASE_URL/api/v1/apj/lookups/communes?q=Ana"
 assert_header_equals "Allow" "GET" "Lookup en POST"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/lookups/sexes?q=Mas&limit=5"
+[[ "$HTTP_CODE" == "200" ]] || fail "Lookup sexes : HTTP $HTTP_CODE"
+assert_json_content_type "Lookup sexes"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+items = data.get("items")
+if not isinstance(items, list) or len(items) > 5:
+    raise SystemExit("Le lookup sexes doit retourner une liste bornée")
+for item in items:
+    if not isinstance(item.get("value"), str) or not isinstance(item.get("label"), str):
+        raise SystemExit("Le format des items du lookup sexes est invalide")
+if {"value": "SEX_M", "label": "Masculin"} not in items:
+    raise SystemExit(f"Le lookup sexes n'expose pas SEX_M/Masculin : {items}")
+PY
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/lookups/actes?q=Certification&limit=10"
+[[ "$HTTP_CODE" == "200" ]] || fail "Lookup actes : HTTP $HTTP_CODE"
+assert_json_content_type "Lookup actes"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+items = data.get("items")
+if not isinstance(items, list) or len(items) > 10:
+    raise SystemExit("Le lookup actes doit retourner une liste bornée")
+for item in items:
+    if not isinstance(item.get("value"), str) or not isinstance(item.get("label"), str):
+        raise SystemExit("Le format des items du lookup actes est invalide")
+acte = next((item for item in items if item["value"] == "ACT005"), None)
+if acte is None or acte["label"] != "Copie conforme du diplome CEPE":
+    raise SystemExit(f"Le lookup actes n'expose pas ACT005/designation : {items}")
+PY
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/lookups/actes?q=residence&limit=10"
+[[ "$HTTP_CODE" == "200" ]] || fail "Lookup actes libellé de repli : HTTP $HTTP_CODE"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+items = data.get("items")
+if not isinstance(items, list):
+    raise SystemExit("Le lookup actes doit retourner une liste")
+par_valeur = {item.get("value"): item for item in items if isinstance(item, dict)}
+for valeur in ("ACT002", "ACT007"):
+    item = par_valeur.get(valeur)
+    if item is None or not isinstance(item.get("label"), str) or not item["label"]:
+        raise SystemExit(f"Le lookup actes n'expose pas {valeur} : {items}")
+    if not item["label"].startswith("Certificat de residence"):
+        raise SystemExit(f"Libellé de repli inattendu pour {valeur} : {item['label']!r}")
+PY
 
 # --- Fokontany : fiche par id et référence bloquant la suppression Commune --
 
@@ -1522,6 +1581,241 @@ row = next((r for r in rows if r.get("id") == sys.argv[2]), None)
 if row is None or row.get("points") != []:
     raise SystemExit("La Commune temporaire doit exposer points vide dans la liste")
 PY
+
+valid_commune_points='[{"longitude":47.1,"latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2},{"longitude":47.1,"latitude":-19.1}]'
+valid_fokontany_points='[{"longitude":47.3,"latitude":-19.3},{"longitude":47.4,"latitude":-19.3},{"longitude":47.4,"latitude":-19.4},{"longitude":47.3,"latitude":-19.3}]'
+
+# Écriture d'un polygone valide, relecture et liste.
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"nom\":\"Commune points temporaire avec limite\",\"points\":$valid_commune_points}" \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Écriture points Commune : HTTP 200 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+assert_json_content_type "Écriture points Commune"
+assert_points "$valid_commune_points" "Points Commune écrits"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Commune avec points écrits : HTTP $HTTP_CODE"
+assert_points "$valid_commune_points" "Points Commune écrits relus"
+
+http_request -b "$COOKIE" \
+  "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25&sort=id&order=asc"
+[[ "$HTTP_CODE" == "200" ]] || fail "Liste Communes avec points écrits : HTTP $HTTP_CODE"
+python3 - "$HTTP_BODY" "$geo_commune_id" "$valid_commune_points" <<'PY'
+import json
+import sys
+rows = json.load(open(sys.argv[1], encoding='utf-8'))["rows"]
+row = next((r for r in rows if r.get("id") == sys.argv[2]), None)
+if row is None or row.get("points") != json.loads(sys.argv[3]):
+    raise SystemExit("Les points écrits de la Commune sont absents de la liste")
+PY
+
+# points absent en modification : la géométrie est conservée.
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points temporaire sans champ points"}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Modification Commune sans points : HTTP 200 attendu, reçu $HTTP_CODE"
+assert_points "$valid_commune_points" "Points Commune conservés si absents"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Commune points conservés : HTTP $HTTP_CODE"
+assert_points "$valid_commune_points" "Points Commune conservés relus"
+
+# Cas invalides : refus 400 sur points, géométrie existante inchangée.
+expect_problem 400 "Points Commune non tableau" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":{"longitude":47.1,"latitude":-19.1}}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune non tableau"
+
+expect_problem 400 "Points Commune point non objet" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[1]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune point non objet"
+
+expect_problem 400 "Points Commune longitude non numérique" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":"47.1","latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2},{"longitude":47.1,"latitude":-19.1}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune longitude non numérique"
+
+expect_problem 400 "Points Commune longitude non finie" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":1e999,"latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2},{"longitude":1e999,"latitude":-19.1}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune longitude non finie"
+
+expect_problem 400 "Points Commune longitude hors bornes" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":181,"latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2},{"longitude":181,"latitude":-19.1}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune longitude hors bornes"
+
+expect_problem 400 "Points Commune latitude hors bornes" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":47.1,"latitude":-91},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2},{"longitude":47.1,"latitude":-91}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune latitude hors bornes"
+
+expect_problem 400 "Points Commune anneau non fermé" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":47.1,"latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.2,"latitude":-19.2}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune anneau non fermé"
+
+expect_problem 400 "Points Commune moins de trois points distincts" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points invalides","points":[{"longitude":47.1,"latitude":-19.1},{"longitude":47.1,"latitude":-19.1},{"longitude":47.2,"latitude":-19.1},{"longitude":47.1,"latitude":-19.1}]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "points" "Points Commune moins de trois points distincts"
+
+expect_problem 400 "GeoJSON brut refusé sur Commune" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune geojson brute","geojson":{"type":"Polygon","coordinates":[[[47.1,-19.1],[47.2,-19.1],[47.2,-19.2],[47.1,-19.1]]]}}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+assert_error_key "geojson" "GeoJSON brut refusé sur Commune"
+
+expect_problem 400 "GeoJSON brut refusé à la création de Commune" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune geojson brute","geojson":{"type":"Polygon","coordinates":[[[47.1,-19.1],[47.2,-19.1],[47.2,-19.2],[47.1,-19.1]]]}}' \
+  "$BASE_URL/api/v1/apj/communes"
+assert_error_key "geojson" "GeoJSON brut refusé à la création de Commune"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Commune après refus invalides : HTTP $HTTP_CODE"
+assert_points "$valid_commune_points" "Géométrie Commune inchangée après refus"
+
+# Effacement avec un tableau vide puis null.
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points effacés vides","points":[]}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Effacement points Commune ([]) : HTTP 200 attendu, reçu $HTTP_CODE"
+assert_points '[]' "Points Commune effacés par tableau vide"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Commune après effacement [] : HTTP $HTTP_CODE"
+assert_points '[]' "Points Commune effacés par [] relus"
+
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"nom\":\"Commune points réécrits\",\"points\":$valid_commune_points}" \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "Réécriture points Commune : HTTP $HTTP_CODE"
+assert_points "$valid_commune_points" "Points Commune réécrits"
+
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Commune points effacés null","points":null}' \
+  "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Effacement points Commune (null) : HTTP 200 attendu, reçu $HTTP_CODE"
+assert_points '[]' "Points Commune effacés par null"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/communes/$geo_commune_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Commune après effacement null : HTTP $HTTP_CODE"
+assert_points '[]' "Points Commune effacés par null relus"
+
+# Fokontany : écriture, conservation si absent, effacement et validation.
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"idcommune\":\"$geo_commune_id\",\"nom\":\"Fokontany points temporaire\",\"points\":$valid_fokontany_points}" \
+  "$BASE_URL/api/v1/apj/fokontany"
+[[ "$HTTP_CODE" == "201" ]] ||
+  fail "Création Fokontany avec points : HTTP 201 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+assert_json_content_type "Création Fokontany avec points"
+geo_fokontany_id="$(python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+identifiant = value.get("id")
+if not isinstance(identifiant, str) or not identifiant:
+    raise SystemExit("Identifiant Fokontany points absent")
+print(identifiant)
+PY
+)"
+assert_points "$valid_fokontany_points" "Points Fokontany créés"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Fokontany avec points : HTTP $HTTP_CODE"
+assert_points "$valid_fokontany_points" "Points Fokontany relus"
+
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Fokontany points temporaire sans champ points"}' \
+  "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Modification Fokontany sans points : HTTP 200 attendu, reçu $HTTP_CODE"
+assert_points "$valid_fokontany_points" "Points Fokontany conservés si absents"
+
+expect_problem 400 "Création Fokontany points non fermés" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"idcommune\":\"$geo_commune_id\",\"nom\":\"Fokontany points invalides\",\"points\":[{\"longitude\":47.3,\"latitude\":-19.3},{\"longitude\":47.4,\"latitude\":-19.3},{\"longitude\":47.4,\"latitude\":-19.4}]}" \
+  "$BASE_URL/api/v1/apj/fokontany"
+assert_error_key "points" "Création Fokontany points non fermés"
+
+http_request -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"nom":"Fokontany points effacés","points":[]}' \
+  "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Effacement points Fokontany : HTTP 200 attendu, reçu $HTTP_CODE"
+assert_points '[]' "Points Fokontany effacés"
+
+http_request -b "$COOKIE" -X DELETE \
+  -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/fokontany/$geo_fokontany_id"
+[[ "$HTTP_CODE" == "204" ]] ||
+  fail "Suppression Fokontany points : HTTP 204 attendu, reçu $HTTP_CODE"
+geo_fokontany_id=""
+
+# points refusé sur une autre ressource (Logement).
+expect_problem 400 "Points refusés sur Logement" \
+  -b "$COOKIE" -X PUT \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d "{\"points\":$valid_commune_points}" \
+  "$BASE_URL/api/v1/apj/logements/LOG001"
+assert_error_key "points" "Points refusés sur Logement"
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/logements/LOG001"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET Logement après refus points : HTTP $HTTP_CODE"
+assert_points "$expected_log001" "Points Logement inchangés après refus"
 
 if [[ "$DB_CHECK" == "1" ]]; then
   multipolygon='{"type":"MultiPolygon","coordinates":[[[[47.0,-19.0],[47.1,-19.0],[47.1,-18.9],[47.0,-18.9],[47.0,-19.0]],[[47.02,-18.98],[47.03,-18.98],[47.03,-18.97],[47.02,-18.98]]],[[[48.0,-20.0],[48.2,-20.0],[48.2,-19.8],[48.0,-20.0]]]]}'

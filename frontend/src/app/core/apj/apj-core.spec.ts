@@ -3,7 +3,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { FormControl } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, Route, Router, RouterStateSnapshot, Routes, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ApiProblem } from '../api/api.models';
 import { ApjActionBarComponent } from './components/apj-action-bar.component';
@@ -23,6 +23,9 @@ import {
   construirePayloadMaitreDetail,
   creerSnapshotsLignes,
   empreinteValeurs,
+  ligneEstAjoutee,
+  ligneEstModifiee,
+  repartirErreursMaitreDetail,
   verifierReponseMaitreDetail,
 } from './components/apj-master-detail';
 import {
@@ -45,10 +48,13 @@ import {
 import { APJ_RESOURCE_REGISTRY, ApjMetaService } from './services';
 import type { ApjResourceDefinition } from './services';
 import { ApjRechercheComponent } from '../affichage/apj-recherche.component';
+import { ApjListePageComponent } from '../affichage/apj-liste-page.component';
+import { ApjTableauComponent } from '../affichage/apj-tableau.component';
 import { APJ_RESOURCES } from '../../app.config';
 import { MENU_GROUPES, construireMenuGroupes } from '../../app-menu';
 import { routes } from '../../app.routes';
 import { fokontanyMeta } from '../../features/commune/fokontany.meta';
+import { ActeSaisiePageComponent } from '../../features/commune/acte-saisie-page.component';
 import { acteMeta } from '../../features/commune/acte.meta';
 import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
 import { logementMeta } from '../../features/commune/logement.meta';
@@ -60,7 +66,7 @@ import { sexeMeta } from '../../features/commune/sexe.meta';
 import { typeActeChampMeta, typeActeChampNoms } from '../../features/commune/type-acte-champ.meta';
 import { typeActeNecessaireMeta } from '../../features/commune/type-acte-necessaire.meta';
 import { typeActeMeta, typeActeOperations } from '../../features/commune/type-acte.meta';
-import { pointGeoValide } from '../../features/carte/apj-map.component';
+import { ApjMapComponent, pointGeoValide } from '../../features/carte/apj-map.component';
 import { apjResourceGuard } from './apj-resource.guard';
 import {
   construireMetaActeSaisie,
@@ -391,6 +397,75 @@ const conditionalFormulaireResource: ResourceMeta<Record<string, unknown>> = {
   pages: {},
 };
 
+const formattedDetailResource: ResourceMeta<never> = {
+  name: 'lignes-formatees',
+  label: 'Ligne formatée',
+  endpoint: '/lignes-formatees',
+  fields: [
+    { name: 'id', label: 'Identifiant', type: 'text' },
+    { name: 'idfiche', label: 'Fiche', type: 'hidden' },
+    {
+      name: 'idcommune',
+      label: 'Commune',
+      type: 'select',
+      lookup: {
+        resource: 'communes',
+        valueField: 'id',
+        labelField: 'nom',
+        searchFields: ['nom'],
+        initialLabelField: 'communelib',
+      },
+    },
+    {
+      name: 'duree',
+      label: 'Durée',
+      type: 'number',
+      format: (valeur) => (typeof valeur === 'number' ? `${valeur} mois` : null),
+    },
+  ],
+  pages: {},
+};
+
+const formattedMasterDetailResource: ResourceMeta<never> = {
+  name: 'fiches-formatees',
+  label: 'Fiche formatée',
+  endpoint: '/fiches-formatees',
+  masterDetail: {
+    detailResource: 'lignes-formatees',
+    parentLinkField: 'idfiche',
+  },
+  fields: [{ name: 'id', label: 'Identifiant', type: 'text' }],
+  pages: {
+    consulte: {
+      title: 'Fiche formatée',
+      fields: [{ name: 'id' }],
+    },
+    insertMultiple: {
+      title: 'Nouvelle fiche',
+      parentForm: { fields: [{ name: 'id', visible: false, submit: false }] },
+      detailTitle: 'Lignes',
+      detailFields: [
+        { name: 'id', visible: false, submit: false },
+        { name: 'idfiche', visible: false, submit: false },
+        { name: 'idcommune', required: true },
+        { name: 'duree' },
+      ],
+    },
+  },
+};
+
+function routesPlates(): Route[] {
+  const resultat: Route[] = [];
+  const parcourir = (definitions: readonly Route[]): void => {
+    for (const route of definitions) {
+      resultat.push(route);
+      if (route.children) parcourir(route.children);
+    }
+  };
+  parcourir(routes);
+  return resultat;
+}
+
 const champsConditionnels: readonly ChampVue[] = [
   { name: 'type', required: true },
   {
@@ -426,6 +501,8 @@ describe('APJ core', () => {
             generatedDetailResource,
             conditionalMasterDetailResource,
             conditionalDetailResource,
+            formattedMasterDetailResource,
+            formattedDetailResource,
           ],
         },
       ],
@@ -495,6 +572,66 @@ describe('APJ core', () => {
     component.ngOnDestroy();
   });
 
+  it('charge toutes les pages avec rechercherTout et annule une pagination en cours', () => {
+    const service = TestBed.inject(ApjResourceService);
+    const premierePage: TestRow[] = Array.from({ length: 200 }, (_, index) => ({
+      id: `T${index + 1}`,
+      nom: `Nom ${index + 1}`,
+      population: null,
+      dateCreation: null,
+      active: true,
+    }));
+    let lignes: TestRow[] = [];
+    let termine = false;
+    service.rechercherTout<TestRow>(resource, { nom: 'Alpha' }).subscribe({
+      next: (value) => (lignes = value),
+      complete: () => (termine = true),
+    });
+
+    const premiere = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/tests' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '200' &&
+        request.params.get('nom') === 'Alpha',
+    );
+    premiere.flush({ rows: premierePage, page: 1, pageSize: 200, total: 201 });
+    const seconde = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/tests' &&
+        request.params.get('page') === '2' &&
+        request.params.get('pageSize') === '200' &&
+        request.params.get('nom') === 'Alpha',
+    );
+    seconde.flush({
+      rows: [{ id: 'T201', nom: 'Nom 201', population: null, dateCreation: null, active: true }],
+      page: 2,
+      pageSize: 200,
+      total: 201,
+    });
+    expect(lignes).toHaveLength(201);
+    expect(lignes[200].id).toBe('T201');
+    expect(termine).toBe(true);
+
+    let recu: TestRow[] | undefined;
+    const annulation = service.rechercherTout<TestRow>(resource).subscribe((value) => (recu = value));
+    http.expectOne(
+      (request) =>
+        request.url === '/api/v1/tests' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '200',
+    ).flush({ rows: premierePage, page: 1, pageSize: 200, total: 201 });
+    const suivante = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/tests' &&
+        request.params.get('page') === '2' &&
+        request.params.get('pageSize') === '200',
+    );
+    annulation.unsubscribe();
+    expect(suivante.cancelled).toBe(true);
+    expect(recu).toBeUndefined();
+  });
+
   it('prépare des filtres date/nombre et un lookup pour la recherche Acte', () => {
     const criteres = champsDuMeta(
       acteMeta,
@@ -550,6 +687,17 @@ describe('APJ core', () => {
     component.serverErrors = { nom: ['Nom déjà utilisé.'] };
     component.ngOnChanges();
     expect(component.erreurs('nom')).toContain('Nom déjà utilisé.');
+    expect(component.form.controls['nom'].hasError('server')).toBe(true);
+
+    component.soumettre();
+    expect(component.form.controls['nom'].hasError('server')).toBe(false);
+    expect(component.erreurs('nom')).not.toContain('Nom déjà utilisé.');
+    expect(payload).toEqual({
+      nom: 'Village',
+      population: 1200,
+      dateCreation: '2024-01-02',
+      active: true,
+    });
   });
 
   it('demande confirmation et appelle uniquement l’endpoint d’action explicite', () => {
@@ -1120,20 +1268,35 @@ describe('APJ core', () => {
     ]);
   });
 
+  it('utilise id par défaut comme clé de ligne dans les listes, recherches et tableaux', () => {
+    const recherche = new ApjPageRechercheComponent<TestRow>(
+      TestBed.inject(ApjResourceService),
+    );
+    const liste = new ApjListePageComponent<TestRow>();
+    const tableau = new ApjTableauComponent<TestRow>();
+    expect(recherche.cleLigne).toBe('id');
+    expect(liste.cleLigne).toBe('id');
+    expect(tableau.cleLigne).toBe('id');
+    expect(tableau.cle({ id: 'R1', nom: 'Village' } as TestRow)).toBe('R1');
+    tableau.cleLigne = null;
+    expect(tableau.cleDeTexte({ id: 'R9', nom: 'Village' } as TestRow)).toBe('R9');
+  });
+
   it('déclare les routes dédiées avant les routes génériques APJ', () => {
-    const chemins = routes.map((route) => route.path);
+    const toutes = routesPlates();
+    const chemins = toutes.map((route) => route.path);
     expect(chemins).toContain('dashboard');
     expect(chemins).toContain('carte');
     expect(chemins).toContain('apj/actes/nouvelle');
     expect(chemins).toContain('apj/actes/:id/modifier');
-    expect(chemins.indexOf('apj/actes/nouvelle')).toBeLessThan(
-      chemins.indexOf('apj/:resource/:id'),
+    expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/actes/nouvelle')!)).toBeLessThan(
+      toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource/:id')!),
     );
-    expect(chemins.indexOf('apj/actes/nouvelle')).toBeLessThan(
-      chemins.indexOf('apj/:resource'),
+    expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/actes/nouvelle')!)).toBeLessThan(
+      toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource')!),
     );
-    expect(chemins.indexOf('apj/actes/:id/modifier')).toBeLessThan(
-      chemins.indexOf('apj/:resource/:id/modifier'),
+    expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/actes/:id/modifier')!)).toBeLessThan(
+      toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource/:id/modifier')!),
     );
     expect(chemins.indexOf('dashboard')).toBeLessThan(chemins.indexOf('**'));
     const accueil = routes.find((route) => route.path === '');
@@ -1215,6 +1378,78 @@ describe('APJ core', () => {
         personneMeta.pages.consulte!.fields,
       ),
     ).toContainEqual({ label: 'Date de décès', value: '2026-01-02' });
+  });
+
+  it('applique format et préfère le libellé initial des lookups dans les fiches et détails', () => {
+    const formattedMaster = formattedMasterDetailResource as unknown as ResourceMeta<
+      Record<string, unknown>
+    >;
+    const formattedWithDetail = {
+      ...formattedMaster,
+      fields: formattedDetailResource.fields,
+    } as unknown as ResourceMeta<Record<string, unknown>>;
+    expect(
+      ficheAffichage(
+        formattedMaster,
+        { id: 'F1' },
+        [{ name: 'id' }],
+      ),
+    ).toEqual([{ label: 'Identifiant', value: 'F1' }]);
+
+    expect(
+      ficheAffichage(
+        formattedWithDetail,
+        {
+          id: 'L1',
+          idcommune: 'COM1',
+          communelib: 'Ambatondrazaka',
+          duree: 12,
+        },
+        [
+          { name: 'idcommune' },
+          { name: 'duree' },
+        ],
+      ),
+    ).toEqual([
+      { label: 'Commune', value: 'Ambatondrazaka' },
+      { label: 'Durée', value: '12 mois' },
+    ]);
+    expect(
+      ficheAffichage(
+        formattedWithDetail,
+        { id: 'L1', idcommune: 'COM2', duree: null },
+        [{ name: 'idcommune' }, { name: 'duree' }],
+      ),
+    ).toEqual([
+      { label: 'Commune', value: 'COM2' },
+      { label: 'Durée', value: null },
+    ]);
+
+    const fixture = TestBed.createComponent(ApjPageConsulteComponent);
+    fixture.componentRef.setInput('resource', formattedMasterDetailResource);
+    fixture.componentRef.setInput('id', 'F1');
+    fixture.detectChanges(false);
+    http
+      .expectOne('/api/v1/fiches-formatees/F1')
+      .flush({
+        parent: { id: 'F1' },
+        details: [
+          {
+            id: 'L1',
+            idfiche: 'F1',
+            idcommune: 'COM1',
+            communelib: 'Ambatondrazaka',
+            duree: 12,
+          },
+        ],
+      });
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance as ApjPageConsulteComponent<Record<string, unknown>>;
+    expect(component.champsDetail(component.details()[0])).toEqual([
+      { label: 'Commune', value: 'Ambatondrazaka' },
+      { label: 'Durée', value: '12 mois' },
+    ]);
+    fixture.destroy();
   });
 
   it('utilise editForm en modification pour le code TypeActe non modifiable', () => {
@@ -1382,6 +1617,86 @@ describe('APJ core', () => {
       ],
     });
     expect(parentSauvegarde).toEqual({ id: 'ACT001', reference: 'R-2' });
+    fixture.destroy();
+  });
+
+  it('répartit les erreurs serveur maître/détail sur parent, lignes et erreurs globales', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', masterDetailResource);
+    fixture.componentRef.setInput('id', 'ACT001');
+    fixture.detectChanges(false);
+    http
+      .expectOne('/api/v1/apj/actes/ACT001')
+      .flush({
+        parent: { reference: 'R-1' },
+        details: [
+          { id: 'AP1', idacte: 'ACT001', personne: 'P1' },
+          { id: 'AP2', idacte: 'ACT001', personne: 'P2' },
+        ],
+      });
+    fixture.detectChanges(false);
+    const component = fixture.componentInstance;
+    component.changer(component.parentForm, 'reference', 'R-2');
+    component.changer(component.details.at(0), 'personne', 'P1 modifiée');
+    component.supprimerLigne(1);
+    component.ajouterLigne();
+    component.changer(component.details.at(1), 'personne', 'P3');
+    component.enregistrer();
+
+    const requete = http.expectOne('/api/v1/apj/actes/ACT001/actions/save-with-details');
+    expect(requete.request.body).toEqual({
+      parent: { reference: 'R-2' },
+      lignesAjoutees: [{ personne: 'P3' }],
+      lignesModifiees: [{ id: 'AP1', personne: 'P1 modifiée' }],
+      lignesSupprimees: ['AP2'],
+    });
+    requete.flush(
+      {
+        status: 400,
+        title: 'Requête invalide',
+        detail: 'Corrigez les erreurs.',
+        errors: {
+          reference: ['Référence refusée.'],
+          'lignesAjoutees[0].personne': ['Personne ajoutée invalide.'],
+          'lignesModifiees[0].personne': ['Personne modifiée invalide.'],
+          'lignesAjoutees[0]': ['Ligne ajoutée invalide.'],
+          'lignesSupprimees[0]': ['Suppression refusée.'],
+        },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges(false);
+
+    const parentReference = component.parentForm.controls['reference'];
+    parentReference.markAsPristine();
+    parentReference.markAsUntouched();
+    expect(parentReference.hasError('server')).toBe(true);
+    expect(component.erreurs(component.parentForm, 'reference')).toContain('Référence refusée.');
+    expect(component.details.at(0).controls['personne'].hasError('server')).toBe(true);
+    expect(component.erreurs(component.details.at(0), 'personne')).toContain(
+      'Personne modifiée invalide.',
+    );
+    expect(component.erreurs(component.details.at(1), 'personne')).toContain(
+      'Personne ajoutée invalide.',
+    );
+    expect(component.erreursLigne(component.details.at(1))).toContain('Ligne ajoutée invalide.');
+    expect(component.erreursGlobales()).toContain('Suppression refusée.');
+    expect(fixture.nativeElement.textContent).toContain('Ligne ajoutée invalide.');
+    expect(fixture.nativeElement.textContent).toContain('Suppression refusée.');
+
+    component.enregistrer();
+    expect(parentReference.hasError('server')).toBe(false);
+    expect(component.details.at(0).controls['personne'].hasError('server')).toBe(false);
+    expect(component.erreursLigne(component.details.at(1))).toEqual([]);
+    expect(component.erreursGlobales()).toEqual([]);
+    const reprise = http.expectOne('/api/v1/apj/actes/ACT001/actions/save-with-details');
+    expect(reprise.request.body).toEqual({
+      parent: { reference: 'R-2' },
+      lignesAjoutees: [{ personne: 'P3' }],
+      lignesModifiees: [{ id: 'AP1', personne: 'P1 modifiée' }],
+      lignesSupprimees: ['AP2'],
+    });
+    reprise.flush({ parent: { id: 'ACT001' }, details: [] });
     fixture.destroy();
   });
 
@@ -1739,6 +2054,28 @@ describe('APJ core', () => {
       lignesSupprimees: ['L9'],
     });
 
+    expect(ligneEstAjoutee({ personne: 'P3' })).toBe(true);
+    expect(ligneEstAjoutee({ id: 'L1', personne: 'P1' })).toBe(false);
+    expect(ligneEstModifiee({ id: 'L1', iddemande: 'D1', personne: 'P1 modifiée' }, snapshots))
+      .toBe(true);
+    expect(ligneEstModifiee({ id: 'L2', iddemande: 'D1', personne: 'P2' }, snapshots)).toBe(false);
+    expect(
+      repartirErreursMaitreDetail(
+        {
+          type: ['Type refusé.'],
+          'lignesAjoutees[0].personne': ['Ajout refusé.'],
+          'lignesModifiees[1]': ['Modification refusée.'],
+          'lignesSupprimees[0]': ['Suppression refusée.'],
+        },
+        ['id', 'type', 'libelle'],
+      ),
+    ).toEqual([
+      { type: 'parent', champ: 'type', messages: ['Type refusé.'] },
+      { type: 'ajout', indice: 0, champ: 'personne', messages: ['Ajout refusé.'] },
+      { type: 'modification', indice: 1, messages: ['Modification refusée.'] },
+      { type: 'global', cle: 'lignesSupprimees[0]', messages: ['Suppression refusée.'] },
+    ]);
+
     expect(verifierReponseMaitreDetail({ parent: {}, details: [] })).toEqual({
       parent: {},
       details: [],
@@ -1966,7 +2303,7 @@ describe('APJ parcours de modification', () => {
     await harness.navigateByUrl('/apj/communes/COM01/modifier');
     http
       .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/communes/COM01')
-      .flush({ id: 'COM01', nom: 'Ancienne' });
+      .flush({ id: 'COM01', nom: 'Ancienne', points: [] });
     harness.detectChanges();
 
     const formulaire = harness.routeDebugElement!
@@ -1979,14 +2316,14 @@ describe('APJ parcours de modification', () => {
     const modification = http.expectOne(
       (request) => request.method === 'PUT' && request.url === '/api/v1/apj/communes/COM01',
     );
-    expect(modification.request.body).toEqual({ nom: 'Nouvelle' });
-    modification.flush({ id: 'COM01', nom: 'Nouvelle' });
+    expect(modification.request.body).toEqual({ nom: 'Nouvelle', points: [] });
+    modification.flush({ id: 'COM01', nom: 'Nouvelle', points: [] });
 
     await harness.fixture.whenStable();
     harness.detectChanges();
     http
       .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/communes/COM01')
-      .flush({ id: 'COM01', nom: 'Nouvelle' });
+      .flush({ id: 'COM01', nom: 'Nouvelle', points: [] });
     harness.detectChanges();
     expect(harness.routeDebugElement!.nativeElement.textContent).toContain('Nouvelle');
   });
@@ -2455,10 +2792,31 @@ describe('Étape 2 — CRUD des ressources', () => {
     }
 
     const idsexe = personneMeta.fields.find((champ) => champ.name === 'idsexe');
-    expect(idsexe?.options).toEqual([
-      { value: 'SEX_M', label: 'Masculin' },
-      { value: 'SEX_F', label: 'Féminin' },
-    ]);
+    expect(idsexe?.options).toBeUndefined();
+    expect(idsexe?.lookup).toMatchObject({
+      resource: 'sexes',
+      valueField: 'id',
+      labelField: 'libelle',
+      initialLabelField: 'sexelib',
+    });
+    expect(
+      acteMeta.fields.find((champ) => champ.name === 'idacteprecedent')?.lookup?.resource,
+    ).toBe('actes');
+    expect(
+      acteMeta.fields.find((champ) => champ.name === 'idactecible')?.lookup?.resource,
+    ).toBe('actes');
+    for (const [meta, noms] of [
+      [residenceMeta, ['idactedebut']],
+      [mariageMeta, ['idactedebut', 'idactefin']],
+    ] as const) {
+      for (const nom of noms) {
+        expect(meta.fields.find((champ) => champ.name === nom)?.lookup).toMatchObject({
+          resource: 'actes',
+          valueField: 'id',
+          searchFields: ['typeactelib'],
+        });
+      }
+    }
     const fichePersonne = ficheAffichage(
       personneMeta,
       {
@@ -2499,7 +2857,7 @@ describe('Étape 2 — CRUD des ressources', () => {
         residence,
         residenceMeta.pages.consulte!.fields,
       ),
-    ).toContainEqual({ label: 'Acte de début (identifiant)', value: 'ACT1' });
+    ).toContainEqual({ label: 'Acte de début', value: 'ACT1' });
 
     const mariage = {
       id: 'MAR1',
@@ -2616,9 +2974,10 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
   });
 
   it('déclare les routes dédiées avant les routes génériques', () => {
-    const nouvelle = routes.find((route) => route.path === 'apj/actes/nouvelle');
-    const modifier = routes.find((route) => route.path === 'apj/actes/:id/modifier');
-    const generiqueModifier = routes.find((route) => route.path === 'apj/:resource/:id/modifier');
+    const toutes = routesPlates();
+    const nouvelle = toutes.find((route) => route.path === 'apj/actes/nouvelle');
+    const modifier = toutes.find((route) => route.path === 'apj/actes/:id/modifier');
+    const generiqueModifier = toutes.find((route) => route.path === 'apj/:resource/:id/modifier');
 
     expect(nouvelle?.data).toMatchObject({
       apjResource: 'actes',
@@ -2629,7 +2988,353 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
       apjCapability: 'update',
       apjRequiresId: true,
     });
-    expect(routes.indexOf(nouvelle!)).toBeLessThan(routes.indexOf(generiqueModifier!));
+    expect(toutes.indexOf(nouvelle!)).toBeLessThan(toutes.indexOf(generiqueModifier!));
+  });
+});
+
+describe('ActeSaisiePageComponent — configuration du type', () => {
+  let http: HttpTestingController;
+
+  const typeNaissance = {
+    id: 'NAISSANCE',
+    nom: 'Acte de naissance',
+    operation: 'NAISSANCE' as const,
+    prix: 5000,
+    dureevaliditemois: null,
+    personnesmin: 1,
+    personnesmax: 1,
+    ageminimum: null,
+    ciblepossible: 0 as const,
+  };
+  const typeCertification = {
+    ...typeNaissance,
+    id: 'CERTIFICATION',
+    nom: 'Certification',
+    operation: 'CERTIFICATION' as const,
+    personnesmin: 1,
+    personnesmax: null,
+  };
+  const typeDeces = {
+    ...typeNaissance,
+    id: 'DECES',
+    nom: 'Acte de décès',
+    operation: 'DECES' as const,
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ActeSaisiePageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({}) } },
+        },
+        {
+          provide: APJ_RESOURCE_REGISTRY,
+          useValue: [
+            acteMeta,
+            actePersonneMeta,
+            typeActeMeta,
+            typeActeChampMeta,
+            typeActeNecessaireMeta,
+          ],
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  function creer(): ActeSaisiePageComponent {
+    return TestBed.createComponent(ActeSaisiePageComponent).componentInstance;
+  }
+
+  it('charge tous les types sans filtre id, champs et nécessaires paginés, puis résout les libellés', () => {
+    const component = creer();
+    component.chargerConfiguration({ idtypeacte: 'NAISSANCE' });
+    expect(component.chargement()).toBe(true);
+
+    const typesRequete = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/types-actes' &&
+        request.params.get('page') === '1' &&
+        request.params.get('pageSize') === '200',
+    );
+    expect(typesRequete.request.params.has('id')).toBe(false);
+    const champsRequete = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/types-actes-champs' &&
+        request.params.get('idtypeacte') === 'NAISSANCE' &&
+        request.params.get('pageSize') === '200',
+    );
+    const necessairesRequete = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/types-actes-necessaires' &&
+        request.params.get('idtypemere') === 'NAISSANCE' &&
+        request.params.get('pageSize') === '200',
+    );
+
+    typesRequete.flush({
+      rows: [typeNaissance, typeCertification],
+      page: 1,
+      pageSize: 200,
+      total: 2,
+    });
+    champsRequete.flush({
+      rows: [
+        { id: 'C1', idtypeacte: 'NAISSANCE', nomchamp: 'dateevenement', obligatoire: 1 },
+      ],
+      page: 1,
+      pageSize: 200,
+      total: 1,
+    });
+    necessairesRequete.flush({
+      rows: [{ id: 'N1', idtypemere: 'NAISSANCE', idtyperequis: 'CERTIFICATION' }],
+      page: 1,
+      pageSize: 200,
+      total: 1,
+    });
+
+    expect(component.chargement()).toBe(false);
+    expect(component.erreur()).toBe('');
+    expect(component.typeSelectionne?.nom).toBe('Acte de naissance');
+    expect(component.actesNecessaires).toEqual(['Certification']);
+    const champs = component.meta.pages.insertMultiple!.parentForm.fields;
+    expect(champs.find((champ) => champ.name === 'dateevenement')?.required).toBe(true);
+    expect(champs.map((champ) => champ.name)).not.toContain('idlogement');
+    expect(component.meta.fields.find((champ) => champ.name === 'idcommune')?.lookup?.initialLabelField)
+      .toBe('communelib');
+
+    component.chargerConfiguration({ idtypeacte: 'NAISSANCE' });
+    http.expectNone('/api/v1/apj/types-actes');
+  });
+
+  it('affiche une erreur lisible, réinitialise la signature et ignore une configuration remplacée', () => {
+    const component = creer();
+    component.chargerConfiguration({ idtypeacte: 'NAISSANCE' });
+    const typesNaissance = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes',
+    );
+    const champsNaissance = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesNaissance = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+
+    component.chargerConfiguration({ idtypeacte: 'DECES' });
+    expect(typesNaissance.cancelled).toBe(true);
+    expect(champsNaissance.cancelled).toBe(true);
+    expect(necessairesNaissance.cancelled).toBe(true);
+
+    const typesDeces = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/types-actes' &&
+        request.params.get('page') === '1',
+    );
+    const champsDeces = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesDeces = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+    typesDeces.flush({ rows: [typeDeces], page: 1, pageSize: 200, total: 1 });
+    necessairesDeces.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    champsDeces.flush(
+      { status: 500, title: 'Erreur serveur', detail: 'Configuration indisponible.' },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+    expect(component.erreur()).toContain('Configuration indisponible.');
+    expect(component.chargement()).toBe(false);
+
+    component.chargerConfiguration({ idtypeacte: 'DECES' });
+    expect(component.chargement()).toBe(true);
+    const typesReprise = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/apj/types-actes' &&
+        request.params.get('page') === '1',
+    );
+    const champsReprise = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesReprise = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+    typesReprise.flush({ rows: [typeDeces], page: 1, pageSize: 200, total: 1 });
+    champsReprise.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    necessairesReprise.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    expect(component.typeSelectionne?.id).toBe('DECES');
+    expect(component.meta.pages.insertMultiple!.parentForm.fields.map((champ) => champ.name))
+      .not.toContain('dateevenement');
+
+    component.chargerConfiguration({ idtypeacte: 'INCONNU' });
+    const typesInconnu = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes',
+    );
+    const champsInconnu = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-champs',
+    );
+    const necessairesInconnu = http.expectOne(
+      (request) => request.url === '/api/v1/apj/types-actes-necessaires',
+    );
+    typesInconnu.flush({ rows: [typeDeces], page: 1, pageSize: 200, total: 1 });
+    champsInconnu.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    necessairesInconnu.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
+    expect(component.erreur()).toContain('Type d’acte introuvable : INCONNU.');
+    expect(component.typeSelectionne).toBeNull();
+    expect(component.meta).toBe(acteMeta);
+    expect(component.chargement()).toBe(false);
+  });
+});
+
+describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
+  let http: HttpTestingController;
+
+  const anneau = [
+    { longitude: 47.5, latitude: -18.9 },
+    { longitude: 47.6, latitude: -18.9 },
+    { longitude: 47.6, latitude: -18.8 },
+    { longitude: 47.5, latitude: -18.9 },
+  ];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: APJ_RESOURCE_REGISTRY,
+          useValue: [communeMeta, fokontanyMeta],
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('omet points vide à la création d’une Commune et affiche l’éditeur', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', communeMeta);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as ApjPageInsertComponent<
+      Record<string, unknown>
+    >;
+    const formulaire = fixture.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    const carte = fixture.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+
+    expect(component.editeurPolygone).toBe(true);
+    expect(carte.polygonEditable).toBe(true);
+    expect(formulaire.form.controls['points'].value).toBe('');
+
+    formulaire.changer('nom', 'Commune sans limite');
+    formulaire.soumettre();
+    const requete = http.expectOne(
+      (request) =>
+        request.method === 'POST' && request.url === '/api/v1/apj/communes',
+    );
+    expect(requete.request.body).toEqual({ nom: 'Commune sans limite' });
+    requete.flush({ id: 'COM1', nom: 'Commune sans limite', points: [] });
+    fixture.destroy();
+  });
+
+  it('envoie le polygone dessiné pour une Commune et un Fokontany', () => {
+    const commune = TestBed.createComponent(ApjPageInsertComponent);
+    commune.componentRef.setInput('resource', communeMeta);
+    commune.detectChanges();
+
+    const formulaireCommune = commune.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    const carteCommune = commune.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+    formulaireCommune.changer('nom', 'Commune dessinée');
+    carteCommune.polygonChange.emit(anneau);
+    formulaireCommune.soumettre();
+    const requeteCommune = http.expectOne(
+      (request) =>
+        request.method === 'POST' && request.url === '/api/v1/apj/communes',
+    );
+    expect(requeteCommune.request.body).toEqual({
+      nom: 'Commune dessinée',
+      points: anneau,
+    });
+    requeteCommune.flush({ id: 'COM2', nom: 'Commune dessinée', points: anneau });
+    commune.destroy();
+
+    const fokontany = TestBed.createComponent(ApjPageInsertComponent);
+    fokontany.componentRef.setInput('resource', fokontanyMeta);
+    fokontany.detectChanges();
+
+    const formulaireFokontany = fokontany.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    const carteFokontany = fokontany.debugElement
+      .query(By.directive(ApjMapComponent))
+      .componentInstance as ApjMapComponent;
+    formulaireFokontany.changer('idcommune', 'COM1');
+    formulaireFokontany.changer('nom', 'Fokontany dessiné');
+    carteFokontany.polygonChange.emit(anneau);
+    formulaireFokontany.soumettre();
+    const requeteFokontany = http.expectOne(
+      (request) =>
+        request.method === 'POST' && request.url === '/api/v1/apj/fokontany',
+    );
+    expect(requeteFokontany.request.body).toEqual({
+      idcommune: 'COM1',
+      nom: 'Fokontany dessiné',
+      points: anneau,
+    });
+    requeteFokontany.flush({
+      id: 'FOK1',
+      idcommune: 'COM1',
+      nom: 'Fokontany dessiné',
+      points: anneau,
+    });
+    fokontany.destroy();
+  });
+
+  it('préremplit le polygone en modification et permet de l’effacer', () => {
+    const fixture = TestBed.createComponent(ApjPageInsertComponent);
+    fixture.componentRef.setInput('resource', communeMeta);
+    fixture.componentRef.setInput('id', 'COM1');
+    fixture.detectChanges();
+
+    http
+      .expectOne('/api/v1/apj/communes/COM1')
+      .flush({ id: 'COM1', nom: 'Commune existante', points: anneau });
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as ApjPageInsertComponent<
+      Record<string, unknown>
+    >;
+    expect(component.pointsEditeur).toEqual(anneau);
+    component.effacerPoints();
+    fixture.detectChanges();
+
+    const formulaire = fixture.debugElement
+      .query(By.directive(ApjFormulaireComponent))
+      .componentInstance as ApjFormulaireComponent<Record<string, unknown>>;
+    formulaire.soumettre();
+    const requete = http.expectOne(
+      (request) =>
+        request.method === 'PUT' &&
+        request.url === '/api/v1/apj/communes/COM1',
+    );
+    expect(requete.request.body).toEqual({ nom: 'Commune existante', points: [] });
+    requete.flush({ id: 'COM1', nom: 'Commune existante', points: [] });
+    fixture.destroy();
   });
 });
 
@@ -2642,7 +3347,7 @@ describe('Étape 4 — géographie et Leaflet', () => {
   });
 
   it('déclare la route Carte dans la navigation dédiée', () => {
-    expect(routes.find((route) => route.path === 'carte')?.data).toBeUndefined();
+    expect(routesPlates().find((route) => route.path === 'carte')?.data).toBeUndefined();
     expect(MENU_GROUPES.flatMap((groupe) => groupe.items)
       .some((entry) => entry.href === '/carte')).toBe(true);
   });

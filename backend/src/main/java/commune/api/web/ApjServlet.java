@@ -724,8 +724,10 @@ public class ApjServlet extends HttpServlet {
         contexte.operation = Operation.CREATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modele = ApjRegistre.instancier(resource.classeModele);
+        JsonElement pointsEcrits = GeoJsonService.retirerPoints(payload, modele);
         RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modele, true);
         body.verifier();
+        String geojson = pointsEcrits == null ? null : GeoJsonService.versGeoJson(pointsEcrits);
         body.appliquer(modele);
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
@@ -736,6 +738,9 @@ public class ApjServlet extends HttpServlet {
             Object cree = service.creer(modele, connection);
             if (!(cree instanceof ClassMAPTable)) {
                 throw new IllegalStateException("La création APJ n'a pas retourné d'objet.");
+            }
+            if (pointsEcrits != null) {
+                GeoJsonService.ecrireGeometrie(connection, (ClassMAPTable) cree, geojson);
             }
             nouvelId = ((ClassMAPTable) cree).getTuppleID();
             ClassMAPTable lecture = service.obtenir(
@@ -765,6 +770,7 @@ public class ApjServlet extends HttpServlet {
         contexte.operation = Operation.MODIFICATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modeleReference = ApjRegistre.instancier(resource.classeModele);
+        JsonElement pointsEcrits = GeoJsonService.retirerPoints(payload, modeleReference);
         RequeteJson body = new RequeteJson(payload, resource.champsEcriture, modeleReference, false);
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
@@ -777,8 +783,12 @@ public class ApjServlet extends HttpServlet {
                 throw introuvable(id);
             }
             body.verifier();
+            String geojson = pointsEcrits == null ? null : GeoJsonService.versGeoJson(pointsEcrits);
             body.appliquer(existant);
             service.modifier(existant, connection);
+            if (pointsEcrits != null) {
+                GeoJsonService.ecrireGeometrie(connection, existant, geojson);
+            }
             ClassMAPTable lecture = service.obtenir(
                     ApjRegistre.instancier(resource.classeLecture), id, connection);
             if (lecture == null) {

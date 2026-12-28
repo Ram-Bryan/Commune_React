@@ -17,7 +17,7 @@ import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
 import { FicheAffichage } from '../../affichage/affichage.models';
 import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
 import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
-import { actionsSelonCapacites, ficheAffichage } from './apj-field-mapping';
+import { actionsSelonCapacites, ficheAffichage, valeurAffichageChamp } from './apj-field-mapping';
 import { ApjActionBarComponent } from './apj-action-bar.component';
 import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/apj-map.component';
 
@@ -231,10 +231,9 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
       ) {
         continue;
       }
-      const valeur = Reflect.get(ligne, champ.name);
       resultat.push({
         label: champ.label,
-        value: typeof valeur === 'string' || typeof valeur === 'number' ? valeur : null,
+        value: valeurAffichageChamp(champ, ligne),
       });
     }
     return resultat;

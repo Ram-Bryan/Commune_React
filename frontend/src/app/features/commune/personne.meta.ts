@@ -62,11 +62,16 @@ export const personneMeta: ResourceMeta<PersonneDto> = {
       name: 'idsexe',
       label: 'Sexe',
       type: 'select',
-      options: [
-        { value: 'SEX_M', label: 'Masculin' },
-        { value: 'SEX_F', label: 'Féminin' },
-      ],
-      helpText: 'Options statiques en attendant le lookup backend « sexes ».',
+      placeholder: 'Rechercher un sexe…',
+      lookup: {
+        resource: 'sexes',
+        valueField: 'id',
+        labelField: 'libelle',
+        searchFields: ['libelle'],
+        minChars: 2,
+        limit: 20,
+        initialLabelField: 'sexelib',
+      },
       validations: [{ type: 'required', message: 'Le sexe est obligatoire.' }],
     },
     {
