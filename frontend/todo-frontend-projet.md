@@ -61,12 +61,13 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   spécifiques, les personnes min/max et les dépendances, puis conserve le
   maître/détail `save-with-details`. La fiche acte expose les actions valider,
   annuler et supprimer selon l'état.
-- **Géographie absente** : aucune dépendance Leaflet ni composant carte ; les
-  `points` renvoyés par l'API sont affichés en fiche mais pas encore sur une
-  carte. Les formulaires Commune et Fokontany ne gèrent pas de polygone et
-  Logement n'a pas de sélection sur carte. Côté backend, `geojson` reste exclu
-  du CRUD générique : l'écriture des polygones Commune/Fokontany demande
-  d'abord un contrat d'écriture dédié.
+- **Géographie (Étape 4 en cours)** : Leaflet est installé localement et un
+  composant carte partagé affiche les polygones et marqueurs issus des
+  `points`. La page Carte affiche les communes, puis les fokontany et
+  logements de la commune sélectionnée ; les fiches géographiques affichent les
+  zones ou positions, et le formulaire Logement permet de cliquer/déplacer le
+  marqueur. Le dessin/écriture des polygones Commune/Fokontany reste bloqué
+  jusqu’à la validation d’un contrat d’écriture dédié côté backend.
 - **Tableau de bord incomplet** : les types et la coquille de route existent,
   mais il n'y a encore ni service ni écran complet appelant
   `GET /api/v1/apj/dashboard`.
@@ -200,13 +201,13 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 > côté serveur (champ ou action explicite, contrôle géométrique, anneaux
 > fermés). Ne pas simuler cet enregistrement uniquement côté client.
 
-- [ ] Ajouter Leaflet 1.9.4 localement (pas de CDN), ses styles/icônes et
+- [x] Ajouter Leaflet 1.9.4 localement (pas de CDN), ses styles/icônes et
   l'attribution « © OpenStreetMap contributors ».
-- [ ] Créer un composant carte réutilisable : communes d'abord, clic pour
+- [x] Créer un composant carte réutilisable : communes d'abord, clic pour
   afficher les fokontany, logements en marqueurs ; dessiner à partir de
   `points` en `[latitude, longitude]`, ne rien dessiner si `points` est vide ou
   invalide.
-- [ ] Logement : sélection du point sur carte dans le formulaire (clic ou
+- [x] Logement : sélection du point sur carte dans le formulaire (clic ou
   déplacement du marqueur) pour renseigner `longitude`/`latitude`, et
   inversement ; afficher `points` sur la fiche ; attention au sentinelle `0`
   du backend (pas de marqueur à `0,0` considéré comme une position valide).
@@ -214,7 +215,7 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
   conversion vers des coordonnées `[longitude, latitude]` fermées ; préremplir
   depuis `points` (seuls les anneaux extérieurs sont lus). Brancher
   l'enregistrement après disponibilité du contrat backend ci-dessus.
-- [ ] Ajouter la carte à la navigation (page dédiée ou carte des communes) et
+- [x] Ajouter la carte à la navigation (page dédiée ou carte des communes) et
   l'utiliser sur la fiche Personne pour la résidence actuelle.
 
 ## Étape 5 — Tableau de bord

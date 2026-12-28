@@ -101,6 +101,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   @Input() envoiEnCours = false;
   @Output() enregistrer = new EventEmitter<Record<string, unknown>>();
   @Output() annuler = new EventEmitter<void>();
+  @Output() valeursChange = new EventEmitter<Readonly<Record<string, unknown>>>();
 
   readonly form = new FormRecord<AbstractControl<unknown>>({});
   private libelles: Record<string, string> = {};
@@ -165,10 +166,12 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     if (meta.generation) {
       this.generations.signalerSaisie(name, value);
       this.rafraichirValidateurs();
+      this.valeursChange.emit(this.form.getRawValue());
       return;
     }
     this.generations.appliquer(this.form, (field) => this.meta(field), this.contexteGeneration());
     this.rafraichirValidateurs();
+    this.valeursChange.emit(this.form.getRawValue());
   }
 
   erreurs(name: string): string[] {

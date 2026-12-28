@@ -1,17 +1,18 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild } from '@angular/core';
 import { ApiProblem } from '../../api/api.models';
 import { apiProblemMessage } from '../../api/api-error';
 import { ChampVue, ResourceMeta } from '../models';
 import { ApjPageState, ApjResourceService } from '../services';
 import { formulaireValeurs } from './apj-field-mapping';
 import { ApjFormulaireComponent } from './apj-formulaire.component';
+import { ApjMapComponent, MapPoint } from '../../../features/carte/apj-map.component';
 
 const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 
 @Component({
   selector: 'apj-page-insert',
   standalone: true,
-  imports: [ApjFormulaireComponent],
+  imports: [ApjFormulaireComponent, ApjMapComponent],
   template: `
     @if (state.loading()) {
       <p role="status">Chargement ou enregistrement…</p>
@@ -30,6 +31,7 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
     </header>
     <section class="page-card">
       <apj-formulaire
+        #formulaire
         [resource]="resource"
         [champs]="champs"
         [valeurs]="valeurs"
@@ -40,7 +42,19 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
         "
         (enregistrer)="enregistrer($event)"
         (annuler)="annuler.emit()"
+        (valeursChange)="valeursChange($event)"
       />
+      @if (resource.name === 'logements') {
+        <section class="map-section" aria-label="Position du logement">
+          <h2>Position géographique</h2>
+          <apj-map
+            [label]="'Sélectionner la position du logement'"
+            [marker]="markerLogement"
+            [markerEditable]="true"
+            (markerChange)="changerPosition($event)"
+          />
+        </section>
+      }
     </section>
   `,
   styles: [
@@ -72,6 +86,14 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
         border-radius: 7px;
         background: var(--surface, #fff);
       }
+      .map-section {
+        margin-top: 18px;
+        max-width: 900px;
+      }
+      .map-section h2 {
+        margin: 0 0 10px;
+        font-size: 18px;
+      }
       .error {
         color: #991b1b;
       }
@@ -83,6 +105,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   @Input() id: string | null = null;
   @Output() sauvegarde = new EventEmitter<T>();
   @Output() annuler = new EventEmitter<void>();
+  @ViewChild('formulaire') formulaire?: ApjFormulaireComponent<T>;
 
   readonly state = new ApjPageState<T>();
   private valeursFormulaire: Record<string, unknown> = {};
@@ -126,6 +149,24 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
 
   get valeurs(): Readonly<Record<string, unknown>> {
     return this.valeursFormulaire;
+  }
+
+  get markerLogement(): MapPoint | null {
+    if (this.resource.name !== 'logements') return null;
+    const longitude = Number(this.valeursFormulaire['longitude']);
+    const latitude = Number(this.valeursFormulaire['latitude']);
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null;
+    if (longitude === 0 && latitude === 0) return null;
+    return { longitude, latitude };
+  }
+
+  valeursChange(valeurs: Readonly<Record<string, unknown>>): void {
+    this.valeursFormulaire = { ...valeurs };
+  }
+
+  changerPosition(point: MapPoint): void {
+    this.formulaire?.changer('longitude', point.longitude);
+    this.formulaire?.changer('latitude', point.latitude);
   }
 
   ngOnChanges(): void {

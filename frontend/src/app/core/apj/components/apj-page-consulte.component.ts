@@ -19,11 +19,12 @@ import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
 import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { actionsSelonCapacites, ficheAffichage } from './apj-field-mapping';
 import { ApjActionBarComponent } from './apj-action-bar.component';
+import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/apj-map.component';
 
 @Component({
   selector: 'apj-page-consulte',
   standalone: true,
-  imports: [ApjFicheComponent, ApjActionBarComponent, RouterLink],
+  imports: [ApjFicheComponent, ApjActionBarComponent, ApjMapComponent, RouterLink],
   template: `
     @if (state.loading()) {
       <p role="status">Chargement…</p>
@@ -40,6 +41,16 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
       </header>
       <section class="page-card">
         <apj-fiche [champs]="champs(row)" />
+        @if (afficherCarte(row)) {
+          <section class="map-section" [attr.aria-label]="'Carte de ' + titre(row)">
+            <apj-map
+              [label]="'Carte de ' + titre(row)"
+              [polygons]="polygonesCarte(row)"
+              [markers]="marqueursCarte(row)"
+              [marker]="marqueurPrincipalCarte(row)"
+            />
+          </section>
+        }
         @for (liste of page.lists ?? []; track liste.title) {
           @let items = liste.items(row);
           <section class="detail-list" [attr.aria-label]="liste.title">
@@ -130,6 +141,9 @@ import { ApjActionBarComponent } from './apj-action-bar.component';
       .detail-list p {
         color: var(--muted, #404941);
       }
+      .map-section {
+        margin-top: 18px;
+      }
       .error {
         color: #991b1b;
       }
@@ -211,6 +225,76 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
   titre(row: T): string {
     const title = this.page.title;
     return typeof title === 'function' ? title(row) : title;
+  }
+
+  afficherCarte(row: T): boolean {
+    return ['communes', 'fokontany', 'logements', 'personnes'].includes(this.resource.name);
+  }
+
+  polygonesCarte(row: T): readonly MapPolygon[] {
+    if (!['communes', 'fokontany'].includes(this.resource.name)) return [];
+    const points = this.pointsCarte(row);
+    if (points.length < 3) return [];
+    const nom = Reflect.get(row as object, 'nom');
+    return [{
+      id: typeof Reflect.get(row as object, 'id') === 'string'
+        ? String(Reflect.get(row as object, 'id'))
+        : 'geometrie',
+      label: typeof nom === 'string' ? nom : 'Zone',
+      points,
+    }];
+  }
+
+  marqueursCarte(row: T): readonly MapPoint[] {
+    if (!['logements', 'personnes'].includes(this.resource.name)) return [];
+    const point = this.marqueurPrincipalCarte(row);
+    return point ? [point] : [];
+  }
+
+  marqueurPrincipalCarte(row: T): MapPoint | null {
+    const longitude = this.nombreCarte(row, 'longitude');
+    const latitude = this.nombreCarte(row, 'latitude');
+    if (longitude === null || latitude === null) {
+      const points = this.pointsCarte(row);
+      if (points.length) return points[0];
+      return null;
+    }
+    if (longitude === 0 && latitude === 0) return null;
+    return this.pointValide(longitude, latitude) ? { longitude, latitude } : null;
+  }
+
+  private pointsCarte(row: T): MapPoint[] {
+    const points = Reflect.get(row as object, 'points');
+    if (!Array.isArray(points)) return [];
+    return points
+      .filter((point): point is Record<string, unknown> => typeof point === 'object' && point !== null)
+      .map((point) => ({
+        longitude: this.nombreCarteValeur(point['longitude']),
+        latitude: this.nombreCarteValeur(point['latitude']),
+      }))
+      .filter((point): point is MapPoint =>
+        point.longitude !== null
+        && point.latitude !== null
+        && this.pointValide(point.longitude, point.latitude),
+      )
+      .map((point) => ({ longitude: point.longitude!, latitude: point.latitude! }));
+  }
+
+  private nombreCarte(row: T, name: string): number | null {
+    const value = Reflect.get(row as object, name);
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }
+
+  private nombreCarteValeur(value: unknown): number | null {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }
+
+  private pointValide(longitude: number, latitude: number): boolean {
+    return longitude >= -180
+      && longitude <= 180
+      && latitude >= -90
+      && latitude <= 90
+      && !(longitude === 0 && latitude === 0);
   }
 
   champs(row: T) {

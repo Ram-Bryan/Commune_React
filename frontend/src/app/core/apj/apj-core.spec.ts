@@ -60,6 +60,7 @@ import { sexeMeta } from '../../features/commune/sexe.meta';
 import { typeActeChampMeta, typeActeChampNoms } from '../../features/commune/type-acte-champ.meta';
 import { typeActeNecessaireMeta } from '../../features/commune/type-acte-necessaire.meta';
 import { typeActeMeta, typeActeOperations } from '../../features/commune/type-acte.meta';
+import { pointGeoValide } from '../../features/carte/apj-map.component';
 import { apjResourceGuard } from './apj-resource.guard';
 import {
   construireMetaActeSaisie,
@@ -2620,5 +2621,20 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
       apjRequiresId: true,
     });
     expect(routes.indexOf(nouvelle!)).toBeLessThan(routes.indexOf(generiqueModifier!));
+  });
+});
+
+describe('Étape 4 — géographie et Leaflet', () => {
+  it('accepte uniquement des coordonnées géographiques valides sans le sentinelle 0,0', () => {
+    expect(pointGeoValide(47.5, -18.9)).toBe(true);
+    expect(pointGeoValide(0, 0)).toBe(false);
+    expect(pointGeoValide(181, 0)).toBe(false);
+    expect(pointGeoValide(47.5, -91)).toBe(false);
+  });
+
+  it('déclare la route Carte dans la navigation dédiée', () => {
+    expect(routes.find((route) => route.path === 'carte')?.data).toBeUndefined();
+    expect(MENU_GROUPES.flatMap((groupe) => groupe.items)
+      .some((entry) => entry.href === '/carte')).toBe(true);
   });
 });
