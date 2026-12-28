@@ -1,13 +1,16 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateFn, GuardResult, Router } from '@angular/router';
 import { ApjCapability } from './models';
 import { ApjMetaService, ApjResourceDefinition } from './services';
 
 const CAPACITIES: readonly ApjCapability[] = ['list', 'read', 'create', 'update', 'delete'];
 
-export const apjResourceGuard: CanActivateFn = (route) => {
-  const router = inject(Router);
-  const metadata = inject(ApjMetaService);
+/** Vérifie une capacité APJ sur les métadonnées déjà chargées. */
+export function verifierAccesRessource(
+  route: ActivatedRouteSnapshot,
+  metadata: ApjMetaService,
+  router: Router,
+): GuardResult {
   const configuredName = route.data['apjResource'];
   const resourceName = route.paramMap.get('resource')
     ?? (typeof configuredName === 'string' ? configuredName : '');
@@ -40,6 +43,12 @@ export const apjResourceGuard: CanActivateFn = (route) => {
     }
   }
   return true;
+}
+
+export const apjResourceGuard: CanActivateFn = (route) => {
+  const router = inject(Router);
+  const metadata = inject(ApjMetaService);
+  return verifierAccesRessource(route, metadata, router);
 };
 
 function capaciteDisponible(

@@ -16,7 +16,8 @@ public class ActePersonne extends ClassFille {
     @ApjChamp
     private String idacte;
 
-    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 255)
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 255,
+            lookup = "personnes")
     private String idpersonne;
 
     public ActePersonne() throws Exception {

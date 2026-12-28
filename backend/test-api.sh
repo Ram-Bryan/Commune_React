@@ -431,6 +431,9 @@ build_acte_payload() {
 expect_problem 401 "GET sans session" --max-time 6 \
   "$BASE_URL/api/v1/apj/communes?page=1&pageSize=25"
 
+expect_problem 401 "GET métadonnées sans session" --max-time 6 \
+  "$BASE_URL/api/v1/apj/metadata"
+
 http_request -c "$COOKIE" \
   -H 'Content-Type: application/json' \
   -d "{\"identifiant\":\"$USER\",\"motdepasse\":\"$PASSWORD\"}" \
@@ -453,6 +456,241 @@ PY
 )"
 admin_id="$(printf '%s\n' "$login_info" | sed -n '1p')"
 csrf="$(printf '%s\n' "$login_info" | sed -n '2p')"
+
+# --- Métadonnées APJ (administrateur) --------------------------------------
+
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/metadata"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Métadonnées APJ administrateur : HTTP 200 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+assert_json_content_type "Métadonnées APJ administrateur"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+if not isinstance(value, dict) or set(value) != {"resources", "lookups"}:
+    raise SystemExit(f"Métadonnées : racine inattendue {sorted(value) if isinstance(value, dict) else value}")
+resources = value["resources"]
+lookups = value["lookups"]
+if not isinstance(resources, dict) or not isinstance(lookups, dict):
+    raise SystemExit("Métadonnées : resources et lookups doivent être des objets")
+
+expected_resources = {
+    "acte-personne", "actes", "communes", "fokontany", "logements", "mariages",
+    "personnes", "residences", "sexes", "types-actes", "types-actes-champs",
+    "types-actes-necessaires",
+}
+expected_lookups = {
+    "actes", "communes", "fokontany", "logements", "personnes", "sexes", "types-actes",
+}
+if set(resources) != expected_resources:
+    raise SystemExit(f"Métadonnées : ressources inattendues {sorted(resources)}")
+if set(lookups) != expected_lookups:
+    raise SystemExit(f"Métadonnées : lookups inattendus {sorted(lookups)}")
+
+resource_keys = {
+    "name", "endpoint", "exposed", "capabilities", "fields", "actions",
+    "masterDetail", "relations",
+}
+field_keys = {
+    "name", "type", "readable", "writable", "required", "creationOnly",
+    "maxLength", "sortable", "filter", "virtual", "lookup", "choices",
+}
+capability_keys = {"list", "read", "create", "update", "delete"}
+action_keys = {"name", "type"}
+relation_keys = {"name", "fields", "linkField"}
+lookup_keys = {"name", "valueField", "labelField", "searchFields"}
+allowed_types = {"string", "number", "date", "boolean", "geoPoints"}
+allowed_filters = {"none", "text", "select", "number", "date", "booleen"}
+
+
+def est_entier_positif(valeur):
+    return isinstance(valeur, int) and not isinstance(valeur, bool) and valeur >= 0
+
+
+for name, resource in resources.items():
+    if not isinstance(resource, dict) or set(resource) != resource_keys:
+        raise SystemExit(f"Métadonnées : clés de ressource inattendues pour {name}")
+    if resource["name"] != name:
+        raise SystemExit(f"Métadonnées : name incohérent pour {name}")
+    if resource["endpoint"] != f"/apj/{name}":
+        raise SystemExit(f"Métadonnées : endpoint inattendu pour {name} : {resource['endpoint']}")
+    if not isinstance(resource["exposed"], bool):
+        raise SystemExit(f"Métadonnées : exposed non booléen pour {name}")
+    capabilities = resource["capabilities"]
+    if not isinstance(capabilities, dict) or set(capabilities) != capability_keys:
+        raise SystemExit(f"Métadonnées : capabilities inattendues pour {name}")
+    if any(not isinstance(valeur, bool) for valeur in capabilities.values()):
+        raise SystemExit(f"Métadonnées : capability non booléenne pour {name}")
+    if not isinstance(resource["fields"], list) or not resource["fields"]:
+        raise SystemExit(f"Métadonnées : fields absents pour {name}")
+    for field in resource["fields"]:
+        if not isinstance(field, dict) or set(field) != field_keys:
+            raise SystemExit(f"Métadonnées : clés de champ inattendues dans {name}")
+        if not isinstance(field["name"], str) or not field["name"]:
+            raise SystemExit(f"Métadonnées : nom de champ invalide dans {name}")
+        if field["type"] not in allowed_types:
+            raise SystemExit(f"Métadonnées : type inconnu pour {name}.{field['name']} : {field['type']}")
+        for booleen in ("readable", "writable", "required", "creationOnly", "sortable", "virtual"):
+            if not isinstance(field[booleen], bool):
+                raise SystemExit(f"Métadonnées : {name}.{field['name']}.{booleen} non booléen")
+        if not est_entier_positif(field["maxLength"]):
+            raise SystemExit(f"Métadonnées : maxLength invalide pour {name}.{field['name']}")
+        if field["filter"] not in allowed_filters:
+            raise SystemExit(f"Métadonnées : filtre inconnu pour {name}.{field['name']}")
+        if field["lookup"] is not None:
+            if not isinstance(field["lookup"], str) or field["lookup"] not in lookups:
+                raise SystemExit(f"Métadonnées : lookup inconnu pour {name}.{field['name']}")
+        choices = field["choices"]
+        if choices is not None:
+            if not isinstance(choices, list) or not choices or any(
+                    not isinstance(item, (str, int)) or isinstance(item, bool)
+                    for item in choices):
+                raise SystemExit(f"Métadonnées : choices invalides pour {name}.{field['name']}")
+    if not isinstance(resource["actions"], list):
+        raise SystemExit(f"Métadonnées : actions non tableau pour {name}")
+    for action in resource["actions"]:
+        if not isinstance(action, dict) or set(action) != action_keys:
+            raise SystemExit(f"Métadonnées : clés d'action inattendues dans {name}")
+        if not isinstance(action["name"], str) or not action["name"]:
+            raise SystemExit(f"Métadonnées : nom d'action invalide dans {name}")
+        if action["type"] not in {"valider", "annuler"}:
+            raise SystemExit(f"Métadonnées : type d'action inattendu dans {name} : {action['type']}")
+    master_detail = resource["masterDetail"]
+    if master_detail is not None:
+        if (not isinstance(master_detail, dict)
+                or set(master_detail) != {"detailResource", "parentLinkField"}):
+            raise SystemExit(f"Métadonnées : masterDetail inattendu pour {name}")
+    if not isinstance(resource["relations"], list):
+        raise SystemExit(f"Métadonnées : relations non tableau pour {name}")
+    for relation in resource["relations"]:
+        if not isinstance(relation, dict) or set(relation) != relation_keys:
+            raise SystemExit(f"Métadonnées : relation sans clés attendues dans {name}")
+        if not isinstance(relation["name"], str) or not relation["name"]:
+            raise SystemExit(f"Métadonnées : nom de relation invalide dans {name}")
+        if not isinstance(relation["linkField"], str) or not relation["linkField"]:
+            raise SystemExit(f"Métadonnées : linkField invalide dans {name}")
+        if (not isinstance(relation["fields"], list) or not relation["fields"]
+                or any(not isinstance(champ, str) or not champ for champ in relation["fields"])):
+            raise SystemExit(f"Métadonnées : champs de relation invalides dans {name}")
+
+for name, lookup in lookups.items():
+    if not isinstance(lookup, dict) or set(lookup) != lookup_keys:
+        raise SystemExit(f"Métadonnées : clés de lookup inattendues pour {name}")
+    if lookup["name"] != name:
+        raise SystemExit(f"Métadonnées : name incohérent pour le lookup {name}")
+    if not isinstance(lookup["valueField"], str) or not lookup["valueField"]:
+        raise SystemExit(f"Métadonnées : valueField invalide pour le lookup {name}")
+    if not isinstance(lookup["labelField"], str) or not lookup["labelField"]:
+        raise SystemExit(f"Métadonnées : labelField invalide pour le lookup {name}")
+    if (not isinstance(lookup["searchFields"], list) or not lookup["searchFields"]
+            or any(not isinstance(champ, str) or not champ for champ in lookup["searchFields"])):
+        raise SystemExit(f"Métadonnées : searchFields invalides pour le lookup {name}")
+
+capacites_admin = {cle: True for cle in capability_keys}
+for name, resource in resources.items():
+    if name == "acte-personne":
+        if resource["exposed"] is not False:
+            raise SystemExit("Métadonnées : acte-personne ne doit pas être exposée")
+        if any(resource["capabilities"].values()):
+            raise SystemExit("Métadonnées : capabilities de acte-personne doivent être false")
+    else:
+        if resource["exposed"] is not True:
+            raise SystemExit(f"Métadonnées : {name} doit être exposée")
+        if resource["capabilities"] != capacites_admin:
+            raise SystemExit(f"Métadonnées : capabilities admin incorrectes pour {name} : {resource['capabilities']}")
+
+
+def champ(ressource, nom):
+    trouves = [item for item in resources[ressource]["fields"] if item["name"] == nom]
+    if len(trouves) != 1:
+        raise SystemExit(f"Métadonnées : champ {ressource}.{nom} absent ou dupliqué")
+    return trouves[0]
+
+
+nom_commune = champ("communes", "nom")
+attendu_nom = {
+    "name": "nom", "type": "string", "readable": True, "writable": True,
+    "required": True, "creationOnly": False, "maxLength": 255, "sortable": True,
+    "filter": "text", "virtual": False, "lookup": None, "choices": None,
+}
+if nom_commune != attendu_nom:
+    raise SystemExit(f"Métadonnées : champ communes.nom incorrect : {nom_commune}")
+
+points_communes = champ("communes", "points")
+if resources["communes"]["fields"][-1]["name"] != "points":
+    raise SystemExit("Métadonnées : points doit être le dernier champ de communes")
+if not (points_communes["type"] == "geoPoints" and points_communes["virtual"] is True
+        and points_communes["readable"] is True and points_communes["writable"] is True):
+    raise SystemExit(f"Métadonnées : champ communes.points incorrect : {points_communes}")
+points_fokontany = champ("fokontany", "points")
+if not (points_fokontany["type"] == "geoPoints" and points_fokontany["virtual"] is True
+        and points_fokontany["readable"] is True and points_fokontany["writable"] is True):
+    raise SystemExit(f"Métadonnées : champ fokontany.points incorrect : {points_fokontany}")
+points_logement = champ("logements", "points")
+if not (points_logement["type"] == "geoPoints" and points_logement["virtual"] is True
+        and points_logement["readable"] is True and points_logement["writable"] is False):
+    raise SystemExit(f"Métadonnées : champ logements.points incorrect : {points_logement}")
+
+code_type = champ("types-actes", "id")
+if not (code_type["required"] is True and code_type["creationOnly"] is True
+        and code_type["maxLength"] == 30):
+    raise SystemExit(f"Métadonnées : champ types-actes.id incorrect : {code_type}")
+operation = champ("types-actes", "operation")
+if operation["choices"] != [
+        "NAISSANCE", "DECES", "MARIAGE", "DIVORCE", "RESIDENCE",
+        "CERTIFICATION", "LEGALISATION", "DEMENAGEMENT", "CIN", "AUTRE"]:
+    raise SystemExit(f"Métadonnées : choix operation incorrects : {operation['choices']}")
+if not (operation["filter"] == "select" and operation["required"] is True):
+    raise SystemExit(f"Métadonnées : champ types-actes.operation incorrect : {operation}")
+nomchamp = champ("types-actes-champs", "nomchamp")
+if nomchamp["choices"] != [
+        "dateevenement", "idlogement", "idacteprecedent", "idactecible", "designation"]:
+    raise SystemExit(f"Métadonnées : choix nomchamp incorrects : {nomchamp['choices']}")
+
+if resources["actes"]["actions"] != [
+        {"name": "valider", "type": "valider"},
+        {"name": "annuler", "type": "annuler"}]:
+    raise SystemExit(f"Métadonnées : actions actes incorrectes : {resources['actes']['actions']}")
+if resources["actes"]["masterDetail"] != {
+        "detailResource": "acte-personne", "parentLinkField": "idacte"}:
+    raise SystemExit(f"Métadonnées : masterDetail actes incorrect : {resources['actes']['masterDetail']}")
+if resources["logements"]["relations"] != [{
+        "name": "occupants",
+        "fields": ["idpersonne", "nom", "prenom", "personne"],
+        "linkField": "idlogement"}]:
+    raise SystemExit(f"Métadonnées : relations logements incorrectes : {resources['logements']['relations']}")
+
+attendus_lookups = {
+    ("actes", "idtypeacte"): "types-actes",
+    ("actes", "idcommune"): "communes",
+    ("actes", "iddemandeur"): "personnes",
+    ("actes", "idlogement"): "logements",
+    ("actes", "idacteprecedent"): "actes",
+    ("actes", "idactecible"): "actes",
+    ("fokontany", "idcommune"): "communes",
+    ("logements", "idfokontany"): "fokontany",
+    ("logements", "idcommune"): "communes",
+    ("types-actes-champs", "idtypeacte"): "types-actes",
+    ("acte-personne", "idpersonne"): "personnes",
+    ("personnes", "idsexe"): "sexes",
+    ("personnes", "idpere"): "personnes",
+    ("personnes", "idmere"): "personnes",
+    ("mariages", "idconjoint1"): "personnes",
+    ("mariages", "idconjoint2"): "personnes",
+    ("residences", "idpersonne"): "personnes",
+    ("residences", "idlogement"): "logements",
+}
+for (ressource, nom_champ), lookup in attendus_lookups.items():
+    if champ(ressource, nom_champ)["lookup"] != lookup:
+        raise SystemExit(
+            f"Métadonnées : lookup de {ressource}.{nom_champ} différent de {lookup}")
+PY
+
+expect_problem 405 "Métadonnées en POST" \
+  -b "$COOKIE" -X POST -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/metadata"
+assert_header_equals "Allow" "GET" "Métadonnées en POST"
 
 expect_problem 404 "Ressource inconnue" -b "$COOKIE" --max-time 6 \
   "$BASE_URL/api/v1/apj/inconnue?page=1&pageSize=25"
@@ -1235,6 +1473,48 @@ PY
 )"
   denied_user_id="$(printf '%s\n' "$denied_info" | sed -n '1p')"
   denied_csrf="$(printf '%s\n' "$denied_info" | sed -n '2p')"
+
+  # --- Métadonnées APJ (compte à droits restreints) ------------------------
+
+  http_request --max-time 10 -b "$DENIED_COOKIE" "$BASE_URL/api/v1/apj/metadata"
+  [[ "$HTTP_CODE" == "200" ]] ||
+    fail "Métadonnées APJ compte refusé : HTTP 200 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+  assert_json_content_type "Métadonnées APJ compte refusé"
+  python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+resources = value.get("resources")
+if not isinstance(resources, dict) or len(resources) != 12:
+    raise SystemExit("Métadonnées compte refusé : 12 ressources attendues")
+capacites_lecture = {"list": True, "read": True, "create": False, "update": False, "delete": False}
+for name, resource in resources.items():
+    capabilities = resource.get("capabilities")
+    if name == "acte-personne":
+        if resource.get("exposed") is not False:
+            raise SystemExit("Métadonnées compte refusé : acte-personne ne doit pas être exposée")
+        if capabilities != {"list": False, "read": False, "create": False,
+                            "update": False, "delete": False}:
+            raise SystemExit(
+                f"Métadonnées compte refusé : capabilities acte-personne incorrectes : {capabilities}")
+        if resource.get("actions") != []:
+            raise SystemExit("Métadonnées compte refusé : actions acte-personne doivent être vides")
+        continue
+    if resource.get("exposed") is not True:
+        raise SystemExit(f"Métadonnées compte refusé : {name} doit être exposée")
+    attendu = dict(capacites_lecture)
+    if name == "logements":
+        attendu = {"list": True, "read": True, "create": True, "update": True, "delete": False}
+    if capabilities != attendu:
+        raise SystemExit(
+            f"Métadonnées compte refusé : capabilities incorrectes pour {name} : {capabilities}")
+    if resource.get("actions") != []:
+        raise SystemExit(
+            f"Métadonnées compte refusé : actions inattendues pour {name} : {resource.get('actions')}")
+if resources["actes"]["actions"] != []:
+    raise SystemExit("Métadonnées compte refusé : les actions d'Acte doivent être absentes")
+PY
 
   # Le compte refusé a le droit d'insérer et modifier un Logement, pas de le supprimer.
   http_request --max-time 10 -b "$DENIED_COOKIE" \

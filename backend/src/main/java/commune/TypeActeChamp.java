@@ -18,14 +18,16 @@ public class TypeActeChamp extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 30,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "types-actes")
     private String idtypeacte;
 
     @ApjChamp(
             ecriture = true,
             obligatoire = true,
             longueurMax = 50,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            choix = "NOMS_CHAMPS")
     private String nomchamp;
 
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)

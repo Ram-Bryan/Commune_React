@@ -245,11 +245,12 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
   }
 
   afficherCarte(row: T): boolean {
-    return ['communes', 'fokontany', 'logements', 'personnes'].includes(this.resource.name);
+    void row;
+    return this.aCoordonnees() || this.aGeometrie();
   }
 
   polygonesCarte(row: T): readonly MapPolygon[] {
-    if (!['communes', 'fokontany'].includes(this.resource.name)) return [];
+    if (!this.aGeometrie() || this.aCoordonnees()) return [];
     const points = this.pointsCarte(row);
     if (points.length < 3) return [];
     const nom = Reflect.get(row as object, 'nom');
@@ -257,15 +258,32 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
       id: typeof Reflect.get(row as object, 'id') === 'string'
         ? String(Reflect.get(row as object, 'id'))
         : 'geometrie',
-      label: typeof nom === 'string' ? nom : 'Zone',
+      label: typeof nom === 'string' ? nom : this.resource.label,
       points,
     }];
   }
 
   marqueursCarte(row: T): readonly MapPoint[] {
-    if (!['logements', 'personnes'].includes(this.resource.name)) return [];
+    if (!this.aCoordonnees()) return [];
     const point = this.marqueurPrincipalCarte(row);
     return point ? [point] : [];
+  }
+
+  private aCoordonnees(): boolean {
+    const champs = this.resource.fields;
+    const longitude = champs.some(
+      (champ) => champ.name === 'longitude' && champ.readable === true,
+    );
+    const latitude = champs.some(
+      (champ) => champ.name === 'latitude' && champ.readable === true,
+    );
+    return longitude && latitude;
+  }
+
+  private aGeometrie(): boolean {
+    return this.resource.fields.some(
+      (champ) => champ.type === 'geoPoints' && champ.readable === true,
+    );
   }
 
   marqueurPrincipalCarte(row: T): MapPoint | null {

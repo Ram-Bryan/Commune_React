@@ -27,7 +27,8 @@ public class Logement extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 255,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "fokontany")
     private String idfokontany;
 
     @ApjChamp(

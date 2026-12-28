@@ -9,6 +9,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
@@ -20,6 +21,7 @@ import commune.api.error.ApiException;
 import commune.api.json.RequeteJson;
 import commune.api.registre.ActionRessource;
 import commune.api.registre.ApjRegistre;
+import commune.api.registre.ChampDefinition;
 import commune.api.registre.ChampEcriture;
 import commune.api.registre.FiltreDefinition;
 import commune.api.registre.LookupDefinition;
@@ -121,6 +123,10 @@ public class ApjServlet extends HttpServlet {
             req.setCharacterEncoding("UTF-8");
             UserEJBBean utilisateur = SessionApj.exiger(req);
             Route route = lireRoute(req);
+            if (route.metadata) {
+                executerMetadata(req, resp, utilisateur, contexte);
+                return;
+            }
             if (route.dashboard) {
                 executerDashboard(req, resp, utilisateur, contexte);
                 return;
@@ -275,6 +281,9 @@ public class ApjServlet extends HttpServlet {
         }
         if (segments.length == 1 && "dashboard".equals(segments[0])) {
             return Route.dashboard();
+        }
+        if (segments.length == 1 && "metadata".equals(segments[0])) {
+            return Route.metadata();
         }
         String resource = segments[0];
         if (segments.length == 1) {
@@ -1402,6 +1411,158 @@ public class ApjServlet extends HttpServlet {
                         "Le corps de la requête doit être un objet JSON.");
             }
             return element.getAsJsonObject();
+        }
+    }
+
+    private void executerMetadata(HttpServletRequest req, HttpServletResponse resp,
+            UserEJBBean utilisateur, Contexte contexte) throws Exception {
+        contexte.operation = Operation.LECTURE;
+        if (!"GET".equals(req.getMethod())) {
+            resp.setHeader("Allow", "GET");
+            throw ApiException.methodeNonAutorisee(req.getMethod());
+        }
+        JsonObject racine = new JsonObject();
+        JsonObject resources = new JsonObject();
+        List<RessourceDefinition> definitions = ApjRegistre.toutesRessources();
+        for (int i = 0; i < definitions.size(); i++) {
+            RessourceDefinition definition = definitions.get(i);
+            resources.add(definition.nom, serialiserRessource(definition, utilisateur));
+        }
+        racine.add("resources", resources);
+        JsonObject lookups = new JsonObject();
+        List<LookupDefinition> lookupDefinitions = ApjRegistre.tousLookups();
+        for (int i = 0; i < lookupDefinitions.size(); i++) {
+            LookupDefinition lookup = lookupDefinitions.get(i);
+            lookups.add(lookup.nom, serialiserLookup(lookup));
+        }
+        racine.add("lookups", lookups);
+        ecrireJson(resp, HttpServletResponse.SC_OK, racine);
+    }
+
+    private static JsonObject serialiserRessource(RessourceDefinition resource,
+            UserEJBBean utilisateur) throws Exception {
+        JsonObject json = new JsonObject();
+        json.addProperty("name", resource.nom);
+        json.addProperty("endpoint", "/apj/" + resource.nom);
+        json.addProperty("exposed", resource.exposee);
+
+        ClassMAPTable modele = ApjRegistre.instancier(resource.classeModele);
+        JsonObject capabilities = new JsonObject();
+        capabilities.addProperty("list", resource.exposee);
+        capabilities.addProperty("read", resource.exposee);
+        capabilities.addProperty("create",
+                resource.exposee && utilisateur.estAutorise("insert", modele));
+        capabilities.addProperty("update",
+                resource.exposee && utilisateur.estAutorise("update", modele));
+        capabilities.addProperty("delete",
+                resource.exposee && utilisateur.estAutorise("delete", modele));
+        json.add("capabilities", capabilities);
+
+        JsonArray fields = new JsonArray();
+        for (int i = 0; i < resource.champs.length; i++) {
+            ChampDefinition champ = resource.champs[i];
+            JsonObject champJson = new JsonObject();
+            champJson.addProperty("name", champ.nom);
+            champJson.addProperty("type", champ.type);
+            champJson.addProperty("readable", champ.lisible);
+            champJson.addProperty("writable", champ.ecrivable);
+            champJson.addProperty("required", champ.obligatoire);
+            champJson.addProperty("creationOnly", champ.creationSeule);
+            champJson.addProperty("maxLength", champ.longueurMax);
+            champJson.addProperty("sortable", champ.tri);
+            champJson.addProperty("filter", filtreJson(champ.filtre));
+            champJson.addProperty("virtual", champ.virtuel);
+            champJson.addProperty("lookup", champ.lookup);
+            if (champ.choix == null) {
+                champJson.add("choices", JsonNull.INSTANCE);
+            } else {
+                JsonArray choix = new JsonArray();
+                for (int j = 0; j < champ.choix.length; j++) {
+                    choix.add(new JsonPrimitive(champ.choix[j]));
+                }
+                champJson.add("choices", choix);
+            }
+            fields.add(champJson);
+        }
+        json.add("fields", fields);
+
+        JsonArray actions = new JsonArray();
+        for (ActionRessource action : resource.actions.values()) {
+            boolean autorise = false;
+            if (resource.exposee) {
+                if (action.type == TypeAction.VALIDER) {
+                    autorise = utilisateur.estAutorise("validate", modele);
+                } else if (action.type == TypeAction.ANNULER) {
+                    autorise = utilisateur.estAutorise("update", modele);
+                }
+            }
+            if (autorise) {
+                JsonObject actionJson = new JsonObject();
+                actionJson.addProperty("name", action.nom);
+                actionJson.addProperty("type", action.type.name().toLowerCase(Locale.ROOT));
+                actions.add(actionJson);
+            }
+        }
+        json.add("actions", actions);
+
+        if (resource.detailEnfant == null) {
+            json.add("masterDetail", JsonNull.INSTANCE);
+        } else {
+            JsonObject masterDetail = new JsonObject();
+            masterDetail.addProperty("detailResource", resource.detailEnfant);
+            masterDetail.addProperty("parentLinkField", resource.liaisonDetail);
+            json.add("masterDetail", masterDetail);
+        }
+
+        JsonArray relations = new JsonArray();
+        for (int i = 0; i < resource.relations.length; i++) {
+            RelationLiee relation = resource.relations[i];
+            JsonObject relationJson = new JsonObject();
+            relationJson.addProperty("name", relation.nom);
+            JsonArray relationFields = new JsonArray();
+            for (int j = 0; j < relation.champsLecture.length; j++) {
+                relationFields.add(new JsonPrimitive(relation.champsLecture[j]));
+            }
+            relationJson.add("fields", relationFields);
+            relationJson.addProperty("linkField", relation.champLiaison);
+            relations.add(relationJson);
+        }
+        json.add("relations", relations);
+        return json;
+    }
+
+    private static JsonObject serialiserLookup(LookupDefinition lookup) {
+        JsonObject json = new JsonObject();
+        json.addProperty("name", lookup.nom);
+        json.addProperty("valueField", lookup.champValeur);
+        String labelField = lookup.champsLibelle != null && lookup.champsLibelle.length > 0
+                ? lookup.champsLibelle[0] : null;
+        json.addProperty("labelField", labelField);
+        JsonArray searchFields = new JsonArray();
+        if (lookup.champRecherche != null) {
+            searchFields.add(new JsonPrimitive(lookup.champRecherche));
+        }
+        json.add("searchFields", searchFields);
+        return json;
+    }
+
+    private static String filtreJson(TypeFiltre filtre) {
+        if (filtre == null) {
+            return "none";
+        }
+        switch (filtre) {
+            case TEXTE:
+                return "text";
+            case SELECT:
+                return "select";
+            case NOMBRE:
+                return "number";
+            case DATE:
+                return "date";
+            case BOOLEEN:
+                return "booleen";
+            default:
+                return "none";
         }
     }
 

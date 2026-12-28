@@ -13,12 +13,16 @@ public final class RessourceDefinition {
     public final LinkedHashMap<String, FiltreDefinition> filtres;
     public final RelationLiee[] relations;
     public final String detailEnfant;
+    public final String liaisonDetail;
     public final LinkedHashMap<String, ActionRessource> actions;
+    /** Liste unifiée des champs techniques exposée par les métadonnées. */
+    public final ChampDefinition[] champs;
 
     public RessourceDefinition(String nom, String classeModele, String classeLecture,
             boolean exposee, String[] champsLecture, ChampEcriture[] champsEcriture,
             String[] champsTri, FiltreDefinition[] filtres, RelationLiee[] relations,
-            String detailEnfant, ActionRessource[] actions) {
+            String detailEnfant, String liaisonDetail, ActionRessource[] actions,
+            ChampDefinition[] champs) {
         this.nom = nom;
         this.classeModele = classeModele;
         this.classeLecture = classeLecture;
@@ -29,7 +33,9 @@ public final class RessourceDefinition {
         this.filtres = creerMapFiltres(filtres);
         this.relations = relations == null ? new RelationLiee[0] : relations;
         this.detailEnfant = detailEnfant;
+        this.liaisonDetail = liaisonDetail;
         this.actions = creerMapActions(actions);
+        this.champs = champs == null ? new ChampDefinition[0] : champs;
     }
 
     private static LinkedHashMap<String, FiltreDefinition> creerMapFiltres(

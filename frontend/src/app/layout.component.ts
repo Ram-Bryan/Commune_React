@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { apiProblemMessage, toApiProblem } from './core/api/api-error';
@@ -19,8 +19,10 @@ export class LayoutComponent {
   readonly deconnexionEnCours = signal(false);
   readonly erreurDeconnexion = signal('');
   readonly menuMobileOuvert = signal(false);
-  readonly menuGroupes: readonly MenuGroup[] = construireMenuGroupes(this.metadata).sort(
-    (a, b) => Number(b.label === 'Tableau de bord') - Number(a.label === 'Tableau de bord'),
+  readonly menuGroupes = computed<readonly MenuGroup[]>(() =>
+    construireMenuGroupes(this.metadata).sort(
+      (a, b) => Number(b.label === 'Tableau de bord') - Number(a.label === 'Tableau de bord'),
+    ),
   );
   readonly menuGroupesOuverts = signal<Record<string, boolean>>({
     Géographie: true,
@@ -35,7 +37,7 @@ export class LayoutComponent {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd) {
         const chemin = event.urlAfterRedirects.split(/[?#]/)[0];
-        const groupeActif = this.menuGroupes.find(
+        const groupeActif = this.menuGroupes().find(
           (groupe) =>
             groupe.label !== 'Tableau de bord' &&
             groupe.items.some((item) => chemin === item.link || chemin.startsWith(`${item.link}/`)),
@@ -90,7 +92,7 @@ export class LayoutComponent {
     const nom = this.nomRessource;
     if (!nom || nom === 'erreur') return null;
     const lien = `/apj/${encodeURIComponent(nom)}`;
-    return this.menuGroupes.find((groupe) => groupe.items.some((item) => item.link === lien))
+    return this.menuGroupes().find((groupe) => groupe.items.some((item) => item.link === lien))
       ?.label ?? null;
   }
 

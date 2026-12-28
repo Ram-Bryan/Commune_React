@@ -15,11 +15,7 @@ export function champSoumis(
 }
 
 export function champEstObligatoire(meta: ChampMeta, vue: ChampVue): boolean {
-  return (
-    vue.required ??
-    meta.validations?.some((rule) => rule.type === 'required') ??
-    false
-  );
+  return vue.required ?? meta.required ?? false;
 }
 
 export function libelleInitialChamp(

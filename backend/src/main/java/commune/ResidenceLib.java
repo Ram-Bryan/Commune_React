@@ -11,11 +11,11 @@ public class ResidenceLib extends Residence {
     private String personne;
     @ApjChamp
     private String logementlib;
-    @ApjChamp
+    @ApjChamp(lookup = "fokontany")
     private String idfokontany;
     @ApjChamp
     private String fokontanylib;
-    @ApjChamp
+    @ApjChamp(lookup = "communes")
     private String idcommune;
     @ApjChamp
     private String communelib;

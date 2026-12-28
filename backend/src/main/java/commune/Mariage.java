@@ -19,14 +19,16 @@ public class Mariage extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 50,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "personnes")
     private String idconjoint1;
 
     @ApjChamp(
             ecriture = true,
             obligatoire = true,
             longueurMax = 50,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "personnes")
     private String idconjoint2;
 
     @ApjChamp(
@@ -36,10 +38,12 @@ public class Mariage extends ClassMAPTable {
             filtre = TypeFiltre.DATE)
     private Date datedebut;
 
-    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT)
+    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT,
+            lookup = "actes")
     private String idactedebut;
 
-    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT)
+    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT,
+            lookup = "actes")
     private String idactefin;
 
     public Mariage() throws Exception {

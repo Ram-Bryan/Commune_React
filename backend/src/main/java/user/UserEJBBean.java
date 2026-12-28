@@ -140,11 +140,23 @@ public class UserEJBBean implements UserEJB {
         checkAuth(action, o);
     }
 
-    private void checkAuth(String action, ClassMAPTable o) throws Exception {
-        if (uVue == null) return;
+    /**
+     * Indique si l'utilisateur connecté peut exécuter une action sur un objet.
+     * Ne lève pas d'exception d'autorisation : retourne {@code false} en cas de refus.
+     */
+    public boolean estAutorise(String action, ClassMAPTable o) {
+        if (uVue == null) return true;
         ActionRole[] roles = getActionRole();
-        if (roles == null || roles.length == 0) return;
-        if (!ActionRole.estAutorise(roles, uVue, action, o)) {
+        if (roles == null || roles.length == 0) return true;
+        try {
+            return ActionRole.estAutorise(roles, uVue, action, o);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void checkAuth(String action, ClassMAPTable o) throws Exception {
+        if (!estAutorise(action, o)) {
             throw AuthException.interdit(
                     "Action " + action + " non autorisée pour "
                             + uVue.getLoginuser() + " sur " + o.getNomTable() + ".");

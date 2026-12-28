@@ -106,6 +106,7 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   @Input() serverErrors: Readonly<Record<string, readonly string[]>> = {};
   @Input() libelleAction = 'Enregistrer';
   @Input() envoiEnCours = false;
+  @Input() modeEdition = false;
   @Output() enregistrer = new EventEmitter<Record<string, unknown>>();
   @Output() annuler = new EventEmitter<void>();
   @Output() valeursChange = new EventEmitter<Readonly<Record<string, unknown>>>();
@@ -195,11 +196,22 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
     const values = this.form.getRawValue();
     const valeursBrutes = { ...values };
     for (const champ of this.champs) {
-      if (
-        !champSoumis(champ, valeursBrutes) ||
-        (this.meta(champ.name).type === 'hidden' && values[champ.name] === '')
-      ) {
+      const meta = this.meta(champ.name);
+      const valeur = values[champ.name];
+      if (!champSoumis(champ, valeursBrutes) || (meta.type === 'hidden' && valeur === '')) {
         delete values[champ.name];
+        continue;
+      }
+      if (meta.type === 'geoPoints') {
+        const vide =
+          valeur == null ||
+          valeur === '' ||
+          (Array.isArray(valeur) && valeur.length === 0);
+        if (!this.modeEdition && vide) {
+          delete values[champ.name];
+        } else if (this.modeEdition && (valeur === '' || valeur == null)) {
+          values[champ.name] = [];
+        }
       }
     }
     this.enregistrer.emit(values);

@@ -1,28 +1,16 @@
-import { ResourceMeta } from '../../core/apj/models';
+import { ResourceSurcharge } from '../../core/apj/models';
 import { ActePersonneDto } from './models';
 
-export const actePersonneMeta: ResourceMeta<ActePersonneDto> = {
+export const actePersonneSurcharge: ResourceSurcharge<ActePersonneDto> = {
   name: 'acte-personne',
   label: 'Personne concernée',
-  endpoint: '/apj/acte-personnes',
-  capabilities: { read: true },
   fields: [
-    { name: 'id', label: 'Identifiant', type: 'text' },
-    { name: 'idacte', label: 'Acte', type: 'hidden' },
+    { name: 'id', label: 'Identifiant' },
+    { name: 'idacte', label: 'Acte' },
     {
       name: 'idpersonne',
       label: 'Personne',
-      type: 'text',
-      lookup: {
-        resource: 'personnes',
-        valueField: 'id',
-        labelField: 'nomcomplet',
-        searchFields: ['nomcomplet'],
-        minChars: 2,
-        limit: 20,
-      },
-      validations: [{ type: 'required', message: 'La personne est obligatoire.' }],
+      lookup: { minChars: 2, limit: 20 },
     },
   ],
-  pages: {},
 };

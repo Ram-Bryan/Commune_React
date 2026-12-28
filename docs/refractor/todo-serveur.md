@@ -18,6 +18,12 @@ dans la couche HTTP.
 - `ApjRestService` relie les opérations APJ aux modèles et à `UserEJB` dans une
   transaction. `RequeteJson` lit et écrit les champs autorisés à partir des
   métadonnées du modèle.
+- `GET /api/v1/apj/metadata` expose le contrat technique complet
+  (`{ resources, lookups }`) : champs, types, contraintes, choix, lookups,
+  relations, maître/détail et actions. Les capacités `create`/`update`/`delete`
+  et les actions sont filtrées selon `UserEJBBean.estAutorise(...)` /
+  `ACTIONROLE` ; `list`/`read` restent `true` sur les ressources exposées et
+  `acte-personne` reste exposée avec toutes ses capacités à `false`.
 - Les validations métier déclarent le champ fautif via
   `ValidationException(message, champ)` ; `ApjServlet` remplit `errors[champ]`
   sans nom de champ hardcodé.
@@ -609,6 +615,12 @@ transaction est détectée avant de casser les écrans.
   de `DashboardLib.charger(...)`, sans endpoints de rapports séparés.
 - [x] Retirer les JSP/assets hérités et conserver uniquement
   `WEB-INF/web.xml` dans le webapp.
+- [x] Exposer `GET /api/v1/apj/metadata` (authentifié, `GET` seul) avec le
+  contrat complet, les champs virtuels `points`, les choix statiques, les
+  lookups, les relations sans SQL et les capacités/actions effectives selon
+  les rôles. Vérifié par `backend/test-api.sh` avec l'administrateur et le
+  compte restreint `testrefus` (capacités Logement `create`/`update` seulement,
+  aucune action Acte, `403` sur les opérations refusées).
 
 ---
 
@@ -632,7 +644,6 @@ transaction est détectée avant de casser les écrans.
 
 À garder pour la Priorité 3 ou après :
 
-- [ ] endpoint complet de métadonnées venant du backend ;
 - [ ] recettes et écrans spéciaux (seul le tableau de bord unique
   `GET /api/v1/apj/dashboard` est exposé) ;
 - [ ] pont avec les anciens JSP (supprimés) ;

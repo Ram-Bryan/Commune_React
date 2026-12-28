@@ -30,11 +30,15 @@ import {
 } from './components/apj-master-detail';
 import {
   ActionMeta,
+  ChampBackendDto,
   ChampMeta,
   ChampVue,
   Colonne,
   ContexteGeneration,
+  MetadataBackendDto,
+  ResourceBackendDto,
   ResourceMeta,
+  ResourceSurcharge,
   champVisible,
   conditionChampVraie,
 } from './models';
@@ -53,26 +57,45 @@ import { ApjTableauComponent } from '../affichage/apj-tableau.component';
 import { APJ_RESOURCES } from '../../app.config';
 import { MENU_GROUPES, construireMenuGroupes } from '../../app-menu';
 import { routes } from '../../app.routes';
-import { fokontanyMeta } from '../../features/commune/fokontany.meta';
 import { ActeSaisiePageComponent } from '../../features/commune/acte-saisie-page.component';
-import { acteMeta } from '../../features/commune/acte.meta';
-import { actePersonneMeta } from '../../features/commune/acte-personne.meta';
-import { logementMeta } from '../../features/commune/logement.meta';
-import { communeMeta } from '../../features/commune/commune.meta';
-import { mariageMeta } from '../../features/commune/mariage.meta';
-import { personneMeta } from '../../features/commune/personne.meta';
-import { residenceMeta } from '../../features/commune/residence.meta';
-import { sexeMeta } from '../../features/commune/sexe.meta';
-import { typeActeChampMeta, typeActeChampNoms } from '../../features/commune/type-acte-champ.meta';
-import { typeActeNecessaireMeta } from '../../features/commune/type-acte-necessaire.meta';
-import { typeActeMeta, typeActeOperations } from '../../features/commune/type-acte.meta';
 import { ApjMapComponent, pointGeoValide } from '../../features/carte/apj-map.component';
 import { apjResourceGuard } from './apj-resource.guard';
+import { typeActeChampNoms } from '../../features/commune/type-acte-champ.meta';
+import { typeActeOperations } from '../../features/commune/type-acte.meta';
+import { METADATA_BACKEND_FIXTURE } from './apj-metadata.fixture';
+import type { ActeDto } from '../../features/commune/models';
+import { fusionnerMetadata } from './services';
 import {
   construireMetaActeSaisie,
   champEstObligatoireConfigure,
   limitePersonnes,
 } from '../../features/commune/acte-saisie.config';
+
+const METADATA_FUSIONNEE = fusionnerMetadata(
+  METADATA_BACKEND_FIXTURE,
+  APJ_RESOURCES as unknown as readonly ResourceSurcharge<never>[],
+);
+
+function metaRessource(
+  name: string,
+): ResourceMeta<Record<string, unknown>> {
+  const meta = METADATA_FUSIONNEE.ressources.get(name);
+  if (!meta) throw new Error(`Ressource de test introuvable : ${name}`);
+  return meta as unknown as ResourceMeta<Record<string, unknown>>;
+}
+
+const acteMeta = metaRessource('actes') as unknown as ResourceMeta<ActeDto>;
+const actePersonneMeta = metaRessource('acte-personne');
+const communeMeta = metaRessource('communes');
+const fokontanyMeta = metaRessource('fokontany');
+const logementMeta = metaRessource('logements');
+const mariageMeta = metaRessource('mariages');
+const personneMeta = metaRessource('personnes');
+const residenceMeta = metaRessource('residences');
+const sexeMeta = metaRessource('sexes');
+const typeActeMeta = metaRessource('types-actes');
+const typeActeChampMeta = metaRessource('types-actes-champs');
+const typeActeNecessaireMeta = metaRessource('types-actes-necessaires');
 
 interface TestRow {
   id: string;
@@ -454,6 +477,103 @@ const formattedMasterDetailResource: ResourceMeta<never> = {
   },
 };
 
+function champBackendTest(
+  name: string,
+  type: ChampBackendDto['type'] = 'string',
+  extras: Partial<ChampBackendDto> = {},
+): ChampBackendDto {
+  return {
+    name,
+    type,
+    readable: true,
+    writable: true,
+    required: false,
+    creationOnly: false,
+    maxLength: 0,
+    sortable: false,
+    filter: 'none',
+    virtual: false,
+    lookup: null,
+    choices: null,
+    ...extras,
+  };
+}
+
+const METADATA_TEST: MetadataBackendDto = (() => {
+  type RessourceTest = Omit<ResourceBackendDto, 'fields'> & {
+    fields: ChampBackendDto[];
+  };
+  const copie = JSON.parse(JSON.stringify(METADATA_BACKEND_FIXTURE)) as {
+    resources: Record<string, RessourceTest>;
+    lookups: MetadataBackendDto['lookups'];
+  };
+  copie.resources['acte-personne'].fields.push(
+    champBackendTest('personne', 'string', { required: true }),
+  );
+  copie.resources['dossier-personnes'] = {
+    name: 'dossier-personnes',
+    endpoint: '/dossier-personnes',
+    exposed: true,
+    capabilities: { list: true, read: true, create: true, update: true, delete: true },
+    fields: [
+      champBackendTest('id', 'string', { writable: false }),
+      champBackendTest('iddossier', 'string'),
+      champBackendTest('idpersonne', 'string', { lookup: 'personnes' }),
+    ],
+    actions: [],
+    masterDetail: null,
+    relations: [],
+  };
+  copie.resources['demande-lignes'] = {
+    name: 'demande-lignes',
+    endpoint: '/demande-lignes',
+    exposed: true,
+    capabilities: { list: true, read: true, create: true, update: true, delete: true },
+    fields: [
+      champBackendTest('id', 'string', { writable: false }),
+      champBackendTest('iddemande', 'string'),
+      champBackendTest('personne', 'string'),
+      champBackendTest('dateDetail', 'date'),
+    ],
+    actions: [],
+    masterDetail: null,
+    relations: [],
+  };
+  copie.resources['lignes-formatees'] = {
+    name: 'lignes-formatees',
+    endpoint: '/lignes-formatees',
+    exposed: true,
+    capabilities: { list: true, read: true, create: true, update: true, delete: true },
+    fields: [
+      champBackendTest('id', 'string', { writable: false }),
+      champBackendTest('idfiche', 'string'),
+      champBackendTest('idcommune', 'string', { lookup: 'communes' }),
+      champBackendTest('duree', 'number'),
+    ],
+    actions: [],
+    masterDetail: null,
+    relations: [],
+  };
+  return copie as unknown as MetadataBackendDto;
+})();
+
+const SURCHARGES_TEST = [
+  ...(APJ_RESOURCES as unknown as readonly ResourceSurcharge<never>[]),
+  formattedDetailResource as unknown as ResourceSurcharge<never>,
+];
+
+function chargerMetadataTest(
+  http: HttpTestingController,
+  reponse: MetadataBackendDto = METADATA_TEST,
+): ApjMetaService {
+  const metadata = TestBed.inject(ApjMetaService);
+  metadata.charger().subscribe();
+  http
+    .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+    .flush(reponse);
+  return metadata;
+}
+
 function routesPlates(): Route[] {
   const resultat: Route[] = [];
   const parcourir = (definitions: readonly Route[]): void => {
@@ -493,17 +613,7 @@ describe('APJ core', () => {
         provideRouter([]),
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [
-            guardedResource,
-            masterDetailResource,
-            detailResource,
-            generatedResource,
-            generatedDetailResource,
-            conditionalMasterDetailResource,
-            conditionalDetailResource,
-            formattedMasterDetailResource,
-            formattedDetailResource,
-          ],
+          useValue: SURCHARGES_TEST,
         },
       ],
     });
@@ -917,6 +1027,7 @@ describe('APJ core', () => {
   });
 
   it('génère la désignation, la rend modifiable et exclut les champs cachés du payload', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
     fixture.componentRef.setInput('resource', generatedResource);
     fixture.detectChanges(false);
@@ -1029,7 +1140,7 @@ describe('APJ core', () => {
 
     let resultat: { id: string; idcommune: string; nom: string } | undefined;
     TestBed.inject(ApjResourceService)
-      .creer(fokontanyMeta, payload!)
+      .creer<{ id: string; idcommune: string; nom: string }, Record<string, unknown>>(fokontanyMeta as unknown as ResourceMeta<{ id: string; idcommune: string; nom: string }>, payload!)
       .subscribe((value) => (resultat = value));
     const request = http.expectOne('/api/v1/apj/fokontany');
     expect(request.request.method).toBe('POST');
@@ -1112,6 +1223,7 @@ describe('APJ core', () => {
   });
 
   it('affiche une fiche maître/détail avec ses lignes détail génériques', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageConsulteComponent);
     fixture.componentRef.setInput('resource', masterDetailResource);
     fixture.componentRef.setInput('id', 'ACT001');
@@ -1142,7 +1254,13 @@ describe('APJ core', () => {
       minRows: 1,
     });
     expect(acte.pages.insertMultiple?.detailFields).toContainEqual(
-      expect.objectContaining({ name: 'idpersonne', required: true }),
+      expect.objectContaining({ name: 'id', visible: false, submit: false }),
+    );
+    expect(acte.pages.insertMultiple?.detailFields).toContainEqual(
+      expect.objectContaining({ name: 'idacte', visible: false, submit: false }),
+    );
+    expect(acte.pages.insertMultiple?.detailFields).toContainEqual(
+      expect.objectContaining({ name: 'idpersonne' }),
     );
     expect(
       acte.fields.find((champ) => champ.name === 'idtypeacte')?.lookup?.resource,
@@ -1157,24 +1275,30 @@ describe('APJ core', () => {
       acte.fields.find((champ) => champ.name === 'iddemandeur')?.lookup?.initialLabelField,
     ).toBe('demandeurlib');
     expect(acte.pages.insertMultiple?.parentForm.fields).toContainEqual(
-      expect.objectContaining({ name: 'typeactelib', visible: false, submit: false }),
+      expect.objectContaining({ name: 'idtypeacte' }),
     );
-    expect(acte.pages.insertMultiple?.parentForm.fields).toContainEqual(
-      expect.objectContaining({ name: 'demandeurlib', visible: false, submit: false }),
-    );
+    expect(acte.pages.insertMultiple?.parentForm.fields.map((champ) => champ.name))
+      .not.toContain('typeactelib');
+    expect(acte.pages.insertMultiple?.parentForm.fields.map((champ) => champ.name))
+      .not.toContain('demandeurlib');
     expect(personne.fields.find((champ) => champ.name === 'idpersonne')?.lookup?.resource)
       .toBe('personnes');
+    expect(personne.fields.find((champ) => champ.name === 'idpersonne')?.required)
+      .toBe(true);
   });
 
   it('déclare Commune comme ressource simple avec Nom obligatoire', () => {
     const nom = communeMeta.fields.find((champ) => champ.name === 'nom');
-    expect(nom?.validations).toContainEqual({
-      type: 'required',
-      message: 'Le nom de la commune est obligatoire.',
-    });
+    expect(nom?.required).toBe(true);
+    expect(nom?.maxLength).toBe(255);
     expect(communeMeta.pages.insert?.form.fields).toContainEqual(
-      expect.objectContaining({ name: 'nom', required: true }),
+      expect.objectContaining({ name: 'nom' }),
     );
+    const champNom = champsDuMeta(
+      communeMeta,
+      communeMeta.pages.insert!.form.fields,
+    ).find((champ) => champ.name === 'nom');
+    expect(champNom?.required).toBe(true);
   });
 
   it('déclare Logement avec un lookup Fokontany et des coordonnées numériques', () => {
@@ -1226,9 +1350,11 @@ describe('APJ core', () => {
       'types-actes-necessaires',
     ]);
 
-    const metadata = new ApjMetaService(
-      APJ_RESOURCES as unknown as readonly ApjResourceDefinition[],
-    );
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
     const listables = metadata.ressourcesListables().map((ressource) => ressource.name);
     expect(listables).toHaveLength(11);
     expect(listables).not.toContain('acte-personne');
@@ -1381,6 +1507,7 @@ describe('APJ core', () => {
   });
 
   it('applique format et préfère le libellé initial des lookups dans les fiches et détails', () => {
+    chargerMetadataTest(http);
     const formattedMaster = formattedMasterDetailResource as unknown as ResourceMeta<
       Record<string, unknown>
     >;
@@ -1509,6 +1636,7 @@ describe('APJ core', () => {
   });
 
   it('refuse une ressource inconnue, une capacité désactivée et un identifiant invalide', () => {
+    chargerMetadataTest(http, METADATA_BACKEND_FIXTURE);
     const router = TestBed.inject(Router);
     const verifier = (
       resourceName: string,
@@ -1530,19 +1658,19 @@ describe('APJ core', () => {
     expect(inconnue).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(inconnue as UrlTree)).toContain('cause=ressource-inconnue');
 
-    const interdite = verifier('test', 'delete');
+    const interdite = verifier('acte-personne', 'delete');
     expect(interdite).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(interdite as UrlTree)).toContain('cause=action-interdite');
 
-    const idAbsent = verifier('test', 'read', undefined, true);
+    const idAbsent = verifier('communes', 'read', undefined, true);
     expect(idAbsent).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(idAbsent as UrlTree)).toContain('cause=id-invalide');
 
-    const idInvalide = verifier('test', 'read', '!invalide', true);
+    const idInvalide = verifier('communes', 'read', '!invalide', true);
     expect(idInvalide).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(idInvalide as UrlTree)).toContain('cause=id-invalide');
 
-    expect(verifier('test', 'read', 'ABC-123', true)).toBe(true);
+    expect(verifier('communes', 'read', 'ABC-123', true)).toBe(true);
   });
 
   it('masque les actions de suppression quand la capacité delete est désactivée', () => {
@@ -1563,6 +1691,7 @@ describe('APJ core', () => {
   });
 
   it('gère les lignes maître/détail et envoie un payload métier classé', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
     fixture.componentRef.setInput('resource', masterDetailResource);
     fixture.componentRef.setInput('id', 'ACT001');
@@ -1621,6 +1750,7 @@ describe('APJ core', () => {
   });
 
   it('répartit les erreurs serveur maître/détail sur parent, lignes et erreurs globales', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
     fixture.componentRef.setInput('resource', masterDetailResource);
     fixture.componentRef.setInput('id', 'ACT001');
@@ -1701,6 +1831,7 @@ describe('APJ core', () => {
   });
 
   it('permet de supprimer la dernière ligne vide et signale le minimum avant enregistrement', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
     fixture.componentRef.setInput('resource', masterDetailResource);
     fixture.detectChanges(false);
@@ -2086,6 +2217,7 @@ describe('APJ core', () => {
   });
 
   it('désactive la validation des champs conditionnels dans le formulaire maître/détail', () => {
+    chargerMetadataTest(http);
     const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
     fixture.componentRef.setInput('resource', conditionalMasterDetailResource);
     fixture.detectChanges(false);
@@ -2121,6 +2253,11 @@ describe('APJ core', () => {
 
   it('autorise les routes dédiées avec data.apjResource et vérifie l’identifiant', () => {
     const router = TestBed.inject(Router);
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
     const verifier = (
       data: Record<string, unknown>,
       params: Record<string, string> = {},
@@ -2136,17 +2273,17 @@ describe('APJ core', () => {
       );
 
     expect(
-      verifier({ apjResource: 'test', apjCapability: 'create' }),
+      verifier({ apjResource: 'communes', apjCapability: 'create' }),
     ).toBe(true);
     expect(
       verifier(
-        { apjResource: 'test', apjCapability: 'update', apjRequiresId: true },
+        { apjResource: 'communes', apjCapability: 'update', apjRequiresId: true },
         { id: 'ABC-1' },
       ),
     ).toBe(true);
 
     const idAbsent = verifier(
-      { apjResource: 'test', apjCapability: 'update', apjRequiresId: true },
+      { apjResource: 'communes', apjCapability: 'update', apjRequiresId: true },
     );
     expect(idAbsent).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(idAbsent as UrlTree)).toContain('cause=id-invalide');
@@ -2155,7 +2292,7 @@ describe('APJ core', () => {
     expect(inconnue).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(inconnue as UrlTree)).toContain('cause=ressource-inconnue');
 
-    const interdite = verifier({ apjResource: 'test', apjCapability: 'delete' });
+    const interdite = verifier({ apjResource: 'acte-personne', apjCapability: 'delete' });
     expect(interdite).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(interdite as UrlTree)).toContain('cause=action-interdite');
   });
@@ -2246,10 +2383,15 @@ describe('APJ route dédiée', () => {
             data: { apjView: 'create', apjResource: 'actes' },
           },
         ]),
-        { provide: APJ_RESOURCE_REGISTRY, useValue: [acteMeta, actePersonneMeta] },
+        { provide: APJ_RESOURCE_REGISTRY, useValue: APJ_RESOURCES },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
     harness = await RouterTestingHarness.create();
   });
 
@@ -2290,10 +2432,15 @@ describe('APJ parcours de modification', () => {
             data: { apjView: 'list' },
           },
         ]),
-        { provide: APJ_RESOURCE_REGISTRY, useValue: [communeMeta] },
+        { provide: APJ_RESOURCE_REGISTRY, useValue: APJ_RESOURCES },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
     harness = await RouterTestingHarness.create();
   });
 
@@ -2714,7 +2861,7 @@ describe('Étape 2 — CRUD des ressources', () => {
     ).toBe('Autre');
     expect(
       typeActeMeta.fields.find((champ) => champ.name === 'personnesmin')?.validations,
-    ).toContainEqual(expect.objectContaining({ type: 'required' }));
+    ).toContainEqual(expect.objectContaining({ type: 'min', valeur: 1 }));
 
     const typeActeChamp = {
       id: 'TAC1',
@@ -2952,13 +3099,13 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
       ciblepossible: 0 as const,
     };
 
-    const meta = construireMetaActeSaisie(configurations, type);
+    const meta = construireMetaActeSaisie(acteMeta, configurations, type);
     const champsParent = meta.pages.insertMultiple!.parentForm.fields;
     expect(champsParent.map((champ) => champ.name)).toContain('dateevenement');
     expect(champsParent.map((champ) => champ.name)).toContain('designation');
     expect(champsParent.map((champ) => champ.name)).not.toContain('idlogement');
     expect(champsParent.find((champ) => champ.name === 'dateevenement')?.required).toBe(true);
-    expect(champsParent.find((champ) => champ.name === 'designation')?.required).toBe(false);
+    expect(champsParent.find((champ) => champ.name === 'designation')?.required).toBeUndefined();
     expect(champEstObligatoireConfigure(configurations, 'dateevenement')).toBe(true);
   });
 
@@ -2976,8 +3123,8 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
     };
     const autre = { ...mariage, personnesmin: 1, personnesmax: null };
 
-    expect(construireMetaActeSaisie([], mariage).masterDetail?.minRows).toBe(2);
-    expect(construireMetaActeSaisie([], mariage).masterDetail?.maxRows).toBe(2);
+    expect(construireMetaActeSaisie(acteMeta, [], mariage).masterDetail?.minRows).toBe(2);
+    expect(construireMetaActeSaisie(acteMeta, [], mariage).masterDetail?.maxRows).toBe(2);
     expect(limitePersonnes(autre)).toBeUndefined();
   });
 
@@ -3042,17 +3189,16 @@ describe('ActeSaisiePageComponent — configuration du type', () => {
         },
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [
-            acteMeta,
-            actePersonneMeta,
-            typeActeMeta,
-            typeActeChampMeta,
-            typeActeNecessaireMeta,
-          ],
+          useValue: APJ_RESOURCES,
         },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
   });
 
   afterEach(() => http.verify());
@@ -3194,7 +3340,7 @@ describe('ActeSaisiePageComponent — configuration du type', () => {
     necessairesInconnu.flush({ rows: [], page: 1, pageSize: 200, total: 0 });
     expect(component.erreur()).toContain('Type d’acte introuvable : INCONNU.');
     expect(component.typeSelectionne).toBeNull();
-    expect(component.meta).toBe(acteMeta);
+    expect(component.meta).toBe(TestBed.inject(ApjMetaService).obtenir('actes'));
     expect(component.chargement()).toBe(false);
   });
 });
@@ -3217,11 +3363,12 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
         provideRouter([]),
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [communeMeta, fokontanyMeta, logementMeta],
+          useValue: APJ_RESOURCES,
         },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    chargerMetadataTest(http, METADATA_BACKEND_FIXTURE);
   });
 
   afterEach(() => http.verify());
@@ -3271,7 +3418,7 @@ describe('Étape 4 — éditeur de polygone Commune et Fokontany', () => {
     expect(component.editeurPolygone).toBe(true);
     expect(carte.polygonEditable).toBe(true);
     expect(carte.polygons.map((polygone) => polygone.id)).toEqual(['COM1', 'COM2']);
-    expect(formulaire.form.controls['points'].value).toBe('');
+    expect(formulaire.form.controls['points'].value).toEqual([]);
 
     formulaire.changer('nom', 'Commune sans limite');
     formulaire.soumettre();

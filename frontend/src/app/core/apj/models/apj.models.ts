@@ -2,20 +2,81 @@ import type { ChampType } from '../../affichage/affichage.models';
 
 export type { ChampType };
 
+export type ChampBackendType = 'string' | 'number' | 'date' | 'boolean' | 'geoPoints';
+export type ChampFiltre = 'none' | 'text' | 'select' | 'number' | 'date' | 'booleen';
+
+export interface ChampBackendDto {
+  name: string;
+  type: ChampBackendType;
+  readable: boolean;
+  writable: boolean;
+  required: boolean;
+  creationOnly: boolean;
+  maxLength: number;
+  sortable: boolean;
+  filter: ChampFiltre;
+  virtual: boolean;
+  lookup: string | null;
+  choices: readonly (string | number)[] | null;
+}
+
+export interface LookupBackendDto {
+  name: string;
+  valueField: string;
+  labelField: string;
+  searchFields: readonly string[];
+}
+
+export interface ActionBackendDto {
+  name: string;
+  type: string;
+}
+
+export interface MasterDetailBackendDto {
+  detailResource: string;
+  parentLinkField: string;
+}
+
+export interface RelationBackendDto {
+  name: string;
+  fields: readonly string[];
+  linkField: string;
+}
+
+export interface ResourceBackendDto {
+  name: string;
+  endpoint: string;
+  exposed: boolean;
+  capabilities: Record<ApjCapability, boolean>;
+  fields: readonly ChampBackendDto[];
+  actions: readonly ActionBackendDto[];
+  masterDetail: MasterDetailBackendDto | null;
+  relations: readonly RelationBackendDto[];
+}
+
+export interface MetadataBackendDto {
+  resources: Record<string, ResourceBackendDto>;
+  lookups: Record<string, LookupBackendDto>;
+}
+
 export interface OptionMeta {
   value: string;
   label: string;
 }
 
-export interface LookupMeta {
-  resource: string;
-  valueField: string;
-  labelField: string;
-  searchFields: readonly string[];
+export interface LookupPresentation {
   minChars?: number;
   limit?: number;
   debounceMs?: number;
   initialLabelField?: string;
+}
+
+export interface LookupMeta extends LookupPresentation {
+  name?: string;
+  resource: string;
+  valueField: string;
+  labelField: string;
+  searchFields: readonly string[];
 }
 
 export type OperateurCondition =
@@ -52,7 +113,7 @@ export interface GenerationChampMeta {
   calculer: (contexte: ContexteGeneration) => string;
 }
 
-/** Description canonique d'un champ métier, déclarée une seule fois par ressource. */
+/** Description fusionnée d'un champ métier : contrat backend + présentation frontend. */
 export interface ChampMeta {
   name: string;
   label: string;
@@ -60,10 +121,35 @@ export interface ChampMeta {
   placeholder?: string;
   helpText?: string;
   options?: readonly OptionMeta[];
+  choices?: readonly (string | number)[];
   lookup?: LookupMeta;
   validations?: readonly RegleValidation[];
   generation?: GenerationChampMeta;
   /** Transforme une valeur de lecture (ex. `points`) pour l'affichage en fiche. */
+  format?: (valeur: unknown) => string | number | null;
+  /** Contrat technique issu du backend. */
+  readable?: boolean;
+  writable?: boolean;
+  required?: boolean;
+  creationOnly?: boolean;
+  maxLength?: number;
+  sortable?: boolean;
+  filter?: ChampFiltre;
+  virtual?: boolean;
+}
+
+/** Surcharge frontend de présentation d'un champ. */
+export interface ChampSurcharge {
+  name: string;
+  label?: string;
+  type?: ChampType;
+  placeholder?: string;
+  helpText?: string;
+  options?: readonly OptionMeta[];
+  choiceLabels?: Readonly<Record<string, string>>;
+  lookup?: LookupPresentation;
+  validations?: readonly RegleValidation[];
+  generation?: GenerationChampMeta;
   format?: (valeur: unknown) => string | number | null;
 }
 
@@ -104,6 +190,18 @@ export interface ActionMeta<T extends object = Record<string, unknown>> {
   visibleSi?: ConditionChamp;
   disabledSi?: ConditionChamp;
   tone?: 'primary' | 'secondary' | 'danger';
+  type?: string;
+}
+
+/** Surcharge frontend de présentation d'une action du backend. */
+export interface ActionSurcharge {
+  name: string;
+  label?: string;
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  confirmation?: string;
+  visibleSi?: ConditionChamp;
+  disabledSi?: ConditionChamp;
+  tone?: 'primary' | 'secondary' | 'danger';
 }
 
 export interface Formulaire {
@@ -133,6 +231,11 @@ export interface PageConsulte<T extends object = Record<string, unknown>> {
   actions?: readonly ActionMeta<T>[];
   returnHref?: string;
   editHref?: string | ((row: T) => string);
+}
+
+export interface PageConsulteSurcharge<T extends object = Record<string, unknown>>
+  extends Omit<Partial<PageConsulte<T>>, 'actions'> {
+  actions?: readonly ActionSurcharge[];
 }
 
 export interface ListeConsulte<T extends object = Record<string, unknown>> {
@@ -166,6 +269,22 @@ export interface PageInsertMultiple {
   submitLabel?: string;
 }
 
+export interface ResourceSurcharge<T extends object = Record<string, unknown>> {
+  name: string;
+  label?: string;
+  fields?: readonly ChampSurcharge[];
+  masterDetail?: {
+    minRows?: number;
+    maxRows?: number;
+  };
+  pages?: {
+    recherche?: Partial<PageRecherche<T>>;
+    consulte?: PageConsulteSurcharge<T>;
+    insert?: Partial<PageInsert>;
+    insertMultiple?: Partial<PageInsertMultiple>;
+  };
+}
+
 export interface LigneDetail extends Record<string, unknown> {
   id?: string;
 }
@@ -188,9 +307,14 @@ export interface ResourceMeta<T extends object = Record<string, unknown>> {
   name: string;
   label: string;
   endpoint: string;
+  exposed?: boolean;
   capabilities?: Partial<Record<ApjCapability, boolean>>;
   masterDetail?: MasterDetailMeta;
   fields: readonly ChampMeta[];
+  /** Actions exposées par le backend pour cette ressource. */
+  actions?: readonly ActionBackendDto[];
+  /** Relations exposées par le backend (sans SQL). */
+  relations?: readonly RelationBackendDto[];
   pages: {
     recherche?: PageRecherche<T>;
     consulte?: PageConsulte<T>;

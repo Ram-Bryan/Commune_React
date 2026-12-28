@@ -35,21 +35,24 @@ public class Acte extends ClassMere {
             ecriture = true,
             obligatoire = true,
             longueurMax = 255,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "types-actes")
     private String idtypeacte;
 
     @ApjChamp(
             ecriture = true,
             obligatoire = true,
             longueurMax = 255,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "communes")
     private String idcommune;
 
     @ApjChamp(
             ecriture = true,
             obligatoire = true,
             longueurMax = 255,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "personnes")
     private String iddemandeur;
 
     @ApjChamp(
@@ -64,7 +67,7 @@ public class Acte extends ClassMere {
             filtre = TypeFiltre.DATE)
     private Date dateevenement;
 
-    @ApjChamp(ecriture = true, longueurMax = 255)
+    @ApjChamp(ecriture = true, longueurMax = 255, lookup = "logements")
     private String idlogement;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
@@ -73,10 +76,10 @@ public class Acte extends ClassMere {
     @ApjChamp
     private Date dateexpiration;
 
-    @ApjChamp(ecriture = true, longueurMax = 255)
+    @ApjChamp(ecriture = true, longueurMax = 255, lookup = "actes")
     private String idacteprecedent;
 
-    @ApjChamp(ecriture = true, longueurMax = 255)
+    @ApjChamp(ecriture = true, longueurMax = 255, lookup = "actes")
     private String idactecible;
 
     @ApjChamp(ecriture = true, longueurMax = 255)

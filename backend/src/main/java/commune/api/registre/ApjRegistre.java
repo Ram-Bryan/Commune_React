@@ -16,7 +16,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.JarURLConnection;
 import java.net.URL;
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
@@ -36,8 +40,8 @@ import java.util.jar.JarFile;
 public final class ApjRegistre {
 
     private static final ArrayList<Class<?>> CLASSES = chargerClassesCommune();
-    private static final LinkedHashMap<String, RessourceDefinition> RESSOURCES = creerRessources();
     private static final LinkedHashMap<String, LookupDefinition> LOOKUPS = creerLookups();
+    private static final LinkedHashMap<String, RessourceDefinition> RESSOURCES = creerRessources();
 
     private ApjRegistre() {
     }
@@ -66,6 +70,14 @@ public final class ApjRegistre {
 
     public static String[] nomsLookups() {
         return LOOKUPS.keySet().toArray(new String[LOOKUPS.size()]);
+    }
+
+    public static List<RessourceDefinition> toutesRessources() {
+        return new ArrayList<RessourceDefinition>(RESSOURCES.values());
+    }
+
+    public static List<LookupDefinition> tousLookups() {
+        return new ArrayList<LookupDefinition>(LOOKUPS.values());
     }
 
     public static RessourceDefinition trouverRessource(String nom) throws ApiException {
@@ -286,8 +298,9 @@ public final class ApjRegistre {
         }
 
         RelationLiee[] relations = relationsDe(modele);
-        String detailEnfant = detailEnfantDe(modele);
+        DetailInfo detail = detailEnfantDe(modele);
         ActionRessource[] actions = actionsDe(modele);
+        ChampDefinition[] champs = champsDe(modele, classeLecture, marque);
 
         return new RessourceDefinition(
                 marque.nom(),
@@ -299,8 +312,136 @@ public final class ApjRegistre {
                 champsTri.toArray(new String[champsTri.size()]),
                 filtres.toArray(new FiltreDefinition[filtres.size()]),
                 relations,
-                detailEnfant,
-                actions);
+                detail == null ? null : detail.nom,
+                detail == null ? null : detail.liaison,
+                actions,
+                champs);
+    }
+
+    private static ChampDefinition[] champsDe(Class<?> modele, Class<?> classeLecture,
+            ApjRessource marque) {
+        LinkedHashMap<String, ChampDefinition> champs =
+                new LinkedHashMap<String, ChampDefinition>();
+        ArrayList<ChampAnnote> lectures = champsAnnotes(classeLecture);
+        for (int i = 0; i < lectures.size(); i++) {
+            ChampAnnote champ = lectures.get(i);
+            Field field = champReflectif(classeLecture, champ.nom);
+            if (field == null) {
+                throw new IllegalStateException(
+                        "Champ APJ introuvable : " + champ.nom + " pour " + marque.nom() + ".");
+            }
+            champs.put(champ.nom, creerChampDefinition(modele, field, champ.annotation, false));
+        }
+        ArrayList<ChampAnnote> modeles = champsAnnotes(modele);
+        for (int i = 0; i < modeles.size(); i++) {
+            ChampAnnote champ = modeles.get(i);
+            if (champs.containsKey(champ.nom)) {
+                continue;
+            }
+            Field field = champReflectif(modele, champ.nom);
+            if (field == null) {
+                throw new IllegalStateException(
+                        "Champ APJ introuvable : " + champ.nom + " pour " + marque.nom() + ".");
+            }
+            champs.put(champ.nom, creerChampDefinition(modele, field, champ.annotation, false));
+        }
+        String[] supplementaires = marque.champsLectureSupplementaires();
+        for (int i = 0; i < supplementaires.length; i++) {
+            String nom = supplementaires[i];
+            if (champs.containsKey(nom)) {
+                continue;
+            }
+            Field field = champReflectif(classeLecture, nom);
+            if (field == null) {
+                throw new IllegalStateException(
+                        "Champ de lecture supplémentaire introuvable : " + nom
+                                + " pour " + marque.nom() + ".");
+            }
+            champs.put(nom, new ChampDefinition(
+                    nom, typeChamp(field.getType()), true, false, false, false,
+                    0, false, TypeFiltre.AUCUN, false, null, null));
+        }
+        if ("communes".equals(marque.nom()) || "fokontany".equals(marque.nom())) {
+            champs.put("points", new ChampDefinition(
+                    "points", "geoPoints", true, true, false, false,
+                    0, false, TypeFiltre.AUCUN, true, null, null));
+        } else if ("logements".equals(marque.nom())) {
+            champs.put("points", new ChampDefinition(
+                    "points", "geoPoints", true, false, false, false,
+                    0, false, TypeFiltre.AUCUN, true, null, null));
+        }
+        return champs.values().toArray(new ChampDefinition[champs.size()]);
+    }
+
+    private static ChampDefinition creerChampDefinition(Class<?> modele, Field field,
+            ApjChamp annotation, boolean virtuel) {
+        String lookup = annotation.lookup() == null ? "" : annotation.lookup().trim();
+        if (!lookup.isEmpty() && !LOOKUPS.containsKey(lookup)) {
+            throw new IllegalStateException(
+                    "Lookup APJ inconnu \"" + lookup + "\" pour le champ " + field.getName() + ".");
+        }
+        String nomChoix = annotation.choix() == null ? "" : annotation.choix().trim();
+        String[] choix = nomChoix.isEmpty() ? null : resoudreChoix(modele, nomChoix, field.getName());
+        return new ChampDefinition(
+                field.getName(),
+                typeChamp(field.getType()),
+                annotation.lecture(),
+                annotation.ecriture(),
+                annotation.obligatoire(),
+                annotation.creationSeule(),
+                annotation.longueurMax(),
+                annotation.tri(),
+                annotation.filtre(),
+                virtuel,
+                lookup,
+                choix);
+    }
+
+    private static String[] resoudreChoix(Class<?> modele, String nomChoix, String champ) {
+        try {
+            Field source = modele.getField(nomChoix);
+            if (!Modifier.isStatic(source.getModifiers())) {
+                throw new IllegalStateException(
+                        "Le choix APJ " + nomChoix + " doit être statique (champ " + champ + ").");
+            }
+            Object valeur = source.get(null);
+            if (!(valeur instanceof String[])) {
+                throw new IllegalStateException(
+                        "Le choix APJ " + nomChoix + " doit être un tableau String[] (champ "
+                                + champ + ").");
+            }
+            return Arrays.copyOf((String[]) valeur, ((String[]) valeur).length);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(
+                    "Choix APJ introuvable : " + nomChoix + " pour le champ " + champ + ".", e);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(
+                    "Choix APJ inaccessible : " + nomChoix + " pour le champ " + champ + ".", e);
+        }
+    }
+
+    private static String typeChamp(Class<?> type) {
+        if (type == String.class || type == char.class || type == Character.class) {
+            return "string";
+        }
+        if (type == int.class || type == Integer.class
+                || type == long.class || type == Long.class
+                || type == short.class || type == Short.class
+                || type == byte.class || type == Byte.class
+                || type == double.class || type == Double.class
+                || type == float.class || type == Float.class
+                || type == BigDecimal.class) {
+            return "number";
+        }
+        if (type == boolean.class || type == Boolean.class) {
+            return "boolean";
+        }
+        if (type == Date.class || type == Timestamp.class
+                || type == java.util.Date.class) {
+            return "date";
+        }
+        throw new IllegalStateException("Type Java non pris en charge pour les métadonnées APJ : "
+                + type.getName());
     }
 
     private static ArrayList<ChampAnnote> champsAnnotes(Class<?> type) {
@@ -338,16 +479,19 @@ public final class ApjRegistre {
     }
 
     private static boolean existeChamp(Class<?> type, String nom) {
+        return champReflectif(type, nom) != null;
+    }
+
+    private static Field champReflectif(Class<?> type, String nom) {
         Class<?> courante = type;
         while (courante != null && courante != Object.class) {
             try {
-                courante.getDeclaredField(nom);
-                return true;
+                return courante.getDeclaredField(nom);
             } catch (NoSuchFieldException e) {
                 courante = courante.getSuperclass();
             }
         }
-        return false;
+        return null;
     }
 
     private static RelationLiee[] relationsDe(Class<?> modele) {
@@ -389,7 +533,7 @@ public final class ApjRegistre {
         return actions.toArray(new ActionRessource[actions.size()]);
     }
 
-    private static String detailEnfantDe(Class<?> modele) {
+    private static DetailInfo detailEnfantDe(Class<?> modele) {
         if (!ClassMere.class.isAssignableFrom(modele)) {
             return null;
         }
@@ -425,11 +569,21 @@ public final class ApjRegistre {
             Class<?> candidate = CLASSES.get(i);
             ApjRessource marque = candidate.getAnnotation(ApjRessource.class);
             if (marque != null && candidate.getName().equals(nomClasseFille)) {
-                return marque.nom();
+                return new DetailInfo(marque.nom(), liaisonFille);
             }
         }
         throw new IllegalStateException(
                 "Aucune ressource APJ annotée pour la classe fille " + nomClasseFille);
+    }
+
+    private static final class DetailInfo {
+        final String nom;
+        final String liaison;
+
+        DetailInfo(String nom, String liaison) {
+            this.nom = nom;
+            this.liaison = liaison;
+        }
     }
 
     private static LinkedHashMap<String, LookupDefinition> creerLookups() {

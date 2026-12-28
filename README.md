@@ -24,11 +24,21 @@ Angular (`frontend/proxy.conf.json`) envoie `/api` vers
 `http://localhost:8080/commune/api` (Tomcat 9 local, contexte `/commune`).
 
 Le front utilise directement l'API REST du backend. Le préfixe est défini dans
-`frontend/src/app/core/api/api.config.ts`.
+`frontend/src/app/core/api/api.config.ts`. Après connexion, il charge une seule
+fois le contrat technique des ressources via `GET /api/v1/apj/metadata`
+(endpoints, champs, types, contraintes, choix, lookups, actions et capacités
+selon l'utilisateur), le garde en cache mémoire et le vide à la déconnexion.
+La présentation (libellés, mise en page, formats, callbacks) reste dans les
+surcharges `frontend/src/app/features/commune/*.meta.ts` enregistrées dans
+`APJ_RESOURCES` (`app.config.ts`) ; une ressource sans surcharge utilise
+automatiquement le CRUD générique.
 
-Les décisions backend sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md` et
-le guide pratique des annotations APJ se trouve dans
-[`docs/ANNOTATION.md`](docs/ANNOTATION.md).
+Les décisions backend sont consignées dans `api/POINTS-A-VALIDER-BACKEND.md`.
+Le guide pratique des annotations Java est dans
+[`docs/ANNOTATION.md`](docs/ANNOTATION.md). Le fonctionnement du frontend
+(contrat de métadonnées, fallback générique, surcharges et flux de création
+complets `Animal` sans surcharge et `Facture` avec lookup) est documenté dans
+[`docs/FRONTEND.md`](docs/FRONTEND.md).
 
 ## Backend Java
 
@@ -97,7 +107,7 @@ backend/
 └── src/
     ├── main/java/             # commune.*, user.*, commune.api (API REST APJ)
     ├── main/resources/        # apj.properties
-    └── main/webapp/           # WEB-INF/web.xml (+ JSP héritées)
+    └── main/webapp/           # WEB-INF/web.xml
 frontend/
 ├── src/app/                   # core/affichage, core/api, features/commune
 ├── angular.json / proxy.conf.json

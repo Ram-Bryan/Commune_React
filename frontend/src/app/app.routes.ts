@@ -1,7 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/api/auth.guard';
 import { LoginPageComponent } from './core/api/login-page.component';
-import { apjResourceGuard } from './core/apj/apj-resource.guard';
+import {
+  apjProtectedGuard,
+  apjProtectedResourceGuard,
+} from './core/apj/apj-protected.guard';
 import { ApjResourcePageComponent, ApjRouteErrorComponent } from './core/apj/components';
 import { LayoutComponent } from './layout.component';
 import { CartePageComponent } from './features/carte/carte-page.component';
@@ -23,17 +26,17 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: DashboardPageComponent,
-        canActivate: [authGuard],
+        canActivate: [apjProtectedGuard],
       },
       {
         path: 'carte',
         component: CartePageComponent,
-        canActivate: [authGuard],
+        canActivate: [apjProtectedGuard],
       },
       {
         path: 'apparence',
         component: AppearancePageComponent,
-        canActivate: [authGuard],
+        canActivate: [apjProtectedGuard],
       },
       {
         path: 'apj/erreur',
@@ -44,13 +47,13 @@ export const routes: Routes = [
       {
         path: 'apj/actes/nouvelle',
         component: ActeSaisiePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: { apjView: 'create', apjResource: 'actes', apjCapability: 'create' },
       },
       {
         path: 'apj/actes/:id/modifier',
         component: ActeSaisiePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: {
           apjView: 'edit',
           apjResource: 'actes',
@@ -61,25 +64,25 @@ export const routes: Routes = [
       {
         path: 'apj/:resource/:id/modifier',
         component: ApjResourcePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: { apjView: 'edit', apjCapability: 'update', apjRequiresId: true },
       },
       {
         path: 'apj/:resource/nouvelle',
         component: ApjResourcePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: { apjView: 'create', apjCapability: 'create' },
       },
       {
         path: 'apj/:resource/:id',
         component: ApjResourcePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: { apjView: 'detail', apjCapability: 'read', apjRequiresId: true },
       },
       {
         path: 'apj/:resource',
         component: ApjResourcePageComponent,
-        canActivate: [authGuard, apjResourceGuard],
+        canActivate: [apjProtectedResourceGuard],
         data: { apjView: 'list', apjCapability: 'list' },
       },
       { path: '**', redirectTo: 'apj/erreur?cause=route-inconnue' },

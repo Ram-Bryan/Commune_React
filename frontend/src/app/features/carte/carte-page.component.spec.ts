@@ -3,10 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import * as L from 'leaflet';
-import { APJ_RESOURCE_REGISTRY } from '../../core/apj/services';
-import { communeMeta } from '../commune/commune.meta';
-import { fokontanyMeta } from '../commune/fokontany.meta';
-import { logementMeta } from '../commune/logement.meta';
+import { APJ_RESOURCE_REGISTRY, ApjMetaService } from '../../core/apj/services';
+import { APJ_RESOURCES } from '../../app.config';
+import { METADATA_BACKEND_FIXTURE } from '../../core/apj/apj-metadata.fixture';
 import { ApjMapComponent, MapPoint } from './apj-map.component';
 import { CartePageComponent } from './carte-page.component';
 
@@ -22,7 +21,7 @@ describe('CartePageComponent', () => {
         provideRouter([]),
         {
           provide: APJ_RESOURCE_REGISTRY,
-          useValue: [communeMeta, fokontanyMeta, logementMeta],
+          useValue: APJ_RESOURCES,
         },
       ],
     });
@@ -32,6 +31,11 @@ describe('CartePageComponent', () => {
   afterEach(() => http.verify());
 
   it('charge les trois ressources paginées, conserve les zones sans points et sécurise les coordonnées', () => {
+    const metadata = TestBed.inject(ApjMetaService);
+    metadata.charger().subscribe();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/v1/apj/metadata')
+      .flush(METADATA_BACKEND_FIXTURE);
     const fixture = TestBed.createComponent(CartePageComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;

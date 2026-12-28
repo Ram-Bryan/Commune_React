@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { ApjLookupService, ApjMetaService } from '../apj/services';
 import { API_BASE_URL } from './api.config';
 
 export interface AuthUser {
@@ -17,6 +18,8 @@ export interface AuthUser {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly metadata = inject(ApjMetaService);
+  private readonly lookups = inject(ApjLookupService);
   private readonly baseUrl = `${API_BASE_URL}/auth`;
 
   readonly utilisateur = signal<AuthUser | null>(null);
@@ -25,13 +28,22 @@ export class AuthService {
   connecter(identifiant: string, motdepasse: string): Observable<AuthUser> {
     return this.http
       .post<AuthUser>(`${this.baseUrl}/login`, { identifiant, motdepasse })
-      .pipe(tap(utilisateur => this.enregistrer(utilisateur)));
+      .pipe(tap(utilisateur => {
+        this.viderCaches();
+        this.enregistrer(utilisateur);
+      }));
   }
 
   verifierSession(): Observable<AuthUser> {
     return this.http
       .get<AuthUser>(`${this.baseUrl}/me`)
-      .pipe(tap(utilisateur => this.enregistrer(utilisateur)));
+      .pipe(tap(utilisateur => {
+        const ancien = this.utilisateur();
+        if (ancien && identite(ancien) !== identite(utilisateur)) {
+          this.viderCaches();
+        }
+        this.enregistrer(utilisateur);
+      }));
   }
 
   deconnecter(): Observable<void> {
@@ -40,11 +52,17 @@ export class AuthService {
       .pipe(tap(() => {
         this.jetonCsrf = '';
         this.utilisateur.set(null);
+        this.viderCaches();
       }));
   }
 
   lireJetonCsrf(): string {
     return this.jetonCsrf;
+  }
+
+  private viderCaches(): void {
+    this.metadata.reinitialiser();
+    this.lookups.viderCache();
   }
 
   private enregistrer(utilisateur: AuthUser): void {
@@ -60,4 +78,8 @@ export class AuthService {
     this.jetonCsrf = utilisateur.csrfToken;
     this.utilisateur.set(utilisateur);
   }
+}
+
+function identite(utilisateur: AuthUser): string {
+  return `${utilisateur.id ?? ''}:${utilisateur.loginuser}`;
 }

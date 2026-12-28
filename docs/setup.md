@@ -69,13 +69,23 @@ LOGIN=$(curl -sS -c "$COOKIE" -H 'Content-Type: application/json' \
 CSRF=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["csrfToken"])' <<< "$LOGIN")
 ```
 
-Lister les communes, rechercher Ivandry et interroger un lookup :
+Vérifier le contrat technique chargé par le frontend, lister les communes,
+rechercher Ivandry et interroger un lookup :
 
 ```bash
+curl -i -b "$COOKIE" "$API/apj/metadata"
 curl -i -b "$COOKIE" "$API/apj/communes?page=1&pageSize=25"
 curl -i -b "$COOKIE" "$API/apj/communes?nom=ivandry&page=1&pageSize=25"
 curl -i -b "$COOKIE" "$API/apj/lookups/communes?q=Iv&limit=20"
 ```
+
+`GET /api/v1/apj/metadata` renvoie `{ resources, lookups }` : ressources,
+endpoints, champs, types, contraintes, choix, lookups, relations, maître/détail
+et actions, avec les capacités `create`/`update`/`delete` filtrées selon
+l'utilisateur connecté. Le contrat complet, le fallback générique et les flux
+d'ajout de ressource (avec ou sans surcharge) sont décrits dans
+[`docs/FRONTEND.md`](FRONTEND.md) ; les annotations Java elles-mêmes sont dans
+[`docs/ANNOTATION.md`](ANNOTATION.md).
 
 Pour tester le CRUD, créer une commune temporaire :
 
@@ -119,13 +129,15 @@ APJ_TEST_BASE_URL=http://localhost:8080/commune \
 ./backend/test-api.sh
 ```
 
-Le script vérifie la session (`401`), les ressources inconnues (`404`), le CRUD
-des communes, fokontany, logements et actes, les lookups, la pagination, le
-format `PageResult` / `ApiProblem`, les champs interdits (`etat`, `iduser`,
-`classe`, `nomtable`), les actions `valider` / `annuler`, les erreurs indexées
-du maître/détail, le rollback d'une sauvegarde en échec et les suppressions
-référencées (`409`). Les identifiants des données de démonstration ne sont pas
-modifiés.
+Le script vérifie la session (`401`), les métadonnées (`GET /api/v1/apj/metadata`,
+`405` hors `GET`, contrat JSON, capacités et actions filtrées pour
+l'administrateur et pour le compte restreint), les ressources inconnues
+(`404`), le CRUD des communes, fokontany, logements et actes, les lookups, la
+pagination, le format `PageResult` / `ApiProblem`, les champs interdits (`etat`,
+`iduser`, `classe`, `nomtable`), les actions `valider` / `annuler`, les erreurs
+indexées du maître/détail, le rollback d'une sauvegarde en échec et les
+suppressions référencées (`409`). Les identifiants des données de démonstration
+ne sont pas modifiés.
 
 Variables utiles :
 

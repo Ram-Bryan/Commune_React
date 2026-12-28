@@ -25,7 +25,7 @@ public class TypeActe extends ClassMAPTable {
     private String nom;
 
     @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 30,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT, choix = "OPERATIONS")
     private String operation;
 
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)

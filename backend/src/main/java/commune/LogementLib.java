@@ -7,7 +7,7 @@ public class LogementLib extends Logement {
     @ApjChamp
     private String fokontanylib;
 
-    @ApjChamp
+    @ApjChamp(lookup = "communes")
     private String idcommune;
 
     @ApjChamp

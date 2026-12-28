@@ -34,7 +34,8 @@ public class Personne extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 50,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "sexes")
     private String idsexe;
 
     @ApjChamp(
@@ -47,10 +48,12 @@ public class Personne extends ClassMAPTable {
     @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String lieunaissance;
 
-    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT)
+    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT,
+            lookup = "personnes")
     private String idpere;
 
-    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT)
+    @ApjChamp(ecriture = true, longueurMax = 50, filtre = TypeFiltre.SELECT,
+            lookup = "personnes")
     private String idmere;
 
     @ApjChamp(filtre = TypeFiltre.DATE)

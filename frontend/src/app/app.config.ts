@@ -6,36 +6,37 @@ import { csrfInterceptor } from './core/api/csrf.interceptor';
 import { globalLoadingInterceptor } from './core/api/global-loading.interceptor';
 import { APJ_RESOURCE_REGISTRY } from './core/apj/services';
 import { routes } from './app.routes';
-import { acteMeta } from './features/commune/acte.meta';
-import { actePersonneMeta } from './features/commune/acte-personne.meta';
-import { communeMeta } from './features/commune/commune.meta';
-import { fokontanyMeta } from './features/commune/fokontany.meta';
-import { logementMeta } from './features/commune/logement.meta';
-import { mariageMeta } from './features/commune/mariage.meta';
-import { personneMeta } from './features/commune/personne.meta';
-import { residenceMeta } from './features/commune/residence.meta';
-import { sexeMeta } from './features/commune/sexe.meta';
-import { typeActeChampMeta } from './features/commune/type-acte-champ.meta';
-import { typeActeNecessaireMeta } from './features/commune/type-acte-necessaire.meta';
-import { typeActeMeta } from './features/commune/type-acte.meta';
+import { acteSurcharge } from './features/commune/acte.meta';
+import { actePersonneSurcharge } from './features/commune/acte-personne.meta';
+import { communeSurcharge } from './features/commune/commune.meta';
+import { fokontanySurcharge } from './features/commune/fokontany.meta';
+import { logementSurcharge } from './features/commune/logement.meta';
+import { mariageSurcharge } from './features/commune/mariage.meta';
+import { personneSurcharge } from './features/commune/personne.meta';
+import { residenceSurcharge } from './features/commune/residence.meta';
+import { sexeSurcharge } from './features/commune/sexe.meta';
+import { typeActeChampSurcharge } from './features/commune/type-acte-champ.meta';
+import { typeActeNecessaireSurcharge } from './features/commune/type-acte-necessaire.meta';
+import { typeActeSurcharge } from './features/commune/type-acte.meta';
 
 /**
- * Ordre explicite des descriptions de ressources.
+ * Surcharges de présentation des ressources.
+ * Le contrat technique (endpoints, champs, types, contraintes) vient du backend.
  * Les groupes du menu sont définis séparément dans `app-menu.ts`.
  */
 export const APJ_RESOURCES = [
-  communeMeta,
-  fokontanyMeta,
-  logementMeta,
-  acteMeta,
-  actePersonneMeta,
-  personneMeta,
-  residenceMeta,
-  mariageMeta,
-  sexeMeta,
-  typeActeMeta,
-  typeActeChampMeta,
-  typeActeNecessaireMeta,
+  communeSurcharge,
+  fokontanySurcharge,
+  logementSurcharge,
+  acteSurcharge,
+  actePersonneSurcharge,
+  personneSurcharge,
+  residenceSurcharge,
+  mariageSurcharge,
+  sexeSurcharge,
+  typeActeSurcharge,
+  typeActeChampSurcharge,
+  typeActeNecessaireSurcharge,
 ] as const;
 
 export const appConfig: ApplicationConfig = {

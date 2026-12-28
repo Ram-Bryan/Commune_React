@@ -115,8 +115,11 @@ géographiques sont enrichies de `points` et acceptent `points` en écriture sur
 `communes`/`fokontany`. Les lookups `sexes` et `actes` sont exposés, et
 `Acte.idacteprecedent`/`idactecible` sont écrivables. Le tableau de bord est
 exposé par `GET /api/v1/apj/dashboard` et les JSP/assets hérités ont été
-retirés. Les smoke-tests `backend/test-api.sh` couvrent aussi l'écriture
-GeoJSON et les lookups ; les derniers cas ajoutés restent à rejouer sur
-Tomcat/Oracle. Les éléments exclus (métadonnées complètes, recettes et écrans
+retirés. Le contrat technique complet est exposé par
+`GET /api/v1/apj/metadata` (authentifié, `GET` seul) avec capacités et actions
+filtrées selon `ACTIONROLE` ; le frontend le charge une fois et le fusionne
+avec ses surcharges de présentation. Les smoke-tests `backend/test-api.sh`
+couvrent aussi l'écriture GeoJSON, les lookups et les métadonnées ; ils ont été
+rejoués avec succès sur Tomcat/Oracle. Les éléments exclus (recettes et écrans
 spéciaux, pont/URLs JSP, permissions par champ, actions en masse, export et
 cache avancé) restent hors périmètre et sont récapitulés dans `backend/TODO.md`.

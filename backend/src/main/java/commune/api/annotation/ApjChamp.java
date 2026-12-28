@@ -33,4 +33,16 @@ public @interface ApjChamp {
     boolean tri() default false;
 
     TypeFiltre filtre() default TypeFiltre.AUCUN;
+
+    /**
+     * Nom du lookup exposé par l'API APJ, ou chaîne vide si le champ n'est pas
+     * relié à un lookup.
+     */
+    String lookup() default "";
+
+    /**
+     * Nom d'un champ statique public {@code String[]} de la classe modèle
+     * exposant les valeurs autorisées (par exemple {@code OPERATIONS}).
+     */
+    String choix() default "";
 }

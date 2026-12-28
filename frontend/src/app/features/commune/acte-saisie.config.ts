@@ -2,7 +2,6 @@ import { ChampVue, ResourceMeta } from '../../core/apj/models';
 import { ActeDto } from './models';
 import { TypeActeDto } from './models/type-acte.model';
 import { TypeActeChampDto } from './models/type-acte-champ.model';
-import { acteMeta } from './acte.meta';
 
 const champsSpecifiques = new Set([
   'dateevenement',
@@ -45,52 +44,48 @@ export function limitePersonnes(type: TypeActeDto): number | undefined {
 }
 
 export function construireMetaActeSaisie(
+  base: ResourceMeta<ActeDto>,
   configurations: readonly TypeActeChampDto[],
   type: TypeActeDto,
 ): ResourceMeta<ActeDto> {
   const parentFields: ChampVue[] = [
-    { name: 'id', visible: false, submit: false },
-    { name: 'typeactelib', visible: false, submit: false },
-    { name: 'communelib', visible: false, submit: false },
-    { name: 'demandeurlib', visible: false, submit: false },
-    { name: 'idtypeacte', required: true, order: 1 },
-    { name: 'idcommune', required: true, order: 2 },
-    { name: 'iddemandeur', required: true, order: 3 },
-    { name: 'dateacte', required: true, order: 4 },
+    { name: 'idtypeacte', order: 1 },
+    { name: 'idcommune', order: 2 },
+    { name: 'iddemandeur', order: 3 },
+    { name: 'dateacte', order: 4 },
   ];
 
   let order = 5;
   for (const nom of ['dateevenement', 'idlogement', 'idacteprecedent', 'idactecible', 'designation']) {
     if (!champsSpecifiques.has(nom) || !champEstConfigure(configurations, nom)) continue;
-    parentFields.push({
-      name: nom,
-      required: champEstObligatoireConfigure(configurations, nom),
-      order: order++,
-    });
+    const champ: ChampVue = { name: nom, order: order++ };
+    if (champEstObligatoireConfigure(configurations, nom)) champ.required = true;
+    parentFields.push(champ);
   }
 
   const maxRows = limitePersonnes(type);
   return {
-    ...acteMeta,
+    ...base,
     masterDetail: {
-      detailResource: 'acte-personne',
-      parentLinkField: 'idacte',
+      ...base.masterDetail,
+      detailResource: base.masterDetail?.detailResource ?? 'acte-personne',
+      parentLinkField: base.masterDetail?.parentLinkField ?? 'idacte',
       minRows: nombrePersonnes(type),
       maxRows,
     },
     pages: {
-      ...acteMeta.pages,
+      ...base.pages,
       insertMultiple: {
-        title: 'Nouvel acte',
-        editTitle: "Modifier l'acte",
+        title: base.pages.insertMultiple?.title ?? 'Nouvel acte',
+        editTitle: base.pages.insertMultiple?.editTitle ?? "Modifier l'acte",
         parentForm: { fields: parentFields },
-        detailTitle: 'Personnes concernées',
+        detailTitle: base.pages.insertMultiple?.detailTitle ?? 'Personnes concernées',
         detailFields: [
           { name: 'id', visible: false, submit: false },
           { name: 'idacte', visible: false, submit: false },
-          { name: 'idpersonne', required: true },
+          { name: 'idpersonne' },
         ],
-        submitLabel: 'Enregistrer l’acte',
+        submitLabel: base.pages.insertMultiple?.submitLabel ?? 'Enregistrer l’acte',
       },
     },
   };

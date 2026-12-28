@@ -1,4 +1,4 @@
-import { ResourceMeta } from '../../core/apj/models';
+import { ResourceSurcharge } from '../../core/apj/models';
 import { libelleBooleen, libelleOption } from './libelles-format';
 import { TypeActeDto, TypeActeOperation } from './models';
 
@@ -15,61 +15,34 @@ export const typeActeOperations: readonly { value: TypeActeOperation; label: str
   { value: 'AUTRE', label: 'Autre' },
 ];
 
-export const typeActeMeta: ResourceMeta<TypeActeDto> = {
+const operationLabels: Readonly<Record<string, string>> = Object.fromEntries(
+  typeActeOperations.map((option) => [option.value, option.label]),
+);
+
+export const typeActeSurcharge: ResourceSurcharge<TypeActeDto> = {
   name: 'types-actes',
   label: "Type d'acte",
-  endpoint: '/apj/types-actes',
-  capabilities: {
-    list: true,
-    read: true,
-    create: true,
-    update: true,
-    delete: true,
-  },
   fields: [
     {
       name: 'id',
       label: 'Code',
-      type: 'text',
       placeholder: 'NAISSANCE, CIN…',
       helpText: 'Code métier stable, obligatoire à la création et non modifiable.',
-      validations: [
-        { type: 'required', message: "Le code du type d'acte est obligatoire." },
-        {
-          type: 'maxLength',
-          valeur: 30,
-          message: "Le code ne doit pas dépasser 30 caractères.",
-        },
-      ],
     },
     {
       name: 'nom',
       label: 'Nom',
-      type: 'text',
       placeholder: "Nom du type d'acte",
-      validations: [
-        { type: 'required', message: "Le nom du type d'acte est obligatoire." },
-        {
-          type: 'maxLength',
-          valeur: 255,
-          message: 'Le nom ne doit pas dépasser 255 caractères.',
-        },
-      ],
     },
     {
       name: 'operation',
       label: 'Opération métier',
-      type: 'select',
-      options: typeActeOperations,
+      choiceLabels: operationLabels,
       format: (valeur) => libelleOption(typeActeOperations, valeur),
-      validations: [
-        { type: 'required', message: "L'opération du type d'acte est obligatoire." },
-      ],
     },
     {
       name: 'prix',
       label: 'Tarif',
-      type: 'number',
       validations: [
         { type: 'min', valeur: 0, message: 'Le tarif ne peut pas être négatif.' },
       ],
@@ -77,7 +50,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     {
       name: 'dureevaliditemois',
       label: 'Durée de validité (mois)',
-      type: 'number',
       validations: [
         {
           type: 'min',
@@ -89,12 +61,7 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     {
       name: 'personnesmin',
       label: 'Personnes minimum',
-      type: 'number',
       validations: [
-        {
-          type: 'required',
-          message: 'Le nombre minimum de personnes est obligatoire.',
-        },
         {
           type: 'min',
           valeur: 1,
@@ -105,7 +72,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     {
       name: 'personnesmax',
       label: 'Personnes maximum',
-      type: 'number',
       helpText: 'Vide ou 0 signifie aucune limite.',
       validations: [
         {
@@ -118,7 +84,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     {
       name: 'ageminimum',
       label: 'Âge minimum',
-      type: 'number',
       validations: [
         { type: 'min', valeur: 0, message: "L'âge minimum ne peut pas être négatif." },
       ],
@@ -126,7 +91,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     {
       name: 'ciblepossible',
       label: 'Cible possible (0/1)',
-      type: 'number',
       helpText: '0 = non, 1 = oui.',
       format: libelleBooleen,
       validations: [
@@ -159,16 +123,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
           format: (type) => libelleBooleen(type.ciblepossible) ?? '—',
         },
       ],
-      links: [
-        {
-          label: 'Consulter',
-          href: (type) => `/apj/types-actes/${encodeURIComponent(type.id)}`,
-        },
-        {
-          label: 'Modifier',
-          href: (type) => `/apj/types-actes/${encodeURIComponent(type.id)}/modifier`,
-        },
-      ],
       pageSize: 25,
       createHref: '/apj/types-actes/nouvelle',
       createLabel: "Créer un type d’acte",
@@ -190,9 +144,8 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
       editHref: (type) => `/apj/types-actes/${encodeURIComponent(type.id)}/modifier`,
       actions: [
         {
-          id: 'supprimer',
+          name: 'supprimer',
           label: 'Supprimer',
-          endpoint: '/apj/types-actes/{id}',
           method: 'DELETE',
           confirmation: 'Supprimer définitivement ce type d’acte ?',
           tone: 'danger',
@@ -202,32 +155,6 @@ export const typeActeMeta: ResourceMeta<TypeActeDto> = {
     insert: {
       title: "Nouveau type d'acte",
       editTitle: "Modifier le type d'acte",
-      form: {
-        fields: [
-          { name: 'id', label: 'Code', required: true, order: 1 },
-          { name: 'nom', required: true, order: 2 },
-          { name: 'operation', required: true, order: 3 },
-          { name: 'prix', order: 4 },
-          { name: 'dureevaliditemois', order: 5 },
-          { name: 'personnesmin', order: 6 },
-          { name: 'personnesmax', order: 7 },
-          { name: 'ageminimum', order: 8 },
-          { name: 'ciblepossible', order: 9 },
-        ],
-      },
-      editForm: {
-        fields: [
-          { name: 'id', label: 'Code', readonly: true, submit: false, order: 1 },
-          { name: 'nom', required: true, order: 2 },
-          { name: 'operation', required: true, order: 3 },
-          { name: 'prix', order: 4 },
-          { name: 'dureevaliditemois', order: 5 },
-          { name: 'personnesmin', order: 6 },
-          { name: 'personnesmax', order: 7 },
-          { name: 'ageminimum', order: 8 },
-          { name: 'ciblepossible', order: 9 },
-        ],
-      },
       submitLabel: "Enregistrer le type d'acte",
     },
   },

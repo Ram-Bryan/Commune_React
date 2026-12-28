@@ -8,6 +8,7 @@ export type ChampType =
   | 'textarea'
   | 'checkbox'
   | 'file'
+  | 'geoPoints'
   | 'hidden';
 
 export interface OptionAffichage {

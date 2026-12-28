@@ -242,9 +242,26 @@ modèles et la façade APJ.
   - Le WAR a été reconstruit et déployé ; les anciennes URLs JSP/assets
     vérifiées par les smoke-tests répondent `404`.
 
+- [x] **Exposer les métadonnées APJ** (`backend-metadata-api`)
+  - `GET /api/v1/apj/metadata` authentifié, `GET` uniquement (`405` +
+    `Allow: GET` sinon), renvoie `{ resources, lookups }` avec le contrat
+    technique complet (ressources, endpoints, champs, types, contraintes,
+    choix, lookups, relations, maître/détail, actions, capacités).
+  - Les capacités `create`/`update`/`delete` et les actions `valider`/`annuler`
+    sont filtrées selon `UserEJBBean.estAutorise(...)` et les règles
+    `ACTIONROLE` ; `list`/`read` restent `true` pour les ressources exposées et
+    tout est `false` pour `acte-personne` (`exposee = false`).
+  - Les champs `points` virtuels (`geoPoints`, lecture/écriture Commune et
+    Fokontany, lecture seule Logement), les choix statiques
+    (`TypeActe.OPERATIONS`, `TypeActeChamp.NOMS_CHAMPS`) et les mappings de
+    lookups sont exposés et validés au démarrage.
+  - Le contrat et ses flux frontend sont documentés dans
+    `docs/FRONTEND.md` (annotations Java dans `docs/ANNOTATION.md`) ;
+    `backend/test-api.sh` vérifie le contrat et les capacités de
+    l'administrateur et du compte restreint `testrefus`.
+
 ## Hors périmètre
 
-- Endpoint complet de métadonnées venant du backend.
 - Recettes et écrans spéciaux (au-delà du tableau de bord unique ci-dessus).
 - Pont avec les anciens JSP et compatibilité des anciennes URLs.
 - Permissions fines par champ et actions en masse.

@@ -6,14 +6,21 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications récentes : `npm test` (71/71 sur 5 fichiers de spec) et
+> Vérifications récentes : `npm test` (92/92 sur 6 fichiers de spec) et
 > `npm run build` OK. Le build signale toujours le dépassement du budget
-> initial (668 kB pour 500 kB) et l’usage CommonJS de Leaflet ; ces deux
+> initial (674 kB pour 500 kB) et l’usage CommonJS de Leaflet ; ces deux
 > avertissements sont non bloquants.
-> Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
-> conditionnelle, le filtrage du payload (`champSoumis`), les helpers
-> maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
-> routes dédiées via `data.apjResource` (`apjResourceGuard`).
+> Le contrat technique (endpoints, champs, types, contraintes, choix, lookups,
+> actions et capacités selon l’utilisateur) est chargé depuis
+> `GET /api/v1/apj/metadata` par `ApjMetaService` (cache mémoire, vidage à la
+> déconnexion, page d’erreur avec « Réessayer »). Les fichiers `*.meta.ts` sont
+> des surcharges `ResourceSurcharge` de présentation enregistrées dans
+> `APJ_RESOURCES` (`app.config.ts`) ; une ressource sans surcharge utilise le
+> fallback générique. Le moteur couvre déjà les champs conditionnels
+> (`visibleSi`), la validation conditionnelle, le filtrage du payload
+> (`champSoumis`), les helpers maître/détail (`apj-master-detail.ts`),
+> l'adaptateur d'endpoints et les guards composites auth → métadonnées →
+> capacité.
 
 ## Objectif
 
@@ -41,8 +48,11 @@ générique APJ, sans recréer de logique HTTP dans les pages :
 
 ## État actuel — écarts à corriger
 
-- **Ressources et coquille (Étape 1 terminée)** : les 12 `ResourceMeta` sont
-  enregistrées dans `app.config.ts`, le menu est groupé par métier avec les
+- **Ressources et coquille (Étape 1 terminée)** : les 12 surcharges
+  `ResourceSurcharge` de présentation sont enregistrées dans `APJ_RESOURCES`
+  (`app.config.ts`) ; le contrat technique vient de
+  `GET /api/v1/apj/metadata` et les routes génériques fonctionnent aussi sans
+  surcharge, le menu est groupé par métier avec les
   entrées Carte et Tableau de bord, les routes dédiées `/dashboard`, `/carte`
   et saisie Acte sont déclarées avant les routes génériques, les DTO sont
   organisés par ressource (`features/commune/models`) avec les types dashboard
@@ -275,8 +285,8 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 
 - [x] Compléter les tests frontend des nouveaux écrans (métadonnées, acte
   dynamique, carte, éditeur de polygone, soumission `points`) et faire passer
-  `npm test` (71/71) et `npm run build` (avertissements budgétaires/CommonJS non
-  bloquants).
+  `npm test` (92/92 sur 6 fichiers) et `npm run build` (avertissements
+  budgétaires/CommonJS non bloquants).
 - [ ] Rejouer les scénarios de [`docs/recette.md`](../docs/recette.md) avec le
   backend connecté, y compris les erreurs de validation et les liens entre
   écrans.
@@ -290,5 +300,7 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 Voir [`docs/projet.md`](../docs/projet.md) §1 et les sections « Hors périmètre »
 de `todo-moteur.md` / `todo-serveur.md` : multi-profils et circuit
 d'approbation, impression PDF, numéro officiel d'acte, `SDO_GEOMETRY`,
-annulation d'un acte déjà visé, métadonnées backend, permissions fines,
-actions en masse et export.
+annulation d'un acte déjà visé, permissions fines, actions en masse et export.
+Les métadonnées backend (`GET /api/v1/apj/metadata`), le fallback générique et
+les surcharges de présentation associées sont implémentés et documentés dans
+[`docs/FRONTEND.md`](../docs/FRONTEND.md).

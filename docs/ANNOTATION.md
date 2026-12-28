@@ -11,7 +11,7 @@ Les annotations sont dans `commune.api.annotation` :
 | Annotation | Cible | Rôle |
 |---|---|---|
 | `@ApjRessource` | une classe | Expose la classe comme ressource REST (`/api/v1/apj/{nom}`). |
-| `@ApjChamp` | un champ | Autorise la lecture, l'écriture, le tri ou le filtrage d'un champ. |
+| `@ApjChamp` | un champ | Autorise la lecture, l'écriture, le tri ou le filtrage d'un champ ; déclare aussi un lookup ou des choix statiques. |
 | `@ApjLookup` | une classe | Expose un lookup de recherche (`/api/v1/apj/lookups/{nom}`). |
 | `@ApjRelation` | une classe | Ajoute une liste d'objets liés au JSON d'une fiche. |
 | `@ApjAction` / `@ApjActions` | une classe | Déclare une action métier appelable en `POST`. |
@@ -94,6 +94,40 @@ private String idfokontany;
 | `longueurMax` | `0` | Longueur maximale d'une chaîne ; `0` = pas de limite. |
 | `tri` | `false` | Le champ peut être utilisé dans `?sort=...`. |
 | `filtre` | `TypeFiltre.AUCUN` | Type de filtre autorisé dans la query string. |
+| `lookup` | `""` | Nom d'un `@ApjLookup` exposé ; le champ est alors un choix alimenté par `/api/v1/apj/lookups/{lookup}`. |
+| `choix` | `""` | Nom d'un champ `public static String[]` de la classe modèle contenant les valeurs autorisées (par exemple `OPERATIONS` ou `NOMS_CHAMPS`). |
+
+Le type technique (`string`, `number`, `date`, `boolean`, `geoPoints`) est
+déduit automatiquement du type Java du champ (voir [`FRONTEND.md`](FRONTEND.md)).
+
+Exemples de `lookup` et `choix` :
+
+```java
+@ApjChamp(
+        ecriture = true,
+        obligatoire = true,
+        filtre = TypeFiltre.SELECT,
+        lookup = "communes")
+private String idcommune;
+
+@ApjChamp(
+        ecriture = true,
+        obligatoire = true,
+        filtre = TypeFiltre.SELECT,
+        choix = "OPERATIONS")
+private String operation;
+
+public static final String[] OPERATIONS = {
+    "NAISSANCE", "DECES", "MARIAGE", "DIVORCE", "RESIDENCE",
+    "CERTIFICATION", "LEGALISATION", "DEMENAGEMENT", "CIN", "AUTRE"
+};
+```
+
+- Le nom passé à `lookup` doit correspondre à un `@ApjLookup(nom = ...)`
+  existant ; le registre vérifie ce lien au démarrage.
+- Le champ désigné par `choix` doit être public, statique et de type
+  `String[]` ; ses valeurs sont exposées dans `choices` des métadonnées.
+  Les libellés lisibles et la traduction restent côté frontend.
 
 Types de filtre disponibles :
 
@@ -193,6 +227,9 @@ public class PersonneLib extends Personne {
 
 Le libellé utilise le premier champ de `libelles` s'il est renseigné ; sinon il
 assemble les champs suivants dans l'ordre.
+
+Les références `@ApjChamp(lookup = "...")` sont contrôlées au démarrage : un
+lookup inconnu fait échouer le chargement du registre avec un message explicite.
 
 Exemples du projet :
 
@@ -389,6 +426,20 @@ GET /api/v1/apj/dashboard?du=2024-01-01&au=2024-12-31&ordre=DESC
   (`idcommune`, `communelib`, `libelle`, `nb`, `montant`). Aucun endpoint de
   rapport séparé n'est prévu pour l'instant.
 
+## Contrat technique et frontend
+
+Les annotations décrites dans ce guide alimentent `GET /api/v1/apj/metadata`,
+le contrat technique consommé par le frontend Angular : ressources, endpoints,
+champs, types, contraintes, lookups, choix, relations, actions et capacités
+effectives selon l'utilisateur. Le backend ne transmet aucun libellé, aucune
+mise en page et aucun callback JavaScript : la présentation reste dans les
+surcharges frontend `*.meta.ts`.
+
+Le détail du contrat JSON, du fallback générique, des surcharges et des deux
+flux de création complets (`Animal` sans surcharge avec entrée de menu, puis
+`Facture` avec surcharge et lookup `idclient` vers `personnes`) est documenté
+dans [`FRONTEND.md`](FRONTEND.md).
+
 ## Valider les données
 
 Les annotations décrivent ce qui est exposé, mais les **règles métier restent
@@ -432,9 +483,12 @@ une validation métier, et `lignesAjoutees[i]`, `lignesModifiees[i]` ou
 Le registre (`ApjRegistre`) construit les définitions au chargement de
 l'application et échoue explicitement si une déclaration est incohérente :
 ressource ou lookup dupliqué, nom vide, classe qui n'étend pas `ClassMAPTable`,
-champ de lecture supplémentaire introuvable, relation mal déclarée, action sans
-nom, ou classe fille non annotée `@ApjRessource`. En cas d'erreur, consulter le
-journal Tomcat : le message indique la ressource ou la classe en cause.
+champ de lecture supplémentaire introuvable, `@ApjChamp(lookup = ...)` vers un
+lookup inconnu, `@ApjChamp(choix = ...)` vers un champ absent, non statique ou
+qui n'est pas un `String[]`, type Java non pris en charge, relation mal
+déclarée, action sans nom, ou classe fille non annotée `@ApjRessource`. En cas
+d'erreur, consulter le journal Tomcat : le message indique la ressource ou la
+classe en cause.
 
 ## Ajouter une nouvelle ressource : récapitulatif
 
@@ -443,7 +497,8 @@ journal Tomcat : le message indique la ressource ou la classe en cause.
 2. Ajouter `@ApjRessource(nom = "...")` et, si nécessaire, une classe `XxxLib`
    pour les champs de lecture venant d'une vue.
 3. Annoter chaque champ accessible avec `@ApjChamp` et régler `ecriture`,
-   `obligatoire`, `creationSeule`, `longueurMax`, `tri` et `filtre`.
+   `obligatoire`, `creationSeule`, `longueurMax`, `tri`, `filtre`, `lookup`,
+   `choix`.
 4. Ajouter `@ApjLookup` sur le modèle ou la classe `Lib` si la ressource doit
    alimenter une liste de choix.
 5. Ajouter `@ApjRelation` pour les listes liées et `@ApjAction` pour les actions
@@ -451,4 +506,10 @@ journal Tomcat : le message indique la ressource ou la classe en cause.
 6. Écrire les validations dans les méthodes APJ (`controler...`) avec
    `ValidationException(message, champ)`.
 7. Recompiler et redéployer (`backend/build.sh`) ; vérifier le journal Tomcat
-   au démarrage, puis tester `/api/v1/apj/{nom}`.
+   au démarrage, puis tester `/api/v1/apj/{nom}` et
+   `GET /api/v1/apj/metadata`.
+8. Côté frontend, le CRUD brut fonctionne sans aucun fichier grâce aux routes
+   génériques et aux métadonnées. Ajouter éventuellement une entrée dans
+   `MENU_GROUPES` (`app-menu.ts`), une surcharge `*.meta.ts` enregistrée dans
+   `APJ_RESOURCES` (`app.config.ts`), et un DTO TypeScript seulement si un
+   typage est utile. Voir [`FRONTEND.md`](FRONTEND.md).

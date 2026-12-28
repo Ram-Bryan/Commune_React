@@ -1,21 +1,25 @@
 # Todo du moteur Angular — Priorités 1 et 2
 
-> État actualisé au 27/12/2026 : le core APJ est générique et relié à l'API
-> `/api/v1/apj/*`. Les routes `/apj/:resource` sont les routes de gestion
-> standard, le menu et les fils d'Ariane viennent du registre de descriptions.
-> Les lookups, les actions, le formulaire maître / détail et la liste liée de
-> la fiche Logement sont implémentés. Les champs conditionnels (`visibleSi`)
-> pilotent l'affichage, la validation et le payload ; les colonnes et actions
-> acceptent aussi leurs conditions. Les helpers maître / détail sont
-> réutilisables et les routes dédiées peuvent utiliser `data.apjResource` avec
-> le guard du moteur. Les anciennes pages, routes, le moteur mort et le mock
-> API ont été supprimés. Le build Angular et les tests du core passent
-> (`npm test` : 33/33, vérifié le 27/12/2026 ; `npm run build` OK).
-> Côté backend, les catalogues, personnes, résidences/mariages,
-> l'enrichissement `points` et `GET /api/v1/apj/dashboard` sont prêts, mais les
-> écrans métier frontend correspondants, l'écran Acte dédié (architecture
-> Option B décrite dans `frontend/todo-frontend-projet.md`), la carte et le
-> tableau de bord restent à construire.
+> État actualisé au 28/12/2026 : le core APJ est générique et relié à l'API
+> `/api/v1/apj/*`. Le contrat technique vient du backend :
+> `GET /api/v1/apj/metadata` est chargé une fois après connexion par
+> `ApjMetaService`, mis en cache mémoire et vidé à la déconnexion ; une erreur
+> de chargement mène à la page `/apj/erreur` avec « Réessayer », sans fallback
+> silencieux. Les guards composites séquencent authentification → métadonnées
+> → capacité sur `/apj/:resource...`.
+> Le frontend ne garde que la présentation : les surcharges `*.meta.ts`
+> (`ResourceSurcharge`) sont enregistrées dans `APJ_RESOURCES`
+> (`app.config.ts`) et fusionnées avec les métadonnées backend. Une ressource
+> sans surcharge dispose quand même du CRUD générique, des libellés humanisés
+> et d'une mise en page déduite du backend. Les routes `/apj/:resource` sont
+> les routes de gestion standard ; le menu et les fils d'Ariane viennent des
+> métadonnées, de `MENU_GROUPES` et des surcharges. Les lookups, les actions,
+> le formulaire maître / détail, la liste liée de la fiche Logement, les champs
+> conditionnels (`visibleSi`), l'écran de saisie Acte, la carte Leaflet et le
+> tableau de bord sont implémentés. Les anciennes pages, routes, le moteur mort
+> et le mock API ont été supprimés. Le build Angular et les tests passent
+> (`npm test` : 92/92 sur 6 fichiers, vérifié le 28/12/2026 ; `npm run build`
+> OK, avec les avertissements non bloquants de budget et de CommonJS Leaflet).
 >
 > Ce document couvre le moteur Angular générique et la migration des écrans
 > standards. Le suivi détaillé des écrans métier frontend se trouve dans
@@ -28,7 +32,8 @@ Régler les points de Priorité 1 puis de Priorité 2 du document `MANQUE-MOTEUR
 
 Pour ce MVP :
 
-- les descriptions restent côté TypeScript ;
+- le contrat technique vient du backend (`GET /api/v1/apj/metadata`) ; les
+  surcharges de présentation restent en TypeScript côté frontend ;
 - le backend Java dans `java/commune` reste la base ;
 - le core Angular devient le moteur commun pour les écrans standards ;
 - les endpoints génériques et les actions côté serveur sont décrits dans `todo-serveur.md`.
@@ -118,8 +123,9 @@ Le nom `PageRecherche` est libre pour la description de page. Les modèles de ba
   - [x] supprimer ;
   - [x] obtenir et sauvegarder un maître / détail (`obtenirMaitreDetail`, `sauvegarderMaitreDetail`).
 - [x] Créer `ApjMetaService` :
-  - [x] retrouver la description d’une ressource depuis un registre local TypeScript ;
-  - [x] lister les ressources listables pour le menu et la route d’accueil.
+  - [x] retrouver la description d’une ressource en fusionnant les métadonnées backend avec les surcharges locales TypeScript ;
+  - [x] lister les ressources listables pour le menu et la route d’accueil ;
+  - [x] charger `GET /api/v1/apj/metadata` une seule fois après authentification, mettre en cache mémoire et vider à la déconnexion.
 - [x] Créer un helper d’état de page (`ApjPageState`) pour :
   - [x] le chargement ;
   - [x] les erreurs ;
@@ -145,6 +151,13 @@ Une page métier ne gère plus elle-même HTTP, chargement, erreurs, pagination 
 ---
 
 ## Étape 2 — Avoir une seule description par ressource
+
+> Depuis la refonte du 28/12/2026, les champs techniques et contraintes
+> (`required`, `creationOnly`, `maxLength`, `sortable`, `filter`, `lookup`,
+> `choices`, capacités) viennent de `GET /api/v1/apj/metadata`. Les fichiers
+> `*.meta.ts` sont devenus des surcharges `ResourceSurcharge` de présentation
+> (libellés, mise en page, placeholders, aides, formats, callbacks) ; ils sont
+> listés ci-dessous pour l'historique de l'étape.
 
 ### À faire
 
@@ -277,7 +290,8 @@ La fiche ne propose plus seulement « Modifier ». Les actions métier passent p
   - [x] formulaire avec erreur par champ ;
   - [x] action Supprimer avec confirmation.
 - [x] Exécuter les tests du core après les dernières modifications :
-  `npm test` passe (33/33 tests, vérifié le 27/12/2026).
+  `npm test` passe (33/33 à cette étape ; 92/92 sur 6 fichiers après la refonte
+  métadonnées, vérifié le 28/12/2026).
 
 ### Résultat attendu
 
@@ -307,7 +321,7 @@ Les écrans Communes utilisent le moteur générique et l’ancien code spécifi
 - [x] routes génériques avec liste blanche (implémentées à l'étape 8) ;
 - [ ] recettes et onglets ;
 - [ ] pont `toJson()` et anciennes URLs ;
-- [ ] métadonnées backend ;
+- [x] métadonnées backend (livrées : `GET /api/v1/apj/metadata`, surcharges `ResourceSurcharge` côté frontend) ;
 - [ ] permissions fines et confort avancé.
 
 Ces points restent en Priorité 2 ou 3.
@@ -327,7 +341,7 @@ La Priorité 1 doit être terminée avant de commencer :
 
 Pour cette priorité, on garde le même principe :
 
-- descriptions TypeScript côté frontend ;
+- contrat technique chargé depuis les métadonnées backend, surcharges de présentation TypeScript côté frontend ;
 - backend Java dans `java/commune` comme base ;
 - pas de fonctionnalités de Priorité 3.
 
@@ -471,6 +485,16 @@ Les listes déroulantes ne sont plus codées en dur. Elles chargent leurs option
     chargées par `ApjRegistre` dans un seul `ApjServlet` ;
   - [x] les lookups sont déclarés par `@ApjLookup` et le serveur rejette les
     ressources non déclarées.
+- [x] Charger `GET /api/v1/apj/metadata` après authentification via
+  `ApjMetaService` (requête unique, cache mémoire, vidage à la déconnexion) et
+  afficher `/apj/erreur` avec « Réessayer » en cas d’échec.
+- [x] Fusionner le contrat backend avec les surcharges `ResourceSurcharge`
+  (`APJ_RESOURCES`) et générer le fallback générique quand une ressource n’a
+  aucune surcharge : libellés humanisés, colonnes/critères/champs/formulaires
+  déduits des métadonnées.
+- [x] Vérifier les capacités `list`/`read`/`create`/`update`/`delete` dans les
+  guards (`apjProtectedGuard`, `apjProtectedResourceGuard`) après chargement
+  des métadonnées ; le backend revérifie chaque requête.
 
 ### Résultat attendu
 
@@ -569,7 +593,7 @@ maître/détail ni le filtrage des champs conditionnels.
   - [x] vérifier le retour à la fiche après modification réelle.
 - [x] Lancer les tests avant et après chaque étape :
   - [x] `npm run build` passe ;
-  - [x] `npm test` passe (33/33 tests, vérifié le 27/12/2026).
+  - [x] `npm test` passe (92/92 tests sur 6 fichiers, vérifié le 28/12/2026).
 
 ### Résultat attendu
 
@@ -587,8 +611,8 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
   spécialisés futurs pourront avoir des routes explicites si nécessaire.
 - [x] Un formulaire maître / détail fonctionne avec `FormArray` et une sauvegarde transactionnelle.
 - [x] Compléter la couverture des tests du core, notamment les erreurs d’action et le parcours de modification.
-- [x] Les tests frontend actuels passent (`npm test` : 33/33, vérifié le
-  27/12/2026).
+- [x] Les tests frontend actuels passent (`npm test` : 92/92 sur 6 fichiers,
+  vérifié le 28/12/2026).
 - [x] Le build frontend (`npm run build`) passe après le nettoyage.
 - [x] Les routes et endpoints anciens encore utiles ont été retirés du
   frontend et du backend.
@@ -602,7 +626,9 @@ Le core est protégé par des tests. Un bug dans un composant partagé est déte
 - [ ] recettes et onglets d’écrans spéciaux ;
 - [ ] pont `toJson()` avec les JSP ;
 - [ ] compatibilité des anciennes URLs ;
-- [ ] métadonnées complètes venant du backend ;
+- [x] métadonnées complètes venant du backend (livrées le 28/12/2026 :
+  `GET /api/v1/apj/metadata`, capacités/actions filtrées par rôle, fusion avec
+  les surcharges frontend ; voir `docs/FRONTEND.md`) ;
 - [ ] permissions fines par champ ;
 - [ ] actions en masse, export, traduction, cache avancé.
 
@@ -610,21 +636,22 @@ Ces points restent en Priorité 3.
 
 ---
 
-## Après le moteur — écrans métier restant à ajouter
+## Après le moteur — écrans métier
 
-Le moteur générique est prêt à les porter ; le suivi détaillé est dans
-[`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md),
-qui précise notamment l’architecture Option B de l’écran Acte dédié (écran
-spécifique composant les briques génériques, sans framework de schéma dynamique
-dans le core). En résumé :
+Le moteur générique porte les écrans standards ; le suivi détaillé est dans
+[`frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md)
+(architecture Option B de l’écran Acte dédié, sans framework de schéma
+dynamique dans le core). État au 28/12/2026 :
 
-- [ ] `ResourceMeta` et écrans pour `sexes`, `types-actes`,
-  `types-actes-champs`, `types-actes-necessaires`, `personnes`, `residences`
-  et `mariages` (les ressources backend et les types TypeScript existent) ;
-- [ ] saisie d'acte dynamique pilotée par `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
+- [x] Surcharges `ResourceSurcharge` et écrans génériques pour `communes`,
+  `fokontany`, `logements`, `actes`, `acte-personne`, `personnes`,
+  `residences`, `mariages`, `sexes`, `types-actes`, `types-actes-champs` et
+  `types-actes-necessaires`, enregistrées dans `APJ_RESOURCES` ;
+- [x] saisie d'acte dynamique pilotée par `TYPE_ACTE`, `TYPE_ACTE_CHAMP` et
   `TYPE_ACTE_NECESSAIRE`, avec les actions `valider` / `annuler` ;
-- [ ] fiche/affichage des `points` et création géographique avec Leaflet
-  (prérequis : contrat d'écriture `geojson` pour Commune/Fokontany) ;
-- [ ] écran du tableau de bord consommant `GET /api/v1/apj/dashboard` ;
-- [ ] parcours métier spécialisés (naissance, décès, mariage/divorce,
-  déménagement, CIN, certification/légalisation).
+- [x] fiche/affichage des `points` et création géographique avec Leaflet
+  (y compris l'écriture `points` pour Commune/Fokontany) ;
+- [x] écran du tableau de bord consommant `GET /api/v1/apj/dashboard` ;
+- [ ] recette métier complète avec backend connecté et parcours spécialisés
+  restants (voir `docs/recette.md` et l'Étape 6 de
+  `frontend/todo-frontend-projet.md`).

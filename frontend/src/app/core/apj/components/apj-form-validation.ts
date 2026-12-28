@@ -6,11 +6,14 @@ const DATE_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 export function validateursChamp(meta: ChampMeta, vue: ChampVue): ValidatorFn[] {
   const rules = meta.validations ?? [];
   const validators: ValidatorFn[] = [];
-  if (vue.required ?? rules.some((rule) => rule.type === 'required')) {
+  if (vue.required ?? meta.required ?? rules.some((rule) => rule.type === 'required')) {
     validators.push(Validators.required);
   }
   if (meta.type === 'date') {
     validators.push(validateurDateIso);
+  }
+  if (typeof meta.maxLength === 'number' && meta.maxLength > 0) {
+    validators.push(Validators.maxLength(meta.maxLength));
   }
   for (const rule of rules) {
     switch (rule.type) {
@@ -66,14 +69,23 @@ export function erreursChamp(meta: ChampMeta, control: AbstractControl): string[
   if (meta.type === 'date' && control.hasError('dateInvalide')) {
     result.push('Saisissez une date valide.');
   }
-  for (const rule of meta.validations ?? []) {
+  const rules = meta.validations ?? [];
+  for (const rule of rules) {
     if (control.hasError(cleErreur(rule.type))) result.push(rule.message);
   }
   if (
     control.hasError('required') &&
-    !meta.validations?.some((rule) => rule.type === 'required')
+    !rules.some((rule) => rule.type === 'required' && result.includes(rule.message))
   ) {
     result.push(`${meta.label} est obligatoire.`);
+  }
+  if (
+    control.hasError('maxlength') &&
+    typeof meta.maxLength === 'number' &&
+    meta.maxLength > 0 &&
+    !rules.some((rule) => rule.type === 'maxLength' && result.includes(rule.message))
+  ) {
+    result.push(`${meta.label} ne doit pas dépasser ${meta.maxLength} caractères.`);
   }
   const server = control.errors?.['server'];
   if (Array.isArray(server)) {
@@ -85,6 +97,7 @@ export function erreursChamp(meta: ChampMeta, control: AbstractControl): string[
 export function valeurInitialeChamp(meta: ChampMeta): unknown {
   if (meta.type === 'checkbox') return false;
   if (meta.type === 'number' || meta.type === 'file') return null;
+  if (meta.type === 'geoPoints') return [];
   if (meta.type === 'date') return '';
   return '';
 }

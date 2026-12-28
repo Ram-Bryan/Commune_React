@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild
 import { Subscription, catchError, of } from 'rxjs';
 import { ApiProblem } from '../../api/api.models';
 import { apiProblemMessage } from '../../api/api-error';
-import { ChampVue, ResourceMeta } from '../models';
+import { ChampMeta, ChampVue, ResourceMeta } from '../models';
 import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { formulaireValeurs } from './apj-field-mapping';
 import { ApjFormulaireComponent } from './apj-formulaire.component';
@@ -42,15 +42,16 @@ const POINTS_VIDES: readonly MapPoint[] = [];
         [libelleAction]="
           id ? 'Enregistrer les modifications' : (definition.submitLabel ?? 'Enregistrer')
         "
+        [modeEdition]="modeEdition"
         (enregistrer)="enregistrer($event)"
         (annuler)="annuler.emit()"
         (valeursChange)="valeursChange($event)"
       />
-      @if (resource.name === 'logements') {
-        <section class="map-section" aria-label="Position du logement">
+      @if (aMarqueur) {
+        <section class="map-section" aria-label="Position géographique">
           <h2>Position géographique</h2>
           <apj-map
-            [label]="'Sélectionner la position du logement'"
+            [label]="'Sélectionner la position'"
             [polygons]="polygonesContexte()"
             [marker]="markerLogement"
             [markerEditable]="true"
@@ -72,7 +73,7 @@ const POINTS_VIDES: readonly MapPoint[] = [];
             [polygons]="polygonesContexte()"
             [polygonEditable]="true"
             [polygonPoints]="pointsEditeur"
-            [fitPolygonsOnly]="resource.name === 'fokontany'"
+            [fitPolygonsOnly]="contexteParent"
             (polygonChange)="changerPoints($event)"
           />
           <p class="map-help">
@@ -168,13 +169,17 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   private ressourceChampsMemo: ResourceMeta<T> | null = null;
   private modeEditionMemo = false;
   private subscriptionReference?: Subscription;
-  private subscriptionCommunes?: Subscription;
+  private subscriptionToutesReferences?: Subscription;
   private referenceChargee: string | null = null;
 
   constructor(
     private readonly resources: ApjResourceService,
     private readonly metadata: ApjMetaService,
   ) {}
+
+  get modeEdition(): boolean {
+    return Boolean(this.id);
+  }
 
   get definition() {
     const definition = this.resource.pages.insert;
@@ -212,8 +217,12 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     return this.valeursFormulaire;
   }
 
+  get aMarqueur(): boolean {
+    return this.champEcrivable('longitude') && this.champEcrivable('latitude');
+  }
+
   get markerLogement(): MapPoint | null {
-    if (this.resource.name !== 'logements') return null;
+    if (!this.aMarqueur) return null;
     const longitude = Number(this.valeursFormulaire['longitude']);
     const latitude = Number(this.valeursFormulaire['latitude']);
     if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null;
@@ -222,7 +231,12 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   }
 
   get editeurPolygone(): boolean {
-    return this.resource.name === 'communes' || this.resource.name === 'fokontany';
+    const champ = this.champGeometrie();
+    return champ?.type === 'geoPoints' && champ.writable === true;
+  }
+
+  get contexteParent(): boolean {
+    return this.champParentGeo() !== undefined;
   }
 
   get pointsEditeur(): readonly MapPoint[] {
@@ -253,8 +267,8 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     this.state.reinitialiser();
     this.valeursFormulaire = {};
     this.annulerReferences();
-    if (this.resource?.name === 'communes') {
-      this.chargerToutesLesCommunes();
+    if (this.editeurPolygone && !this.champParentGeo()) {
+      this.chargerToutesLesReferences();
     }
     if (this.resource && this.id) {
       this.state.executer(
@@ -290,26 +304,42 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   private annulerReferences(): void {
     this.subscriptionReference?.unsubscribe();
     this.subscriptionReference = undefined;
-    this.subscriptionCommunes?.unsubscribe();
-    this.subscriptionCommunes = undefined;
+    this.subscriptionToutesReferences?.unsubscribe();
+    this.subscriptionToutesReferences = undefined;
     this.referenceChargee = null;
     this.polygonesContexte.set([]);
   }
 
-  private actualiserReference(): void {
-    let nomRessource: string;
-    let cle: string;
-    if (this.resource?.name === 'logements') {
-      const id = this.identifiantTexte(this.valeursFormulaire['idfokontany']);
-      nomRessource = 'fokontany';
-      cle = id ? `${nomRessource}:${id}` : '';
-    } else if (this.resource?.name === 'fokontany') {
-      const id = this.identifiantTexte(this.valeursFormulaire['idcommune']);
-      nomRessource = 'communes';
-      cle = id ? `${nomRessource}:${id}` : '';
-    } else {
-      return;
+  private champEcrivable(nom: string): boolean {
+    return this.resource.fields.some(
+      (champ) => champ.name === nom && champ.writable === true,
+    );
+  }
+
+  private champGeometrie(): ChampMeta | undefined {
+    return this.resource.fields.find((champ) => champ.type === 'geoPoints');
+  }
+
+  private champParentGeo(): ChampMeta | undefined {
+    if (!this.editeurPolygone && !this.aMarqueur) return undefined;
+    for (const vue of this.champs) {
+      const meta = this.resource.fields.find((champ) => champ.name === vue.name);
+      if (!meta?.lookup) continue;
+      const cible = this.metadata.trouver(meta.lookup.resource);
+      if (cible?.fields.some((champ) => champ.type === 'geoPoints' && champ.readable === true)) {
+        return meta;
+      }
     }
+    return undefined;
+  }
+
+  private actualiserReference(): void {
+    if (!this.editeurPolygone && !this.aMarqueur) return;
+    const champParent = this.champParentGeo();
+    if (!champParent?.lookup) return;
+    const nomRessource = champParent.lookup.resource;
+    const id = this.identifiantTexte(this.valeursFormulaire[champParent.name]);
+    const cle = id ? `${nomRessource}:${id}` : '';
 
     if (!cle) {
       this.subscriptionReference?.unsubscribe();
@@ -325,24 +355,23 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
     this.polygonesContexte.set([]);
     const meta = this.metadata.trouver(nomRessource);
     if (!meta) return;
-    const id = cle.slice(nomRessource.length + 1);
     this.subscriptionReference = this.resources.obtenir(meta, id).pipe(
       catchError(() => of(null)),
     ).subscribe((row) => {
       if (this.referenceChargee !== cle || !row) return;
-      this.polygonesContexte.set([this.polygoneDepuis(row, nomRessource)]);
+      this.polygonesContexte.set([this.polygoneDepuis(row, meta.label)]);
     });
   }
 
-  private chargerToutesLesCommunes(): void {
-    this.subscriptionCommunes?.unsubscribe();
-    const meta = this.metadata.trouver('communes');
+  private chargerToutesLesReferences(): void {
+    this.subscriptionToutesReferences?.unsubscribe();
+    const meta = this.metadata.trouver(this.resource.name);
     if (!meta) return;
-    this.subscriptionCommunes = this.resources.rechercherTout(meta).pipe(
+    this.subscriptionToutesReferences = this.resources.rechercherTout(meta).pipe(
       catchError(() => of([])),
-    ).subscribe((communes) => {
+    ).subscribe((lignes) => {
       this.polygonesContexte.set(
-        communes.map((commune) => this.polygoneDepuis(commune, 'communes')),
+        lignes.map((ligne) => this.polygoneDepuis(ligne, meta.label)),
       );
     });
   }

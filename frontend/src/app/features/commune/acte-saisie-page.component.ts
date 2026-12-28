@@ -11,7 +11,6 @@ import { ActeDto } from './models';
 import { TypeActeDto } from './models/type-acte.model';
 import { TypeActeChampDto } from './models/type-acte-champ.model';
 import { TypeActeNecessaireDto } from './models/type-acte-necessaire.model';
-import { acteMeta } from './acte.meta';
 import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config';
 
 @Component({
@@ -107,10 +106,11 @@ export class ActeSaisiePageComponent implements OnDestroy {
   private readonly resources = inject(ApjResourceService);
   private readonly metadata = inject(ApjMetaService);
 
+  private readonly acteBase = this.metadata.obtenir<ActeDto>('actes');
   readonly id = this.route.snapshot.paramMap.get('id');
   readonly chargement = signal(false);
   readonly erreur = signal('');
-  meta: ResourceMeta<ActeDto> = acteMeta;
+  meta: ResourceMeta<ActeDto> = this.acteBase;
   typeSelectionne: TypeActeDto | null = null;
   actesNecessaires: string[] = [];
   private signatureChargee = '';
@@ -132,7 +132,7 @@ export class ActeSaisiePageComponent implements OnDestroy {
       this.signatureChargee = '';
       this.typeSelectionne = null;
       this.actesNecessaires = [];
-      this.meta = acteMeta;
+      this.meta = this.acteBase;
       this.chargement.set(false);
       this.erreur.set('');
       return;
@@ -170,13 +170,13 @@ export class ActeSaisiePageComponent implements OnDestroy {
           this.signatureChargee = '';
           this.typeSelectionne = null;
           this.actesNecessaires = [];
-          this.meta = acteMeta;
+          this.meta = this.acteBase;
           this.erreur.set(`Type d’acte introuvable : ${idType}.`);
           this.chargement.set(false);
           return;
         }
         this.typeSelectionne = type;
-        this.meta = construireMetaActeSaisie(champsConfigures, type);
+        this.meta = construireMetaActeSaisie(this.acteBase, champsConfigures, type);
         this.actesNecessaires = necessairesConfigures.map((item) => {
           const idRequis = item.idtyperequis;
           return tousTypes.find((candidat) => candidat.id === idRequis)?.nom ?? idRequis;

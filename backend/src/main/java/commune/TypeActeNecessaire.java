@@ -20,14 +20,16 @@ public class TypeActeNecessaire extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 30,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "types-actes")
     private String idtypemere;
 
     @ApjChamp(
             ecriture = true,
             obligatoire = true,
             longueurMax = 30,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "types-actes")
     private String idtyperequis;
 
     public TypeActeNecessaire() throws Exception {

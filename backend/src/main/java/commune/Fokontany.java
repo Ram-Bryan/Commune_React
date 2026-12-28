@@ -18,7 +18,8 @@ public class Fokontany extends ClassMAPTable {
             ecriture = true,
             obligatoire = true,
             longueurMax = 255,
-            filtre = TypeFiltre.SELECT)
+            filtre = TypeFiltre.SELECT,
+            lookup = "communes")
     private String idcommune;
 
     @ApjChamp(

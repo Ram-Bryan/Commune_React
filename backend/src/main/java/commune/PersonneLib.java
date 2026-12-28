@@ -18,7 +18,7 @@ public class PersonneLib extends Personne {
     @ApjChamp
     private String statutlib;
 
-    @ApjChamp
+    @ApjChamp(lookup = "logements")
     private String idlogement;
 
     @ApjChamp
@@ -30,13 +30,13 @@ public class PersonneLib extends Personne {
     @ApjChamp
     private double latitude;
 
-    @ApjChamp
+    @ApjChamp(lookup = "fokontany")
     private String idfokontany;
 
     @ApjChamp
     private String fokontanylib;
 
-    @ApjChamp
+    @ApjChamp(lookup = "communes")
     private String idcommune;
 
     @ApjChamp

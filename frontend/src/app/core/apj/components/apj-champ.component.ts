@@ -8,6 +8,8 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
     @if (visible) {
       @if (champ.type === 'hidden') {
         <input type="hidden" [value]="texteValeur" (input)="emettreValeur($event)" />
+      } @else if (champ.type === 'geoPoints') {
+        <!-- Les points géographiques sont édités par la carte dédiée. -->
       } @else {
         <label class="field">
           <span>{{ vue?.label ?? champ.label }}@if (obligatoire) { <span class="required">*</span> }</span>
@@ -136,11 +138,7 @@ export class ApjChampComponent {
   }
 
   get obligatoire(): boolean {
-    return (
-      this.vue?.required ??
-      this.champ.validations?.some((rule) => rule.type === 'required') ??
-      false
-    );
+    return this.vue?.required ?? this.champ.required ?? false;
   }
 
   get desactive(): boolean {
@@ -164,6 +162,9 @@ export class ApjChampComponent {
   }
 
   get maxLength(): number | null {
+    if (typeof this.champ.maxLength === 'number' && this.champ.maxLength > 0) {
+      return this.champ.maxLength;
+    }
     return this.valeurNumerique('maxLength');
   }
 

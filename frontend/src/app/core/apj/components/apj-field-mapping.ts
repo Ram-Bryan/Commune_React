@@ -33,8 +33,7 @@ export function champsDuMeta<T extends object>(
       label: champ.label ?? meta.label,
       type: meta.type,
       placeholder: meta.placeholder,
-      required:
-        champ.required ?? meta.validations?.some((rule) => rule.type === 'required') ?? false,
+      required: champ.required ?? meta.required ?? false,
       readonly: champ.readonly ?? champ.disabled ?? false,
       options: meta.options,
       lookup: meta.lookup,
@@ -153,12 +152,12 @@ export function formulaireValeurs<T extends object>(
   champs: readonly ChampVue[],
 ): Record<string, unknown> {
   if (!row) return {};
-  return Object.fromEntries(
-    champs.map((champ) => {
-      const value: unknown = Reflect.get(row, champ.name);
-      return [champ.name, value ?? null];
-    }),
-  );
+  const valeurs: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+  for (const champ of champs) {
+    const value: unknown = Reflect.get(row, champ.name);
+    valeurs[champ.name] = value ?? null;
+  }
+  return valeurs;
 }
 
 export function metaDuChamp<T extends object>(resource: ResourceMeta<T>, name: string): ChampMeta {

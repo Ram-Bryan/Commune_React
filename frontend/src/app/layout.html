@@ -36,7 +36,7 @@
     </header>
     <nav id="communeNavigation" class="sidebar-submenu-panel" aria-label="Navigation principale">
       <div class="sidebar-menu-root">
-        @for (groupe of menuGroupes; track groupe.label) {
+        @for (groupe of menuGroupes(); track groupe.label) {
           <section
             class="menu-group"
             [class.menu-group-ungrouped]="groupe.label === 'Tableau de bord'"
