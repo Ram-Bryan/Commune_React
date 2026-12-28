@@ -60,6 +60,10 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
     label: 'Tableau de bord',
     items: [{ label: 'Tableau de bord', href: '/dashboard' }],
   },
+  {
+    label: 'Préférences',
+    items: [{ label: 'Apparence', href: '/apparence' }],
+  },
 ];
 
 /** Construit les entrées affichables à partir du registre des ressources APJ. */

@@ -55,7 +55,7 @@ import { ApjLookupComponent } from './apj-lookup.component';
       .field-errors {
         margin: 0.35rem 0 0;
         padding-left: 1.2rem;
-        color: #991b1b;
+        color: var(--danger);
         font-size: 0.9rem;
       }
     `,

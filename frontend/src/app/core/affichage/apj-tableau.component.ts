@@ -122,7 +122,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         padding: 0.4rem 0.5rem;
         border: 1px solid var(--line);
         border-radius: 0.4rem;
-        background: white;
+        background: var(--surface);
       }
       .table-scroll {
         overflow-x: auto;
@@ -196,7 +196,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         padding: 6px 10px;
         border: 1px solid var(--line);
         border-radius: 4px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
         font: inherit;
         font-size: 12px;

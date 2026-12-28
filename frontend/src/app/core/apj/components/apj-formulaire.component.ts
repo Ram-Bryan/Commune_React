@@ -64,7 +64,7 @@ import { erreursChamp } from './apj-form-validation';
         position: sticky;
         bottom: 0;
         z-index: 5;
-        background: var(--surface, #fff);
+        background: var(--surface);
         padding-bottom: 4px;
       }
       button {
@@ -74,14 +74,14 @@ import { erreursChamp } from './apj-form-validation';
         border: 1px solid transparent;
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
       }
       .secondary {
         border-color: var(--line);
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
       }
       button:disabled {

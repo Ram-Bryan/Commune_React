@@ -7,7 +7,7 @@ body {
   min-width: 320px;
   background: var(--paper);
   color: var(--ink);
-  font-family: "IBM Plex Sans", "Aptos", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-family);
 }
 
 :root {
@@ -16,16 +16,30 @@ body {
   --line: #c5c5d4;
   --paper: #fbf8ff;
   --surface: #fff;
-  --forest: #00227d;
-  --forest-dark: #1e3a9a;
-  --gold: #fdc425;
-  --gold-ink: #3f2e00;
+  --primary: #00227d;
+  --primary-hover: #001e6e;
+  --primary-border: #001b63;
+  --primary-contrast: #fff;
+  --primary-hover-contrast: #fff;
+  --accent: #fdc425;
+  --accent-contrast: #171717;
+  --forest: var(--primary);
+  --forest-dark: var(--primary-hover);
+  --gold: var(--accent);
+  --gold-ink: var(--accent-contrast);
   --danger: #ba1a1a;
+  --danger-contrast: #fff;
+  --danger-border: #d6bdb8;
+  --danger-surface: #fff8f6;
+  --danger-ink: #a63c35;
+  --danger-hover-surface: #fff1ee;
+  --danger-login-surface: #ffdad6;
+  --danger-login-ink: #93000a;
   --surface-low: #f4f2fb;
   --outline: #757684;
   --outline-variant: #c5c5d4;
-  --font-display: "Space Grotesk", "IBM Plex Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-family: Arial, Helvetica, sans-serif;
+  --font-display: var(--font-family);
 }
 
 h1,

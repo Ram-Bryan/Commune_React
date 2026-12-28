@@ -78,7 +78,7 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         padding: 0.55rem 0.7rem;
         border: 1px solid var(--line);
         border-radius: 4px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
       }
       input {
@@ -97,7 +97,7 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         padding: 0.25rem;
         border: 1px solid var(--line);
         border-radius: 4px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         box-shadow: none;
         outline: 1px solid var(--line);
       }
@@ -112,11 +112,11 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         background: var(--surface-low);
       }
       .error {
-        color: #991b1b;
+        color: var(--danger);
       }
       .required {
         margin-left: 0.25rem;
-        color: #a63c35;
+        color: var(--danger-ink);
       }
     `,
   ],

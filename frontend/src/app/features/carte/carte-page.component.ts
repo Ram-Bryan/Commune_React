@@ -118,7 +118,7 @@ import { ApiProblem } from '../../core/api/api.models';
       }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
         letter-spacing: 0;
@@ -128,20 +128,20 @@ import { ApiProblem } from '../../core/api/api.models';
         padding: 0;
         border: 0;
         border-radius: 0;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .subtitle {
         margin: 6px 0 0;
         color: var(--muted);
       }
-      .error { color: #991b1b; }
+      .error { color: var(--danger); }
       .secondary {
         min-height: 38px;
         padding: 8px 14px;
         border: 1px solid var(--forest);
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
@@ -183,7 +183,7 @@ import { ApiProblem } from '../../core/api/api.models';
       }
       h2 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 22px;
         line-height: 28px;
       }
@@ -233,7 +233,7 @@ import { ApiProblem } from '../../core/api/api.models';
       .context-item small,
       .logement-list small {
         color: var(--muted);
-        font-family: "IBM Plex Mono", monospace;
+        font-family: var(--font-family);
         font-size: 11px;
       }
       .logement-list li {

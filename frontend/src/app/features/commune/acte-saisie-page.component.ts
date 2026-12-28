@@ -60,7 +60,7 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
       }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
       }

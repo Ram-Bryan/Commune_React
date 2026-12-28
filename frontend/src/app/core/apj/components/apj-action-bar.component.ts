@@ -36,17 +36,17 @@ import { ApjActionService } from '../services';
         border: 1px solid transparent;
         border-radius: 5px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         cursor: pointer;
       }
       .danger {
-        background: #b91c1c;
-        color: #fff;
+        background: var(--danger);
+        color: var(--danger-contrast);
       }
       [role='alert'] {
         flex-basis: 100%;
         margin: 0.25rem 0;
-        color: #991b1b;
+        color: var(--danger);
       }
     `,
   ],

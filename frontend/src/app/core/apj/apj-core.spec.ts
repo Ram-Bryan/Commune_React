@@ -1091,6 +1091,7 @@ describe('APJ core', () => {
       'Personnes et familles',
       'Référentiels',
       'Tableau de bord',
+      'Préférences',
     ]);
     const menu = construireMenuGroupes(metadata);
     expect(menu.map((groupe) => groupe.label)).toEqual([
@@ -1099,6 +1100,7 @@ describe('APJ core', () => {
       'Personnes et familles',
       'Référentiels',
       'Tableau de bord',
+      'Préférences',
     ]);
     expect(menu[0].items).toEqual([
       { label: 'Carte géographique', link: '/carte' },
@@ -1112,6 +1114,9 @@ describe('APJ core', () => {
     ]);
     expect(menu[4].items).toEqual([
       { label: 'Tableau de bord', link: '/dashboard' },
+    ]);
+    expect(menu[5].items).toEqual([
+      { label: 'Apparence', link: '/apparence' },
     ]);
   });
 

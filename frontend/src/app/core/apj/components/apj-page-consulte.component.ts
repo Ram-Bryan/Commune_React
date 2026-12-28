@@ -114,7 +114,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
       }
       .heading h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
       }
@@ -122,7 +122,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         padding: 10px 16px;
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         font-size: 13px;
         font-weight: 600;
       }
@@ -131,7 +131,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         padding: 22px 24px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .detail-list {
         margin-top: 24px;
@@ -163,7 +163,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         margin-top: 18px;
       }
       .error {
-        color: #991b1b;
+        color: var(--danger);
       }
     `,
   ],

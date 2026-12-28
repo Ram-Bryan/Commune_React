@@ -100,7 +100,7 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
         padding: 8px 12px;
         border: 1px solid var(--line);
         border-radius: 4px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
         font-size: 13px;
         font-weight: 400;

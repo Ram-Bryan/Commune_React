@@ -7,6 +7,7 @@ import { LayoutComponent } from './layout.component';
 import { CartePageComponent } from './features/carte/carte-page.component';
 import { DashboardPageComponent } from './features/dashboard/dashboard-page.component';
 import { ActeSaisiePageComponent } from './features/commune/acte-saisie-page.component';
+import { AppearancePageComponent } from './features/appearance/appearance-page.component';
 
 function redirectionAccueil(): string {
   return '/dashboard';
@@ -27,6 +28,11 @@ export const routes: Routes = [
       {
         path: 'carte',
         component: CartePageComponent,
+        canActivate: [authGuard],
+      },
+      {
+        path: 'apparence',
+        component: AppearancePageComponent,
         canActivate: [authGuard],
       },
       {

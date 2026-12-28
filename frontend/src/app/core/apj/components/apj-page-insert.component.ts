@@ -74,7 +74,7 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
       }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
         letter-spacing: 0;
@@ -85,7 +85,7 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
         padding: 18px 22px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .map-section {
         margin-top: 18px;
@@ -96,7 +96,7 @@ const EMPTY_SERVER_ERRORS: Readonly<Record<string, readonly string[]>> = {};
         font-size: 18px;
       }
       .error {
-        color: #991b1b;
+        color: var(--danger);
       }
     `,
   ],

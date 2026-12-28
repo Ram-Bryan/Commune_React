@@ -105,14 +105,17 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
     for (const layer of this.layers) this.map.removeLayer(layer);
     this.layers = [];
     this.markerLayer = null;
+    const styles = getComputedStyle(this.mapElement.nativeElement);
+    const primary = styles.getPropertyValue('--primary').trim();
+    const accent = styles.getPropertyValue('--accent').trim();
 
     for (const polygon of this.polygons) {
       const coordinates = this.coordinates(polygon.points);
       if (coordinates.length < 3) continue;
       const layer = L.polygon(coordinates, {
-        color: '#00227d',
+        color: primary,
         weight: 2,
-        fillColor: '#DDE1FF',
+        fillColor: primary,
         fillOpacity: 0.25,
       }).bindTooltip(polygon.label);
       layer.on('click', () => this.polygonClick.emit(polygon));
@@ -125,8 +128,8 @@ export class ApjMapComponent implements AfterViewInit, OnChanges {
       if (!position) continue;
       const layer = L.circleMarker(position, {
         radius: 7,
-        color: '#00227d',
-        fillColor: '#fdc425',
+        color: primary,
+        fillColor: accent,
         fillOpacity: 1,
         weight: 2,
       });

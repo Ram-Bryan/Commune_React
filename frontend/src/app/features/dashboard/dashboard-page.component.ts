@@ -195,7 +195,7 @@ import { DashboardService } from './dashboard.service';
       .heading { margin: 0 0 16px; }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
       }
@@ -204,7 +204,7 @@ import { DashboardService } from './dashboard.service';
         padding: 16px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .filters {
         display: flex;
@@ -221,7 +221,7 @@ import { DashboardService } from './dashboard.service';
         border: 1px solid var(--line);
         border-radius: 4px;
         font: inherit;
-        background: #fff;
+        background: var(--surface);
         color: var(--ink);
         font-size: 13px;
       }
@@ -231,14 +231,14 @@ import { DashboardService } from './dashboard.service';
         border: 1px solid transparent;
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         font: inherit;
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
       }
       button:disabled { opacity: 0.6; cursor: wait; }
-      .field-error, .error { color: #991b1b; }
+      .field-error, .error { color: var(--danger); }
       .field-error { max-width: 250px; font-weight: 400; }
       .status, .empty { margin: 22px 0 0; color: var(--muted); }
       .error { margin-top: 20px; }
@@ -259,7 +259,7 @@ import { DashboardService } from './dashboard.service';
       }
       .kpi span { color: var(--muted); font-weight: 600; }
       .kpi strong {
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 32px;
         line-height: 38px;
         font-variant-numeric: tabular-nums;
@@ -309,7 +309,7 @@ import { DashboardService } from './dashboard.service';
       .chart-value,
       .chart-date {
         color: var(--muted);
-        font-family: "IBM Plex Mono", monospace;
+        font-family: var(--font-family);
         font-size: 10px;
         white-space: nowrap;
       }

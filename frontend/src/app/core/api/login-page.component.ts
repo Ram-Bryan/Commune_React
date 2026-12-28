@@ -75,14 +75,14 @@ import { AuthService } from './auth.service';
       justify-content: space-between;
       padding: 32px;
       background: var(--forest);
-      color: #fff;
+      color: var(--primary-contrast);
     }
     .intro::before,
     .intro::after {
       position: absolute;
       width: 420px;
       height: 420px;
-      border: 1px solid rgba(255,255,255,.12);
+      border: 1px solid color-mix(in srgb, var(--primary-contrast) 12%, transparent);
       border-radius: 50%;
       content: "";
       pointer-events: none;
@@ -115,7 +115,7 @@ import { AuthService } from './auth.service';
     }
     .brand span:last-child { display: grid; gap: 2px; }
     .brand strong { font-size: 16px; }
-    .brand small, .intro-footer { color: #dce4ff; font-size: 11px; }
+    .brand small, .intro-footer { color: var(--primary-contrast); font-size: 11px; }
     .intro-copy {
       position: relative;
       z-index: 1;
@@ -133,17 +133,17 @@ import { AuthService } from './auth.service';
     }
     h2 {
       margin: 12px 0;
-      font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+      font-family: var(--font-display);
       font-size: 36px;
       line-height: 1.2;
     }
-    .intro-copy p { color: #dce4ff; line-height: 1.6; }
+    .intro-copy p { color: var(--primary-contrast); line-height: 1.6; }
     .intro-copy ul {
       display: grid;
       gap: 16px;
       margin: 24px 0 0;
       padding: 20px 0 0;
-      border-top: 1px solid rgba(255,255,255,.2);
+      border-top: 1px solid color-mix(in srgb, var(--primary-contrast) 20%, transparent);
       list-style: none;
       font-size: 13px;
     }
@@ -162,7 +162,7 @@ import { AuthService } from './auth.service';
     }
     h1 {
       margin: 0;
-      font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+      font-family: var(--font-display);
       font-size: 28px;
       line-height: 34px;
     }
@@ -188,7 +188,7 @@ import { AuthService } from './auth.service';
       border: 1px solid var(--forest);
       border-radius: 4px;
       background: var(--forest);
-      color: #fff;
+      color: var(--primary-contrast);
       font: inherit;
       font-size: 13px;
       font-weight: 600;
@@ -198,10 +198,10 @@ import { AuthService } from './auth.service';
     .login-error {
       margin: 0;
       padding: 10px 12px;
-      border: 1px solid #ba1a1a;
+      border: 1px solid var(--danger);
       border-radius: 4px;
-      background: #ffdad6;
-      color: #93000a;
+      background: var(--danger-login-surface);
+      color: var(--danger-login-ink);
       font-size: 12px;
     }
     .login-card footer {

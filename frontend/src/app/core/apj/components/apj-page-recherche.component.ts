@@ -47,7 +47,7 @@ import {
   styles: [
     `
       .error {
-        color: #991b1b;
+        color: var(--danger);
       }
     `,
   ],

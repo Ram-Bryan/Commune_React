@@ -19,7 +19,7 @@ import { Component, Input } from '@angular/core';
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: rgb(253 196 37 / 22%);
+        background: color-mix(in srgb, var(--accent) 22%, transparent);
       }
 
       .loading-bar::after {

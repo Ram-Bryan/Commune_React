@@ -87,7 +87,7 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         padding: 8px 12px;
         border: 1px solid var(--line);
         border-radius: 4px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
         font-size: 13px;
       }
@@ -113,19 +113,19 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         border: 1px solid var(--forest);
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
       }
       .secondary {
         border-color: var(--line);
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
       }
       button:hover {
         background: var(--forest-dark);
-        color: white;
+        color: var(--primary-hover-contrast);
       }
       .secondary:hover {
         background: var(--surface-low);

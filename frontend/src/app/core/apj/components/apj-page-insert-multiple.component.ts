@@ -156,7 +156,7 @@ import {
       }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
         letter-spacing: 0;
@@ -166,7 +166,7 @@ import {
         padding: 24px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .detail-heading,
       .actions {
@@ -179,7 +179,7 @@ import {
       }
       .detail-heading > button {
         border-color: var(--line);
-        background: #fff;
+        background: var(--surface);
         color: var(--forest);
       }
       .detail-heading > button span {
@@ -227,15 +227,15 @@ import {
         padding: 0;
         display: grid;
         place-items: center;
-        border: 1px solid #d6bdb8;
+        border: 1px solid var(--danger-border);
         border-radius: 4px;
-        background: #fff8f6;
-        color: #a63c35;
+        background: var(--danger-surface);
+        color: var(--danger-ink);
         font-size: 18px;
       }
       .delete-detail:not(:disabled):hover {
-        border-color: #a63c35;
-        background: #fff1ee;
+        border-color: var(--danger-ink);
+        background: var(--danger-hover-surface);
       }
       .form-grid {
         display: grid;
@@ -259,7 +259,7 @@ import {
         border: 1px solid transparent;
         border-radius: 4px;
         background: var(--forest);
-        color: #fff;
+        color: var(--primary-contrast);
         cursor: pointer;
       }
       button:disabled {
@@ -268,12 +268,12 @@ import {
       }
       .secondary {
         border-color: var(--line);
-        background: var(--surface, #fff);
+        background: var(--surface);
         color: var(--ink);
       }
       .field-errors,
       .error {
-        color: #991b1b;
+        color: var(--danger);
       }
       @media (max-width: 760px) {
         .form-grid,

@@ -28,6 +28,7 @@ export class LayoutComponent {
     'Personnes et familles': true,
     Référentiels: false,
     'Tableau de bord': true,
+    Préférences: true,
   });
 
   constructor() {
@@ -76,12 +77,16 @@ export class LayoutComponent {
     if (chemin === '/carte' || chemin.startsWith('/carte/')) {
       return 'Carte géographique';
     }
+    if (chemin === '/apparence' || chemin.startsWith('/apparence/')) {
+      return 'Apparence';
+    }
     return null;
   }
 
   get breadcrumbGroup(): string | null {
     const chemin = this.router.url.split(/[?#]/)[0];
     if (chemin === '/carte' || chemin.startsWith('/carte/')) return 'Géographie';
+    if (chemin === '/apparence' || chemin.startsWith('/apparence/')) return 'Préférences';
     const nom = this.nomRessource;
     if (!nom || nom === 'erreur') return null;
     const lien = `/apj/${encodeURIComponent(nom)}`;

@@ -75,7 +75,7 @@ import { ActionMeta } from '../apj/models';
       }
       h1 {
         margin: 0;
-        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-family: var(--font-display);
         font-size: 28px;
         line-height: 34px;
       }
@@ -88,7 +88,7 @@ import { ActionMeta } from '../apj/models';
         padding: 16px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: var(--surface, #fff);
+        background: var(--surface);
       }
       .page-card.table-card {
         padding: 0;
@@ -109,13 +109,14 @@ import { ActionMeta } from '../apj/models';
         padding: 10px 16px;
         border-radius: 4px;
         background: var(--forest);
-        color: white;
+        color: var(--primary-contrast);
         font-size: 13px;
         font-weight: 600;
         text-decoration: none;
       }
       .create-link:hover {
         background: var(--forest-dark);
+        color: var(--primary-hover-contrast);
       }
 
       @media (max-width: 640px) {

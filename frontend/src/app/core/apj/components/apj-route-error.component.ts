@@ -25,7 +25,7 @@ import { map } from 'rxjs';
         padding: 1.5rem;
       }
       [role='alert'] {
-        color: #991b1b;
+        color: var(--danger);
       }
     `,
   ],
