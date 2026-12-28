@@ -6,7 +6,7 @@
 > frontend propre. Le moteur est suivi dans
 > [`docs/refractor/todo-moteur.md`](../docs/refractor/todo-moteur.md) et le
 > backend dans [`docs/refractor/todo-serveur.md`](../docs/refractor/todo-serveur.md).
-> Vérifications de référence : `npm test` (43/43) et `npm run build` OK.
+> Vérifications récentes : `npm test` (53/53) et `npm run build` OK.
 > Le moteur couvre déjà les champs conditionnels (`visibleSi`), la validation
 > conditionnelle, le filtrage du payload (`champSoumis`), les helpers
 > maître/détail (`apj-master-detail.ts`), l'adaptateur d'endpoints et les
@@ -68,11 +68,12 @@ générique APJ, sans recréer de logique HTTP dans les pages :
   zones ou positions, et le formulaire Logement permet de cliquer/déplacer le
   marqueur. Le dessin/écriture des polygones Commune/Fokontany reste bloqué
   jusqu’à la validation d’un contrat d’écriture dédié côté backend.
-- **Tableau de bord incomplet** : les types et la coquille de route existent,
-  mais il n'y a encore ni service ni écran complet appelant
-  `GET /api/v1/apj/dashboard`.
-- **Tests** : les écrans dédiés (saisie Acte dynamique, carte mockée, tableau
-  de bord) restent à couvrir aux étapes suivantes.
+- **Tableau de bord (Étape 5 terminée)** : la période et l’ordre des communes
+  sont envoyés au service dédié, qui convertit les erreurs API en `ApiProblem`.
+  L’écran présente les totaux et les ventilations par jour, type et commune,
+  avec états chargement, vide et erreur.
+- **Tests** : le service et l’écran Tableau de bord ont des tests ciblés ;
+  les scénarios carte mockée et recette métier restent à couvrir.
 
 ---
 
@@ -220,25 +221,25 @@ formulaire dynamique au core (Option A différée jusqu'à un second besoin rée
 
 ## Étape 5 — Tableau de bord
 
-- [ ] Ajouter les types de la réponse `GET /api/v1/apj/dashboard` :
+- [x] Ajouter les types de la réponse `GET /api/v1/apj/dashboard` :
   `libelle` (nullable), `du`, `au`, `totalActes`, `totalMontant`,
   `montantMoyen`, `parJour` (`jour`, `nb`, `montant`), `parType`
   (`idtypeacte`, `libelle`, `nb`, `montant`), `parCommune` (`idcommune`,
   `communelib`, `libelle`, `nb`, `montant`).
-- [ ] Ajouter un service qui appelle `GET /api/v1/apj/dashboard` avec `du` et
+- [x] Ajouter un service qui appelle `GET /api/v1/apj/dashboard` avec `du` et
   `au` ISO obligatoires et `ordre` (`ASC`/`DESC`), en convertissant les erreurs
   en `ApiProblem` (400 avec erreurs `du`, `au`, `ordre`).
-- [ ] Créer la route protégée `/dashboard`, l'entrée de menu et le fil
+- [x] Créer la route protégée `/dashboard`, l'entrée de menu et le fil
   d'Ariane correspondants.
-- [ ] Construire l'écran : sélection de période, tri des communes, cartes des
+- [x] Construire l'écran : sélection de période, tri des communes, cartes des
   totaux (actes, montant, moyenne), détail par jour, par type et classement des
   communes, avec états chargement, vide et erreur.
-- [ ] Ajouter les tests du service et de l'écran.
+- [x] Ajouter les tests du service et de l'écran.
 
 ## Étape 6 — Tests et recette
 
-- [ ] Ajouter les tests frontend des nouveaux écrans (métadonnées, acte
-  dynamique, carte mockée, tableau de bord) et faire passer `npm test` et
+- [ ] Compléter les tests frontend des nouveaux écrans (métadonnées, acte
+  dynamique, carte mockée) et faire passer `npm test` et
   `npm run build`.
 - [ ] Rejouer les scénarios de [`docs/recette.md`](../docs/recette.md) avec le
   backend connecté, y compris les erreurs de validation et les liens entre
