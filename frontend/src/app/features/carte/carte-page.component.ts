@@ -30,6 +30,7 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
       </div>
     </header>
     @if (loading()) {
+      <p class="status" role="status">Chargement des données géographiques…</p>
     } @else if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
     } @else {
@@ -66,6 +67,7 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
                       type="button"
                       class="context-item"
                       [class.selected]="fokontanySelectionne()?.id === fokontany.id"
+                      [attr.aria-pressed]="fokontanySelectionne()?.id === fokontany.id ? 'true' : 'false'"
                       (click)="selectionnerFokontany(fokontany)"
                     >
                       <span>{{ fokontany.label }}</span>
@@ -112,7 +114,12 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
             <ul class="context-list commune-list">
               @for (commune of polygons(); track commune.id) {
                 <li class="context-row">
-                  <button type="button" class="context-item" (click)="selectionnerCommune(commune)">
+                  <button
+                    type="button"
+                    class="context-item"
+                    [attr.aria-pressed]="communeSelectionnee()?.id === commune.id ? 'true' : 'false'"
+                    (click)="selectionnerCommune(commune)"
+                  >
                     <span>{{ commune.label }}</span>
                     <small>{{ logementsDeCommune(commune.id).length }} log.</small>
                   </button>
@@ -134,7 +141,7 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
     `
       :host {
         display: block;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
       }
@@ -143,7 +150,7 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
         align-items: flex-start;
         justify-content: space-between;
         gap: 16px;
-        margin: 0 0 20px;
+        margin: 0 0 24px;
       }
       .heading-actions {
         display: grid;
@@ -155,17 +162,34 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 10px;
-        font-size: 12px;
+        gap: 8px;
+        font-size: 0.8125rem;
         font-weight: 600;
       }
-      .quick-links a,
-      .record-links a,
-      .section-heading > a {
-        color: var(--forest);
+      .quick-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--control-height);
+        padding: 0 12px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-row);
+        background: var(--surface);
+        color: var(--link);
         text-decoration: none;
       }
-      .quick-links a:hover,
+      .quick-links a:hover {
+        background: var(--surface-low);
+        text-decoration: none;
+      }
+      .record-links a,
+      .section-heading > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--control-height);
+        padding: 0 4px;
+        color: var(--link);
+        text-decoration: none;
+      }
       .record-links a:hover,
       .section-heading > a:hover {
         text-decoration: underline;
@@ -183,44 +207,56 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
-        letter-spacing: 0;
-      }
-      .page-card {
-        width: 100%;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: var(--surface);
+        font-size: 1.75rem;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
       }
       .subtitle {
-        margin: 6px 0 0;
+        margin: 8px 0 0;
         color: var(--muted);
+        font-size: 0.9375rem;
       }
-      .error { color: var(--danger); }
+      .status {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9375rem;
+      }
+      .error {
+        margin: 0;
+        padding: 14px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
+      }
       .secondary {
-        min-height: 38px;
-        padding: 8px 14px;
-        border: 1px solid var(--forest);
-        border-radius: 4px;
-        background: var(--forest);
+        min-height: var(--control-height);
+        padding: 0 18px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
-        font-size: 13px;
+        font-size: 0.9375rem;
         font-weight: 600;
         cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      .secondary:hover {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
       }
       .map-layout {
         display: grid;
-        grid-template-columns: minmax(0, 1.8fr) minmax(260px, 0.9fr);
+        grid-template-columns: minmax(0, 1.8fr) minmax(280px, 0.9fr);
         align-items: stretch;
         gap: 24px;
       }
       .map-frame,
       .context-panel {
         min-width: 0;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
       }
       .map-frame {
@@ -232,95 +268,107 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
         background: var(--surface-low);
       }
       .map-frame footer {
-        padding: 8px 16px;
-        border-top: 1px solid var(--line);
+        padding: 10px 16px;
+        border-top: 1px solid var(--separator);
         color: var(--muted);
-        font-size: 11px;
+        font-size: 0.8125rem;
       }
       .context-panel {
-        padding: 22px 24px;
+        padding: 24px;
       }
       .eyebrow {
-        margin: 0 0 4px;
+        margin: 0 0 6px;
         color: var(--muted);
-        font-size: 11px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
       }
       h2 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 22px;
-        line-height: 28px;
+        font-size: 1.375rem;
+        line-height: 1.2;
       }
       .context-summary {
-        margin: 6px 0 18px;
+        margin: 8px 0 18px;
         color: var(--muted);
-        font-size: 12px;
+        font-size: 0.875rem;
       }
       .context-section {
-        margin-top: 18px;
+        margin-top: 20px;
         padding-top: 16px;
-        border-top: 1px solid var(--line);
+        border-top: 1px solid var(--separator);
       }
       h3 {
         margin: 0 0 8px;
-        font-size: 14px;
+        font-size: 0.9375rem;
+        font-weight: 600;
       }
       .context-list,
       .logement-list {
         display: grid;
-        gap: 4px;
+        gap: 6px;
         margin: 0;
         padding: 0;
         list-style: none;
       }
       .context-item {
         width: 100%;
-        min-height: 38px;
+        min-height: var(--control-height);
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
         padding: 8px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-row);
         background: var(--surface);
         color: var(--ink);
+        font-size: 0.875rem;
         text-align: left;
         cursor: pointer;
       }
-      .context-item:hover,
-      .context-item.selected {
-        border-color: var(--forest);
+      .context-item:hover {
         background: var(--surface-low);
-        color: var(--forest);
+      }
+      .context-item.selected,
+      .context-item[aria-pressed='true'] {
+        border-color: var(--link);
+        background: color-mix(in srgb, var(--link) 12%, var(--surface));
+        color: var(--link);
+        font-weight: 600;
+        box-shadow: inset 3px 0 0 var(--link);
       }
       .context-item small,
       .logement-list small {
         color: var(--muted);
         font-family: var(--font-family);
-        font-size: 11px;
+        font-size: 0.8125rem;
+        font-weight: 400;
       }
       .logement-list li {
         display: grid;
         gap: 6px;
-        padding: 9px 10px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        padding: 10px 12px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-row);
         background: var(--surface-low);
-        font-size: 12px;
+        font-size: 0.875rem;
       }
       .logement-item {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
+        gap: 12px;
       }
       .logement-item > div {
         display: grid;
         gap: 3px;
       }
       .empty {
-        padding: 10px;
+        padding: 12px;
         color: var(--muted);
-        font-size: 12px;
+        font-size: 0.875rem;
       }
       @media (max-width: 900px) {
         .map-layout {
@@ -331,7 +379,7 @@ import { apiProblemMessage, toApiProblem } from '../../core/api/api-error';
         :host { padding: 20px 16px 32px; }
         .heading { flex-direction: column; }
         .heading-actions { justify-items: start; }
-        .context-panel { padding: 16px; }
+        .context-panel { padding: 20px 16px; }
       }
     `,
   ],

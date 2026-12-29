@@ -1,3 +1,4 @@
+<a class="skip-link" href="#main-content">Aller au contenu</a>
 <div class="commune-app" [class.commune-navigation-open]="menuMobileOuvert()">
   <svg class="icon-library" aria-hidden="true" focusable="false">
     <symbol id="icon-dashboard" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></symbol>
@@ -12,7 +13,7 @@
   </svg>
   <aside class="app-sidebar" aria-label="Navigation Commune">
     <header class="commune-sidebar-header">
-      <a class="commune-sidebar-brand" routerLink="/">
+      <a class="commune-sidebar-brand" routerLink="/dashboard" aria-label="Commune Civique — Tableau de bord">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" focusable="false">
             <path d="M3 9h18M5 9V20m4-11V20m6-11V20m4-11V20M3 20h18M12 3 2 8h20L12 3Z" />
@@ -28,7 +29,6 @@
         class="commune-mobile-menu-toggle"
         [attr.aria-expanded]="menuMobileOuvert()"
         aria-controls="communeNavigation"
-        [attr.aria-label]="menuMobileOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'"
         (click)="basculerMenuMobile()"
       >
         {{ menuMobileOuvert() ? 'Fermer' : 'Menu' }}
@@ -65,6 +65,8 @@
                     <a
                       [routerLink]="item.link"
                       [class.active]="estActif(item.link)"
+                      [attr.aria-current]="estActif(item.link) ? 'page' : null"
+                      (click)="fermerMenuMobile()"
                     >
                       <svg aria-hidden="true" focusable="false">
                         <use [attr.href]="'#icon-' + iconeNavigation(item.link)" />
@@ -81,30 +83,34 @@
     </nav>
   </aside>
 
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <header class="commune-utilitybar">
-      <nav class="commune-breadcrumb" aria-label="Fil d'Ariane">
-        <a routerLink="/">Accueil</a>
-        @if (nomRessourceVisible) {
-          <span aria-hidden="true">›</span>
-          @if (breadcrumbGroup) {
-            <span>{{ breadcrumbGroup }}</span>
+      <nav class="commune-breadcrumb" aria-label="Fil d’Ariane">
+        @if (estTableauDeBord) {
+          <strong aria-current="page">Tableau de bord</strong>
+        } @else {
+          <a routerLink="/dashboard">Accueil</a>
+          @if (nomRessourceVisible) {
             <span aria-hidden="true">›</span>
-          }
-          @if (breadcrumbAction) {
-            <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+            @if (breadcrumbGroup) {
+              <span>{{ breadcrumbGroup }}</span>
+              <span aria-hidden="true">›</span>
+            }
+            @if (breadcrumbAction) {
+              <a [routerLink]="breadcrumbSectionLink">{{ breadcrumbLabel }}</a>
+              <span aria-hidden="true">›</span>
+              <strong aria-current="page">{{ breadcrumbAction }}</strong>
+            } @else {
+              <strong aria-current="page">{{ breadcrumbLabel }}</strong>
+            }
+          } @else if (breadcrumbDedie) {
             <span aria-hidden="true">›</span>
-            <strong>{{ breadcrumbAction }}</strong>
-          } @else {
-            <strong>{{ breadcrumbLabel }}</strong>
+            @if (breadcrumbGroup) {
+              <span>{{ breadcrumbGroup }}</span>
+              <span aria-hidden="true">›</span>
+            }
+            <strong aria-current="page">{{ breadcrumbDedie }}</strong>
           }
-        } @else if (breadcrumbDedie) {
-          <span aria-hidden="true">›</span>
-          @if (breadcrumbGroup) {
-            <span>{{ breadcrumbGroup }}</span>
-            <span aria-hidden="true">›</span>
-          }
-          <strong>{{ breadcrumbDedie }}</strong>
         }
       </nav>
       <div class="commune-utility-actions">

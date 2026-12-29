@@ -89,44 +89,49 @@ const POINTS_VIDES: readonly MapPoint[] = [];
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
+      }
+      [role='status'] {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 0.9375rem;
       }
       .heading {
         display: flex;
         align-items: flex-end;
-        margin: 0 0 16px;
+        margin: 0 0 20px;
       }
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
-        letter-spacing: 0;
+        font-size: 1.75rem;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
       }
       .page-card {
         margin: 0;
         width: min(900px, 100%);
-        padding: 18px 22px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        padding: 24px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
       }
       .map-section {
-        margin-top: 18px;
+        margin-top: 24px;
         max-width: 900px;
       }
       .map-section h2 {
-        margin: 0 0 10px;
-        font-size: 18px;
+        margin: 0 0 12px;
+        font-size: 1.25rem;
       }
       .map-heading {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
       }
       .map-heading h2 {
         margin: 0;
@@ -134,22 +139,36 @@ const POINTS_VIDES: readonly MapPoint[] = [];
       .map-help {
         margin: 8px 0 0;
         color: var(--muted);
-        font-size: 12px;
+        font-size: 0.8125rem;
+        line-height: 1.45;
       }
       .secondary {
-        min-height: 34px;
-        padding: 6px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        min-height: var(--control-height);
+        padding: 0 16px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-row);
         background: var(--surface);
         color: var(--ink);
         font: inherit;
-        font-size: 12px;
+        font-size: 0.875rem;
         font-weight: 600;
         cursor: pointer;
       }
+      .secondary:hover {
+        background: var(--surface-low);
+      }
       .error {
-        color: var(--danger);
+        margin: 0 0 16px;
+        padding: 14px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
+      }
+      @media (max-width: 640px) {
+        :host { padding: 20px 16px 32px; }
+        .page-card { padding: 16px; }
       }
     `,
   ],

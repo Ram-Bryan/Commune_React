@@ -53,7 +53,7 @@ export function pointGeoValide(longitude: number, latitude: number): boolean {
         width: 100%;
         height: 420px;
         border: 1px solid var(--line);
-        border-radius: 6px;
+        border-radius: var(--radius-control);
         background: var(--surface-low);
       }
       @media (max-width: 760px) {

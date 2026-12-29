@@ -101,7 +101,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
       }
@@ -110,36 +110,49 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        margin-bottom: 16px;
+        margin-bottom: 20px;
       }
       .heading h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
+        font-size: 1.75rem;
+        line-height: 1.15;
       }
       .heading a {
-        padding: 10px 16px;
-        border-radius: 4px;
-        background: var(--forest);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--control-height);
+        padding: 0 18px;
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
-        font-size: 13px;
+        font-size: 0.9375rem;
         font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 150ms ease;
+      }
+      .heading a:hover {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
+        text-decoration: none;
       }
       .page-card {
         margin: 16px 0;
-        padding: 22px 24px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        padding: 24px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
       }
       .detail-list {
         margin-top: 24px;
-        border-top: 1px solid var(--line);
+        padding-top: 4px;
+        border-top: 1px solid var(--separator);
       }
       .detail-list h2 {
-        margin: 18px 0 10px;
-        font-size: 16px;
+        margin: 20px 0 10px;
+        font-size: 1.125rem;
       }
       .detail-list ul {
         margin: 0;
@@ -150,20 +163,34 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
         display: flex;
         justify-content: space-between;
         gap: 12px;
-        padding: 10px 0;
-        border-bottom: 1px solid var(--line);
+        padding: 12px 0;
+        border-bottom: 1px solid var(--separator);
+        font-size: 0.9375rem;
       }
       .detail-list small {
         color: var(--muted);
+        font-size: 0.8125rem;
       }
       .detail-list p {
         color: var(--muted);
+        font-size: 0.9375rem;
       }
       .map-section {
-        margin-top: 18px;
+        margin-top: 20px;
       }
       .error {
-        color: var(--danger);
+        margin: 0 0 16px;
+        padding: 14px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
+      }
+      @media (max-width: 640px) {
+        :host { padding: 20px 16px 32px; }
+        .heading { flex-wrap: wrap; }
+        .page-card { padding: 16px; }
       }
     `,
   ],

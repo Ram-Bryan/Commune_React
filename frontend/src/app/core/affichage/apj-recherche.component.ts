@@ -8,7 +8,7 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
   standalone: true,
   imports: [FormsModule, ApjLookupComponent],
   template: `
-    <form class="apj-search" (ngSubmit)="soumettre()">
+    <form class="apj-search" role="search" (ngSubmit)="soumettre()">
       @for (champ of champs; track champ.name) {
         <div class="apj-field">
           @if (champ.lookup) {
@@ -61,8 +61,8 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
       .apj-search {
         display: flex;
         flex-wrap: wrap;
-        align-items: start;
-        gap: 12px 16px;
+        align-items: flex-end;
+        gap: 16px;
       }
       .apj-field {
         display: grid;
@@ -74,7 +74,7 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
         display: grid;
         gap: 6px;
         color: var(--ink);
-        font-size: 12px;
+        font-size: 0.8125rem;
         font-weight: 600;
       }
       .apj-field apj-lookup {
@@ -82,49 +82,45 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
       }
       input,
       select {
-        min-height: 38px;
+        min-height: var(--control-height);
         font: inherit;
-        padding: 8px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        padding: 0 12px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-control);
         background: var(--surface);
         color: var(--ink);
-        font-size: 13px;
+        font-size: 1rem;
       }
       .apj-actions {
-        display: grid;
-        gap: 6px;
-        align-self: start;
+        display: flex;
+        align-items: flex-end;
         margin-left: auto;
-      }
-      .apj-actions::before {
-        content: '\\00a0';
-        visibility: hidden;
-        line-height: normal;
       }
       .apj-actions-buttons {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
       }
       button {
         font: inherit;
-        min-height: 38px;
-        padding: 8px 14px;
-        border: 1px solid var(--forest);
-        border-radius: 4px;
-        background: var(--forest);
+        min-height: var(--control-height);
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-row);
+        background: var(--primary);
         color: var(--primary-contrast);
-        font-size: 12px;
+        font-size: 0.9375rem;
         font-weight: 600;
         cursor: pointer;
+        transition: background-color 150ms ease;
       }
       .secondary {
-        border-color: var(--line);
+        border-color: var(--outline);
         background: var(--surface);
         color: var(--ink);
       }
       button:hover {
-        background: var(--forest-dark);
+        background: var(--primary-hover);
         color: var(--primary-hover-contrast);
       }
       .secondary:hover {
@@ -135,6 +131,13 @@ import { ApjLookupComponent } from '../apj/components/apj-lookup.component';
       @media (max-width: 640px) {
         .apj-actions {
           margin-left: 0;
+          width: 100%;
+        }
+        .apj-actions-buttons {
+          width: 100%;
+        }
+        .apj-actions-buttons button {
+          flex: 1 1 auto;
         }
       }
     `,

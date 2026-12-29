@@ -64,39 +64,60 @@ import { construireMetaActeSaisie, limitePersonnes } from './acte-saisie.config'
     `
       :host { display: block; }
       .heading {
-        margin: 28px 24px 16px;
+        margin: var(--page-pad-y) var(--page-pad-x) 20px;
       }
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
+        font-size: 1.75rem;
+        line-height: 1.15;
       }
       .heading p {
-        margin: 4px 0 0;
+        margin: 8px 0 0;
         color: var(--muted);
-        font-size: 13px;
+        font-size: 0.9375rem;
       }
       .acte-config {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px 16px;
-        margin: 0 24px;
-        padding: 14px 16px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        gap: 8px 16px;
+        margin: 0 var(--page-pad-x);
+        padding: 18px 20px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface-low);
+        font-size: 0.875rem;
+        line-height: 1.45;
       }
-      .acte-config p { grid-column: 1 / -1; margin: 4px 0 0; }
-      .config-status,
+      .acte-config strong {
+        grid-column: 1 / -1;
+        font-size: 1rem;
+      }
+      .acte-config p {
+        grid-column: 1 / -1;
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      .config-status {
+        margin: 0 var(--page-pad-x) 12px;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
       .config-error {
-        margin: 0 24px 12px;
-        font-size: 13px;
+        margin: 0 var(--page-pad-x) 16px;
+        padding: 12px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
       }
-      .config-error { color: var(--danger); }
       @media (max-width: 760px) {
         .heading { margin: 20px 16px 16px; }
-        .acte-config { grid-template-columns: 1fr; margin: 0 16px; }
+        .acte-config { grid-template-columns: 1fr; margin: 0 16px; padding: 16px; }
+        .config-status { margin: 0 16px 12px; }
+        .config-error { margin: 0 16px 16px; }
       }
     `,
   ],

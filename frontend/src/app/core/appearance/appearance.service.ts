@@ -4,10 +4,24 @@ import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 export const DEFAULT_APPEARANCE = {
   primary: '#00227d',
   accent: '#fdc425',
-  font: 'arial',
+  font: 'system',
+  theme: 'light',
 } as const;
 
+export const APPEARANCE_THEMES = [
+  { id: 'light', label: 'Clair (par défaut)' },
+  { id: 'dark', label: 'Sombre' },
+  { id: 'system', label: 'Système (suit l’appareil)' },
+] as const;
+
+export type AppearanceTheme = (typeof APPEARANCE_THEMES)[number]['id'];
+
 export const APPEARANCE_FONTS = [
+  {
+    id: 'system',
+    label: 'Système (recommandé)',
+    family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  },
   { id: 'arial', label: 'Arial', family: 'Arial, Helvetica, sans-serif' },
   { id: 'georgia', label: 'Georgia', family: 'Georgia, "Times New Roman", serif' },
   { id: 'verdana', label: 'Verdana', family: 'Verdana, Geneva, sans-serif' },
@@ -20,6 +34,7 @@ export interface AppearanceSettings {
   primary: string;
   accent: string;
   font: AppearanceFont;
+  theme: AppearanceTheme;
 }
 
 const STORAGE_KEY = 'commune.appearance';
@@ -54,6 +69,11 @@ export class AppearanceService {
     root.style.setProperty('--accent-contrast', this.couleurTexte(preferences.accent));
     root.style.setProperty('--font-family', font.family);
     root.style.setProperty('--font-display', font.family);
+    if (preferences.theme === 'system') {
+      root.removeAttribute('data-theme');
+    } else {
+      root.setAttribute('data-theme', preferences.theme);
+    }
   }
 
   enregistrer(settings: AppearanceSettings): boolean {
@@ -100,7 +120,7 @@ export class AppearanceService {
         this.persistenceError.set('Les préférences enregistrées sont invalides ; les valeurs par défaut sont appliquées.');
         return { ...DEFAULT_APPEARANCE };
       }
-      return value;
+      return this.normaliser(value);
     } catch {
       this.persistenceError.set('Impossible de lire les préférences enregistrées ; les valeurs par défaut sont appliquées.');
       return { ...DEFAULT_APPEARANCE };
@@ -120,11 +140,19 @@ export class AppearanceService {
       && typeof candidate['accent'] === 'string'
       && HEX_COLOR.test(candidate['accent'])
       && APPEARANCE_FONTS.some((font) => font.id === candidate['font'])
+      && (candidate['theme'] === undefined
+        || APPEARANCE_THEMES.some((theme) => theme.id === candidate['theme']))
     );
   }
 
   private normaliser(settings: AppearanceSettings): AppearanceSettings {
-    return this.estPreferences(settings) ? { ...settings } : { ...DEFAULT_APPEARANCE };
+    if (!this.estPreferences(settings)) return { ...DEFAULT_APPEARANCE };
+    return {
+      primary: settings.primary,
+      accent: settings.accent,
+      font: settings.font,
+      theme: settings.theme ?? DEFAULT_APPEARANCE.theme,
+    };
   }
 
   private rgb(hex: string): [number, number, number] {

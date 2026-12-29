@@ -32,6 +32,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
                 [style.width]="colonne.width ?? null"
                 [class.align-center]="colonne.align === 'center'"
                 [class.align-right]="colonne.align === 'right'"
+                [attr.aria-sort]="ariaSort(colonne)"
               >
                 @if (colonne.sortable) {
                   <button type="button" class="sort" (click)="tri(String(colonne.key))">
@@ -106,6 +107,14 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
   `,
   styles: [
     `
+      .error {
+        margin: 0;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--danger-border);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.875rem;
+      }
       .table-tools {
         display: flex;
         justify-content: flex-end;
@@ -115,14 +124,20 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       .table-tools label {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-weight: 600;
       }
       select {
+        min-height: 40px;
         font: inherit;
-        padding: 0.4rem 0.5rem;
-        border: 1px solid var(--line);
-        border-radius: 0.4rem;
+        padding: 0 10px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-row);
         background: var(--surface);
+        color: var(--ink);
+        font-size: 1rem;
       }
       .table-scroll {
         overflow-x: auto;
@@ -133,11 +148,23 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
       }
       th,
       td {
-        padding: 11px 16px;
-        border-bottom: 1px solid var(--line);
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--separator);
         text-align: left;
-        font-size: 13px;
+        font-size: 0.875rem;
       }
+      th {
+        padding-top: 4px;
+        padding-bottom: 4px;
+        font-weight: 600;
+        background: var(--surface-low);
+        color: var(--muted);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      tbody tr:last-child td { border-bottom: 0; }
       th.align-center,
       td.align-center {
         text-align: center;
@@ -147,64 +174,80 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         text-align: right;
       }
       .sort {
-        padding: 0.25rem 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: var(--control-height);
+        padding: 0 4px;
         border: 0;
         background: transparent;
         font: inherit;
+        font-size: inherit;
         font-weight: 600;
-        color: var(--forest);
+        letter-spacing: inherit;
+        text-transform: inherit;
+        color: var(--link);
         cursor: pointer;
       }
-      th {
-        font-weight: 600;
-        background: var(--surface-low);
-        color: var(--muted);
-        font-size: 11px;
-        letter-spacing: 0.02em;
+      .sort:hover {
+        text-decoration: underline;
       }
       .actions {
         white-space: nowrap;
       }
       .actions a {
-        display: inline-block;
-        margin-right: 12px;
-        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--control-height);
+        margin-right: 8px;
+        color: var(--link);
+        font-size: 0.8125rem;
         font-weight: 600;
       }
       .empty {
+        padding: 32px 16px;
         text-align: center;
         color: var(--muted);
+        font-size: 0.9375rem;
       }
       .pagination {
         display: flex;
         justify-content: flex-end;
         align-items: center;
         gap: 8px;
-        padding: 0 16px 12px;
+        padding: 12px 16px 16px;
       }
       .table-footer {
         display: flex;
         justify-content: space-between;
         gap: 16px;
-        padding: 10px 16px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--separator);
         background: var(--surface-low);
         color: var(--muted);
-        font-size: 11px;
+        font-size: 0.8125rem;
       }
       .pagination button {
-        min-height: 32px;
-        padding: 6px 10px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        min-height: var(--control-height);
+        padding: 0 14px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-row);
         background: var(--surface);
         color: var(--ink);
         font: inherit;
-        font-size: 12px;
+        font-size: 0.875rem;
+        font-weight: 600;
         cursor: pointer;
+      }
+      .pagination button:hover:not(:disabled) {
+        background: var(--surface-low);
       }
       .pagination button:disabled {
         cursor: default;
         opacity: 0.55;
+      }
+      @media (pointer: coarse) {
+        select { min-height: var(--control-height); }
       }
       @media (max-width: 640px) {
         .table-tools {
@@ -215,7 +258,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
         }
         .pagination {
           justify-content: flex-start;
-          padding-top: 0;
+          flex-wrap: wrap;
         }
       }
     `,
@@ -269,6 +312,12 @@ export class ApjTableauComponent<T extends object> {
 
   String(value: unknown): string {
     return String(value);
+  }
+
+  ariaSort(colonne: ColonneAffichage<T>): 'ascending' | 'descending' | 'none' | null {
+    if (!colonne.sortable) return null;
+    if (this.triColonne !== String(colonne.key)) return 'none';
+    return this.sensTri === 'asc' ? 'ascending' : 'descending';
   }
 
   cleDeTexte(ligne: T): string {

@@ -23,10 +23,10 @@ import { FicheAffichage } from './affichage.models';
       display: grid;
       gap: 4px;
       padding: 12px 0;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--separator);
     }
-    dt { color:var(--muted); font-size:12px; }
-    dd { margin:0; overflow-wrap:anywhere; font-size:14px; }
+    dt { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+    dd { margin: 0; overflow-wrap: anywhere; font-size: 0.9375rem; line-height: 1.45; }
     @media (max-width: 640px) {
       .apj-detail { grid-template-columns: 1fr; }
     }

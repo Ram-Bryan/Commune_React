@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { apiProblemMessage, toApiProblem } from './core/api/api-error';
@@ -34,6 +34,7 @@ export class LayoutComponent {
   constructor() {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd) {
+        this.menuMobileOuvert.set(false);
         const chemin = event.urlAfterRedirects.split(/[?#]/)[0];
         const groupeActif = this.menuGroupes.find(
           (groupe) =>
@@ -121,6 +122,11 @@ export class LayoutComponent {
     }));
   }
 
+  get estTableauDeBord(): boolean {
+    const chemin = this.router.url.split(/[?#]/)[0];
+    return chemin === '/dashboard' || chemin.startsWith('/dashboard/');
+  }
+
   get breadcrumbAction(): string {
     const url = this.router.url;
     if (url === '/apj/actes/nouvelle') return '';
@@ -137,6 +143,15 @@ export class LayoutComponent {
 
   basculerMenuMobile(): void {
     this.menuMobileOuvert.update((ouvert) => !ouvert);
+  }
+
+  fermerMenuMobile(): void {
+    this.menuMobileOuvert.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  surEchap(): void {
+    if (this.menuMobileOuvert()) this.menuMobileOuvert.set(false);
   }
 
   deconnecter(): void {

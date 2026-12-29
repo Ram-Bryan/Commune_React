@@ -50,38 +50,46 @@ import { erreursChamp } from './apj-form-validation';
       .apj-form {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px 16px;
+        gap: 16px;
         max-width: 900px;
       }
       .actions {
         grid-column: 1/-1;
         display: flex;
         justify-content: flex-end;
-        gap: 0.6rem;
+        gap: 8px;
         margin-top: 8px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
+        padding: 16px 0 8px;
+        border-top: 1px solid var(--separator);
         position: sticky;
         bottom: 0;
         z-index: 5;
         background: var(--surface);
-        padding-bottom: 4px;
       }
       button {
         font: inherit;
-        min-height: 38px;
-        padding: 8px 14px;
+        min-height: var(--control-height);
+        padding: 0 18px;
         border: 1px solid transparent;
-        border-radius: 4px;
-        background: var(--forest);
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
-        font-size: 13px;
+        font-size: 0.9375rem;
         font-weight: 600;
         cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
       }
       .secondary {
-        border-color: var(--line);
+        border-color: var(--outline);
         background: var(--surface);
+        color: var(--ink);
+      }
+      .secondary:hover:not(:disabled) {
+        background: var(--surface-low);
         color: var(--ink);
       }
       button:disabled {

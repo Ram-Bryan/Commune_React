@@ -53,10 +53,11 @@ import { ApjLookupComponent } from './apj-lookup.component';
         min-width: 0;
       }
       .field-errors {
-        margin: 0.35rem 0 0;
+        margin: 6px 0 0;
         padding-left: 1.2rem;
         color: var(--danger);
-        font-size: 0.9rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
       }
     `,
   ],

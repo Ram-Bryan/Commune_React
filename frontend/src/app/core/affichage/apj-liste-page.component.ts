@@ -13,7 +13,6 @@ import { ActionMeta } from '../apj/models';
   template: `
     <header class="page-heading">
       <div>
-        <p class="eyebrow">{{ rubrique }}</p>
         <h1>{{ titre }}</h1>
         @if (description) {
           <p class="description">{{ description }}</p>
@@ -60,7 +59,7 @@ import { ActionMeta } from '../apj/models';
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
       }
@@ -68,26 +67,25 @@ import { ActionMeta } from '../apj/models';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 1.5rem;
-      }
-      .eyebrow {
-        display: none;
+        gap: 16px;
+        margin-bottom: 24px;
       }
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
+        font-size: 1.75rem;
+        line-height: 1.15;
       }
       .description {
-        margin: 0.45rem 0 0;
+        margin: 8px 0 0;
         color: var(--muted);
+        font-size: 0.9375rem;
       }
       .page-card {
         margin: 16px 0;
-        padding: 16px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        padding: 24px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
       }
       .page-card.table-card {
@@ -106,17 +104,24 @@ import { ActionMeta } from '../apj/models';
         border: 0;
       }
       .create-link {
-        padding: 10px 16px;
-        border-radius: 4px;
-        background: var(--forest);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--control-height);
+        padding: 0 18px;
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
-        font-size: 13px;
+        font-size: 0.9375rem;
         font-weight: 600;
         text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 150ms ease;
       }
       .create-link:hover {
-        background: var(--forest-dark);
+        background: var(--primary-hover);
         color: var(--primary-hover-contrast);
+        text-decoration: none;
       }
 
       @media (max-width: 640px) {
@@ -125,8 +130,11 @@ import { ActionMeta } from '../apj/models';
         }
         .page-heading {
           align-items: flex-start;
-          gap: 16px;
+          flex-direction: column;
+          gap: 12px;
         }
+        .page-card { padding: 16px; }
+        .page-card.table-card { padding: 0; }
       }
     `,
   ],

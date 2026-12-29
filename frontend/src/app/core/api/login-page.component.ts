@@ -10,7 +10,7 @@ import { AuthService } from './auth.service';
   imports: [FormsModule],
   template: `
     <main class="login">
-      <section class="intro">
+      <section class="intro" aria-label="Présentation du portail">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
@@ -21,8 +21,8 @@ import { AuthService } from './auth.service';
         </div>
         <div class="intro-copy">
           <span class="eyebrow">Portail des agents</span>
-          <h2>Gestion unifiée de l’état civil communal</h2>
-          <p>Enregistrez les actes, consultez les fiches des résidents et suivez les recettes par commune depuis un espace unique.</p>
+          <p class="headline">Gestion unifiée de l’état civil communal</p>
+          <p class="lead">Enregistrez les actes, consultez les fiches des résidents et suivez les recettes par commune depuis un espace unique.</p>
           <ul>
             <li>Saisie contrôlée et registre complet des actes</li>
             <li>Dossiers des personnes, logements et filiations</li>
@@ -39,11 +39,18 @@ import { AuthService } from './auth.service';
           </header>
           <form (ngSubmit)="connecter()">
             <label>
-              Identifiant ou e-mail <span aria-hidden="true">*</span>
-              <input name="identifiant" [(ngModel)]="identifiant" autocomplete="username" required />
+              Identifiant ou e-mail <span class="required" aria-hidden="true">*</span>
+              <input
+                name="identifiant"
+                [(ngModel)]="identifiant"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
             </label>
             <label>
-              Mot de passe <span aria-hidden="true">*</span>
+              Mot de passe <span class="required" aria-hidden="true">*</span>
               <input name="motdepasse" [(ngModel)]="motdepasse" type="password"
                 autocomplete="current-password" required />
             </label>
@@ -60,7 +67,12 @@ import { AuthService } from './auth.service';
     </main>
   `,
   styles: [`
-    :host { display: block; min-height: 100vh; background: var(--paper); }
+    :host {
+      display: block;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+    }
     .login {
       min-height: 100vh;
       display: grid;
@@ -73,8 +85,8 @@ import { AuthService } from './auth.service';
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 32px;
-      background: var(--forest);
+      padding: 40px;
+      background: var(--primary);
       color: var(--primary-contrast);
     }
     .intro::before,
@@ -82,7 +94,7 @@ import { AuthService } from './auth.service';
       position: absolute;
       width: 420px;
       height: 420px;
-      border: 1px solid color-mix(in srgb, var(--primary-contrast) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-contrast) 14%, transparent);
       border-radius: 50%;
       content: "";
       pointer-events: none;
@@ -92,7 +104,7 @@ import { AuthService } from './auth.service';
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       z-index: 1;
     }
     .brand-mark {
@@ -100,7 +112,8 @@ import { AuthService } from './auth.service';
       height: 40px;
       display: grid;
       place-items: center;
-      border-radius: 4px;
+      flex: 0 0 40px;
+      border-radius: 10px;
       background: var(--gold);
       color: var(--gold-ink);
     }
@@ -114,111 +127,165 @@ import { AuthService } from './auth.service';
       stroke-width: 1.8;
     }
     .brand span:last-child { display: grid; gap: 2px; }
-    .brand strong { font-size: 16px; }
-    .brand small, .intro-footer { color: var(--primary-contrast); font-size: 11px; }
+    .brand strong { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; }
+    .brand small,
+    .intro-footer {
+      color: color-mix(in srgb, var(--primary-contrast) 80%, transparent);
+      font-size: 0.75rem;
+      line-height: 1.35;
+    }
     .intro-copy {
       position: relative;
       z-index: 1;
-      max-width: 520px;
-      margin: 56px 0;
+      max-width: 540px;
+      margin: 48px 0;
     }
     .eyebrow {
-      display: inline-block;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
       border-radius: 999px;
       background: var(--gold);
       color: var(--gold-ink);
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 600;
+      line-height: 1.25;
     }
-    h2 {
-      margin: 12px 0;
+    .headline {
+      margin: 16px 0 12px;
       font-family: var(--font-display);
-      font-size: 36px;
-      line-height: 1.2;
+      font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+      font-weight: 600;
+      line-height: 1.16;
+      letter-spacing: -0.02em;
     }
-    .intro-copy p { color: var(--primary-contrast); line-height: 1.6; }
+    .lead {
+      margin: 0;
+      color: var(--primary-contrast);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
     .intro-copy ul {
       display: grid;
-      gap: 16px;
+      gap: 12px;
       margin: 24px 0 0;
       padding: 20px 0 0;
-      border-top: 1px solid color-mix(in srgb, var(--primary-contrast) 20%, transparent);
+      border-top: 1px solid color-mix(in srgb, var(--primary-contrast) 22%, transparent);
       list-style: none;
-      font-size: 13px;
+      font-size: 0.9375rem;
+      line-height: 1.45;
+    }
+    .intro-copy li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .intro-copy li::before {
+      width: 6px;
+      height: 6px;
+      margin-top: 8px;
+      flex: 0 0 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      content: "";
     }
     .intro-footer { z-index: 1; }
     .login-panel {
       display: grid;
       place-items: center;
-      padding: 32px;
+      padding: 40px 32px;
+      background: var(--paper);
     }
     .login-card {
-      width: min(100%, 448px);
-      padding: 32px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
+      width: min(100%, 460px);
+      padding: 36px;
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-card);
       background: var(--surface);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
     h1 {
       margin: 0;
       font-family: var(--font-display);
-      font-size: 28px;
-      line-height: 34px;
+      font-size: 1.75rem;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
     }
-    .login-card header p { margin: 6px 0 24px; color: var(--muted); font-size: 13px; }
+    .login-card header p {
+      margin: 8px 0 28px;
+      color: var(--muted);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
     form, label { display: grid; gap: 8px; }
-    form { gap: 16px; }
-    label { font-size: 12px; font-weight: 600; }
+    form { gap: 20px; }
+    label { font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+    .required { color: var(--danger); }
     input {
-      box-sizing: border-box;
       width: 100%;
-      min-height: 40px;
-      padding: 9px 12px;
-      border: 1px solid var(--line);
-      border-radius: 4px;
+      min-height: var(--control-height);
+      padding: 10px 14px;
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-control);
       background: var(--surface);
       color: var(--ink);
       font: inherit;
-      font-size: 13px;
+      font-size: 1rem;
+      line-height: 1.3;
+      transition: border-color 0.15s ease;
     }
+    input:hover { border-color: var(--muted); }
     button {
-      min-height: 40px;
-      padding: 9px 16px;
-      border: 1px solid var(--forest);
-      border-radius: 4px;
-      background: var(--forest);
+      min-height: var(--control-height);
+      padding: 0 20px;
+      border: 1px solid var(--primary);
+      border-radius: var(--radius-control);
+      background: var(--primary);
       color: var(--primary-contrast);
       font: inherit;
-      font-size: 13px;
+      font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     }
-    button:disabled { cursor: wait; opacity: .65; }
+    button:hover {
+      background: var(--primary-hover);
+      color: var(--primary-hover-contrast);
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { cursor: not-allowed; opacity: 0.55; }
     .login-error {
       margin: 0;
-      padding: 10px 12px;
-      border: 1px solid var(--danger);
-      border-radius: 4px;
+      padding: 12px 14px;
+      border: 1px solid var(--danger-border);
+      border-radius: 12px;
       background: var(--danger-login-surface);
       color: var(--danger-login-ink);
-      font-size: 12px;
+      font-size: 0.875rem;
+      line-height: 1.45;
     }
     .login-card footer {
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid var(--line);
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--separator);
       color: var(--muted);
-      font-size: 11px;
+      font-size: 0.8125rem;
     }
-    @media (max-width: 760px) {
+    @media (max-width: 820px) {
       .login { grid-template-columns: 1fr; }
-      .intro { min-height: 280px; padding: 24px; }
-      .intro-copy { margin: 48px 0 24px; }
-      h2 { font-size: 28px; }
+      .intro { min-height: auto; padding: 24px 20px 28px; }
+      .intro-copy { margin: 24px 0 0; }
+      .intro-copy .lead,
+      .intro-copy ul,
       .intro-footer { display: none; }
-      .login-panel { padding: 24px 16px; }
-      .login-card { padding: 24px; }
+      .headline { margin: 12px 0 0; font-size: 1.5rem; }
+      .login-panel { padding: 24px 16px 32px; align-items: start; }
+      .login-card { padding: 24px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      input, button { transition: none; }
+      button:active:not(:disabled) { transform: none; }
     }
   `],
 })

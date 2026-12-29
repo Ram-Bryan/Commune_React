@@ -28,25 +28,43 @@ import { ApjActionService } from '../services';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.6rem;
+        gap: 8px;
       }
       button {
+        min-height: var(--control-height);
         font: inherit;
-        padding: 0.55rem 0.85rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding: 0 14px;
         border: 1px solid transparent;
-        border-radius: 5px;
-        background: var(--forest);
+        border-radius: var(--radius-row);
+        background: var(--primary);
         color: var(--primary-contrast);
         cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
       }
       .danger {
         background: var(--danger);
         color: var(--danger-contrast);
       }
+      .danger:hover:not(:disabled) {
+        background: var(--danger);
+        color: var(--danger-contrast);
+        filter: brightness(0.92);
+      }
       [role='alert'] {
         flex-basis: 100%;
-        margin: 0.25rem 0;
+        margin: 4px 0;
         color: var(--danger);
+        font-size: 0.875rem;
       }
     `,
   ],

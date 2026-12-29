@@ -89,28 +89,44 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
         display: grid;
         gap: 6px;
         color: var(--ink);
-        font-size: 12px;
+        font-size: 0.8125rem;
         font-weight: 600;
       }
       input,
       select,
       textarea {
-        min-height: 38px;
+        width: 100%;
+        min-height: var(--control-height);
         font: inherit;
-        padding: 8px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        padding: 0 12px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-control);
         background: var(--surface);
         color: var(--ink);
-        font-size: 13px;
+        font-size: 1rem;
         font-weight: 400;
       }
       textarea {
-        min-height: 96px;
+        min-height: 112px;
+        padding: 10px 12px;
         resize: vertical;
       }
       input[type='checkbox'] {
+        width: 22px;
+        height: 22px;
+        min-height: 0;
+        padding: 0;
         justify-self: start;
+        accent-color: var(--primary);
+      }
+      input[type='file'] {
+        padding: 8px 12px;
+      }
+      input:disabled,
+      select:disabled,
+      textarea:disabled {
+        background: var(--surface-low);
+        opacity: 0.65;
       }
       .required {
         margin-left: 0.25rem;
@@ -118,8 +134,9 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
       }
       small {
         color: var(--muted);
-        font-size: 11px;
+        font-size: 0.8125rem;
         font-weight: 400;
+        line-height: 1.4;
       }
     `,
   ],

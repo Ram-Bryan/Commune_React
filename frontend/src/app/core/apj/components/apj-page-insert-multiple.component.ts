@@ -169,70 +169,89 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         display: block;
         max-width: none;
         margin: 0;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
       }
       :host(.compact-layout) {
-        padding-top: 16px;
+        padding: 0 var(--page-pad-x) 48px;
+      }
+      [role='status'] {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 0.9375rem;
       }
       .heading {
         display: flex;
         align-items: flex-end;
-        margin: 0 0 16px;
+        margin: 0 0 20px;
       }
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
-        letter-spacing: 0;
+        font-size: 1.75rem;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
       }
       .page-card {
-        margin: 16px 0;
+        margin: 0 0 20px;
         padding: 24px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
+      }
+      .page-card > h2 {
+        margin: 0 0 16px;
+        font-size: 1.25rem;
       }
       .detail-heading,
       .actions {
         display: flex;
         align-items: center;
-        gap: 0.6rem;
+        gap: 8px;
       }
       .detail-heading {
         justify-content: space-between;
+        margin-bottom: 16px;
+      }
+      .detail-heading h2 {
+        margin: 0;
+        font-size: 1.25rem;
       }
       .detail-heading > button {
-        border-color: var(--line);
+        border-color: var(--outline);
         background: var(--surface);
-        color: var(--forest);
+        color: var(--link);
+        font-size: 0.875rem;
+      }
+      .detail-heading > button:hover:not(:disabled) {
+        background: var(--surface-low);
+        color: var(--link);
       }
       .detail-heading > button span {
-        margin-right: 0.35rem;
-        font-size: 16px;
+        margin-right: 6px;
+        font-size: 1rem;
       }
       fieldset {
-        margin: 1rem 0;
-        padding: 16px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        margin: 16px 0;
+        padding: 20px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-control);
         background: var(--surface-low);
       }
       legend {
-        padding: 0 0.4rem;
+        padding: 0 8px;
         color: var(--ink);
-        font-size: 14px;
-        font-weight: 700;
+        font-size: 0.875rem;
+        font-weight: 600;
       }
       .form-field {
         min-width: 0;
       }
       .detail-row {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 40px;
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        align-items: end;
         gap: 12px;
       }
       .detail-field {
@@ -240,34 +259,33 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
       }
       .detail-action {
         display: grid;
-        gap: 0.35rem;
-        align-self: start;
-      }
-      .detail-action::before {
-        content: '\\00a0';
-        visibility: hidden;
-        line-height: normal;
+        align-self: end;
       }
       .delete-detail {
-        width: 40px;
-        height: 40px;
+        width: 44px;
+        height: 44px;
         padding: 0;
         display: grid;
         place-items: center;
         border: 1px solid var(--danger-border);
-        border-radius: 4px;
+        border-radius: var(--radius-row);
         background: var(--danger-surface);
         color: var(--danger-ink);
-        font-size: 18px;
+        font-size: 1.125rem;
+        cursor: pointer;
       }
       .delete-detail:not(:disabled):hover {
         border-color: var(--danger-ink);
         background: var(--danger-hover-surface);
       }
+      .delete-detail:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
       .form-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px 16px;
+        gap: 16px;
         max-width: 900px;
       }
       .actions {
@@ -276,43 +294,74 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         bottom: 0;
         z-index: 5;
         margin-top: 8px;
-        padding: 18px 0 4px;
-        border-top: 1px solid var(--line);
+        padding: 16px 0 8px;
+        border-top: 1px solid var(--separator);
         background: var(--paper);
       }
       button {
         font: inherit;
-        padding: 0.6rem 0.9rem;
+        min-height: var(--control-height);
+        padding: 0 18px;
         border: 1px solid transparent;
-        border-radius: 4px;
-        background: var(--forest);
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
+        font-size: 0.9375rem;
+        font-weight: 600;
         cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
       }
       button:disabled {
         cursor: not-allowed;
         opacity: 0.6;
       }
       .secondary {
-        border-color: var(--line);
+        border-color: var(--outline);
         background: var(--surface);
         color: var(--ink);
       }
-      .field-errors,
-      .error {
+      .secondary:hover:not(:disabled) {
+        background: var(--surface-low);
+        color: var(--ink);
+      }
+      .field-errors {
+        margin: 8px 0;
         color: var(--danger);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+      }
+      .field-errors p {
+        margin: 4px 0;
+      }
+      .error {
+        margin: 0 0 16px;
+        padding: 14px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
       }
       @media (max-width: 760px) {
-        .form-grid,
-        fieldset {
+        .form-grid {
           grid-template-columns: 1fr;
         }
-        .detail-row {
-          grid-template-columns: minmax(0, 1fr) 40px;
+        fieldset {
+          padding: 16px;
         }
         .actions {
           position: static;
         }
+      }
+      @media (max-width: 640px) {
+        :host { padding: 20px 16px 32px; }
+        :host(.compact-layout) { padding: 0 16px 32px; }
+        .page-card { padding: 16px; }
+        .detail-heading { flex-wrap: wrap; }
       }
     `,
   ],

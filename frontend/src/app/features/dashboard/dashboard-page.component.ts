@@ -24,7 +24,7 @@ import { DashboardService } from './dashboard.service';
     <section class="page-card">
       <form class="filters" (submit)="soumettre($event)">
         <label>
-          Du
+          Date de début
           <input
             type="date"
             name="du"
@@ -39,7 +39,7 @@ import { DashboardService } from './dashboard.service';
           }
         </label>
         <label>
-          Au
+          Date de fin
           <input
             type="date"
             name="au"
@@ -64,11 +64,12 @@ import { DashboardService } from './dashboard.service';
           }
         </label>
         <button type="submit" [disabled]="chargement()">
-          Afficher
+          Afficher les recettes
         </button>
       </form>
 
       @if (chargement()) {
+        <p class="status" role="status">Chargement des recettes…</p>
       } @else if (erreur(); as problem) {
         <div class="error" role="alert">
           <strong>{{ problem.title }}</strong>
@@ -148,13 +149,12 @@ import { DashboardService } from './dashboard.service';
             @if (resultat.parJour.length) {
               @let jours = derniersJours(resultat.parJour);
               <div class="chart" role="img" [attr.aria-label]="resumeGraphique(jours)">
-                @for (jour of jours; track jour.jour; let index = $index) {
+                @for (jour of jours; track jour.jour) {
                   <div class="chart-column">
                     <span class="chart-value">{{ montantCourt(jour.montant) }}</span>
                     <div class="chart-track">
                       <div
                         class="chart-bar"
-                        [class.chart-bar-highlight]="index === jours.length - 1"
                         [style.height.%]="hauteurBarre(jour.montant, jours)"
                       ></div>
                     </div>
@@ -188,22 +188,26 @@ import { DashboardService } from './dashboard.service';
     `
       :host {
         display: block;
-        padding: 28px 24px 46px;
+        padding: var(--page-pad-y) var(--page-pad-x) 48px;
         color: var(--ink);
         background: var(--paper);
       }
-      .heading { margin: 0 0 16px; }
+      .heading { margin: 0 0 20px; }
       h1 {
         margin: 0;
         font-family: var(--font-display);
-        font-size: 28px;
-        line-height: 34px;
+        font-size: 1.75rem;
+        line-height: 1.15;
       }
-      .subtitle { margin: 6px 0 0; color: var(--muted); }
+      .subtitle {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 0.9375rem;
+      }
       .page-card {
-        padding: 16px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        padding: 24px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
         background: var(--surface);
       }
       .filters {
@@ -211,98 +215,144 @@ import { DashboardService } from './dashboard.service';
         flex-wrap: wrap;
         align-items: end;
         gap: 16px;
-        padding-bottom: 16px;
-        border-bottom: 1px solid var(--line);
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--separator);
       }
-      label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
+      label {
+        display: grid;
+        gap: 6px;
+        color: var(--ink);
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
       input, select {
-        min-height: 38px;
-        padding: 8px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        min-height: var(--control-height);
+        min-width: 180px;
+        padding: 0 12px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius-control);
         font: inherit;
+        font-size: 1rem;
         background: var(--surface);
         color: var(--ink);
-        font-size: 13px;
       }
       button {
-        min-height: 38px;
-        padding: 8px 16px;
+        min-height: var(--control-height);
+        padding: 0 20px;
         border: 1px solid transparent;
-        border-radius: 4px;
-        background: var(--forest);
+        border-radius: var(--radius-control);
+        background: var(--primary);
         color: var(--primary-contrast);
         font: inherit;
-        font-size: 13px;
+        font-size: 0.9375rem;
         font-weight: 600;
         cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+        color: var(--primary-hover-contrast);
       }
       button:disabled { opacity: 0.6; cursor: wait; }
-      .field-error, .error { color: var(--danger); }
-      .field-error { max-width: 250px; font-weight: 400; }
-      .status, .empty { margin: 22px 0 0; color: var(--muted); }
-      .error { margin-top: 20px; }
+      .field-error {
+        max-width: 280px;
+        color: var(--danger);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        line-height: 1.4;
+      }
+      .error {
+        margin-top: 20px;
+        padding: 14px 16px;
+        border: 1px solid var(--danger-border);
+        border-radius: var(--radius-control);
+        background: var(--danger-surface);
+        color: var(--danger-ink);
+        font-size: 0.9375rem;
+      }
       .error p { margin: 8px 0 0; }
+      .status, .empty {
+        margin: 20px 0 0;
+        color: var(--muted);
+        font-size: 0.9375rem;
+      }
       .kpis {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 24px;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
         margin-top: 24px;
       }
       .kpi {
         display: grid;
-        gap: 12px;
-        padding: 22px 24px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--surface);
+        gap: 8px;
+        padding: 20px 24px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-card);
+        background: var(--surface-low);
       }
-      .kpi span { color: var(--muted); font-weight: 600; }
+      .kpi span {
+        color: var(--muted);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
       .kpi strong {
         font-family: var(--font-display);
-        font-size: 32px;
-        line-height: 38px;
+        font-size: 2rem;
+        line-height: 1.15;
         font-variant-numeric: tabular-nums;
       }
       .comparison-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 24px;
-        margin-top: 24px;
+        margin-top: 28px;
       }
       .data-section { min-width: 0; margin-top: 0; }
       .daily-section { margin-top: 28px; }
-      h2 { margin: 0 0 12px; font-size: 18px; }
-      .table-scroll { overflow-x: auto; }
+      h2 { margin: 0 0 12px; font-size: 1.25rem; }
+      .table-scroll {
+        overflow-x: auto;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-row);
+        background: var(--surface);
+      }
       table { width: 100%; border-collapse: collapse; text-align: left; }
-      th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+      th, td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--separator);
+        font-size: 0.875rem;
+      }
+      tbody tr:last-child td { border-bottom: 0; }
       th {
         background: var(--surface-low);
         color: var(--muted);
-        font-size: 11px;
+        font-size: 0.75rem;
         font-weight: 600;
         text-align: left;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
       }
       td:nth-child(n + 2), th:nth-child(n + 2) { text-align: right; }
       .chart {
-        min-height: 210px;
+        min-height: 220px;
         display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
         align-items: end;
         gap: 12px;
-        margin-bottom: 8px;
-        padding: 22px 24px 12px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        margin-bottom: 12px;
+        padding: 24px 24px 14px;
+        border: 1px solid var(--separator);
+        border-radius: var(--radius-control);
         background:
           repeating-linear-gradient(to top, transparent 0, transparent 38px, var(--line) 39px, transparent 40px),
-          var(--surface);
+          var(--surface-low);
       }
       .chart-column {
         min-width: 0;
         height: 170px;
         display: grid;
-        grid-template-rows: 18px 1fr 18px;
+        grid-template-rows: 20px 1fr 20px;
         justify-items: center;
         align-items: end;
       }
@@ -310,11 +360,11 @@ import { DashboardService } from './dashboard.service';
       .chart-date {
         color: var(--muted);
         font-family: var(--font-family);
-        font-size: 10px;
+        font-size: 0.75rem;
         white-space: nowrap;
       }
       .chart-track {
-        width: min(100%, 48px);
+        width: min(100%, 44px);
         height: 100%;
         display: flex;
         align-items: end;
@@ -322,10 +372,9 @@ import { DashboardService } from './dashboard.service';
       .chart-bar {
         width: 100%;
         min-height: 3px;
-        border-radius: 4px 4px 0 0;
-        background: var(--forest);
+        border-radius: 6px 6px 0 0;
+        background: var(--primary);
       }
-      .chart-bar-highlight { background: var(--gold); }
       @media (max-width: 760px) {
         :host { padding: 20px 16px 32px; }
         .page-card { padding: 16px; }
@@ -333,8 +382,8 @@ import { DashboardService } from './dashboard.service';
         input, select, button { width: 100%; }
         .kpis { grid-template-columns: 1fr; }
         .comparison-grid { grid-template-columns: 1fr; }
-        .chart { gap: 6px; padding: 18px 10px 10px; }
-        .chart-value, .chart-date { font-size: 9px; }
+        .chart { gap: 8px; padding: 20px 12px 10px; }
+        .chart-value, .chart-date { font-size: 0.75rem; }
       }
     `,
   ],
