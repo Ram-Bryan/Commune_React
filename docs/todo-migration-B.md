@@ -15,8 +15,9 @@ métier restent dans les modèles APJ (`createObject`, `updateObject`, `validerO
 
 - Entité produit unique : `AS_INGREDIENTS` (`produits.Ingredients` legacy). La table
   orpheline `Produit` et `annexe.Produit` sont abandonnées.
-- `AS_INGREDIENTS.TYPESTOCK` conservé, table `TYPESTOCK` conservée et seedée
-  (`FIFO`, `LIFO`, `CUMP`, `LOT`), FK conservée.
+- `AS_INGREDIENTS.TYPESTOCK` conservé, table `TYPESTOCK` conservée avec FK.
+  Le seed (`FIFO`, `LIFO`, `CUMP`, `LOT`) est reporté à l'étape d'import des données
+  (aucune donnée dans les migrations de schéma).
 - `CLIENT` : ajout de `IDPERSONNE` (lookup `personnes`), migration des `PERSONNE`
   existantes vers `CLIENT`. On ne supprime pas `PERSONNE`.
 - Devises / taux de change ignorés : pas de table `DEVISE`, pas de FK, colonnes legacy
@@ -41,6 +42,22 @@ métier restent dans les modèles APJ (`createObject`, `updateObject`, `validerO
 ---
 
 ## 2. Base de données
+
+### 2.0 Schéma créé (migrations appliquées)
+
+Les scripts SQL de schéma sans aucune donnée sont dans `sql/achat-vente/`
+(à exécuter manuellement dans SQL*Plus) :
+
+- `002_referentiels.sql` : 16 tables référentielles (dont `TYPESTOCK` et
+  `HISTORIQUEPUING`), `CLIENT.IDPERSONNE` + FK `PERSONNE` + index ;
+- `003_vente.sql` : 6 tables de vente ;
+- `004_achat.sql` : 9 tables d'achat ;
+- `005_stock.sql` : 6 tables de stock.
+
+Total : **37 tables**, avec index, contraintes, séquences `SEQ_*` et fonctions
+`GETSEQ_*` associées. Les FK vers les tables hors MVP sont omises et les colonnes
+legacy correspondantes conservées. Aucune vue ni donnée (seed `TYPESTOCK` inclus)
+n'est créée à ce stade ; l'import legacy et les vues/Lib/Cpl viendront ensuite.
 
 ### 2.1 Tables à créer / conserver
 
@@ -383,10 +400,11 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 
 ## 5. Ordre d'exécution suggéré
 
-1. [ ] Écrire les migrations SQL : schéma cible (tables, colonnes, index, séquences,
-       fonctions, seed `TYPESTOCK`), changement `CLIENT` + `IDPERSONNE`, nettoyage FK.
-2. [ ] Préparer l'import des données legacy + script `PERSONNE → CLIENT` + contrôles
-       d'intégrité.
+1. [x] Écrire et appliquer les migrations SQL du schéma cible (tables, colonnes,
+       index, séquences, fonctions, changement `CLIENT` + `IDPERSONNE`, FK nettoyées),
+       sans donnée. Le seed `TYPESTOCK` est reporté à l'étape 2.
+2. [ ] Préparer l'import des données legacy (dont seed `TYPESTOCK`) + script
+       `PERSONNE → CLIENT` + contrôles d'intégrité.
 3. [ ] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
        (agrégats KPI ventes/achats/stock).
 4. [ ] Migrer les modèles backend dans `commune` : référentiels, `Client`, documents
