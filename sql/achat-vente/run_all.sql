@@ -1,6 +1,7 @@
 -- Relance complète du module achat / vente / stock.
 -- Supprime les 37 tables/séquences/fonctions cibles, recrée le schéma,
--- importe les données AKOHO puis exécute les contrôles.
+-- importe les données AKOHO, exécute les contrôles puis crée les vues
+-- applicatives et la vue DASHBOARD_LIB étendue.
 --
 -- À exécuter dans SQL*Plus : @/tmp/achat-vente/run_all.sql
 
@@ -21,3 +22,5 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/008_client_personne.sql
 @/tmp/achat-vente/009_sequences.sql
 @/tmp/achat-vente/010_verification.sql
+@/tmp/achat-vente/vues.sql
+@/tmp/achat-vente/dashboardlib.sql

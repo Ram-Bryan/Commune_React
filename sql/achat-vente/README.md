@@ -19,6 +19,18 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/run_all.sql
 ```
 
+`run_all.sql` enchaîne le reset (`drop.sql`), les droits `AKOHO`, le schéma
+(`002` à `005`), l'import (`007` à `009`), la vérification (`010`), puis les vues
+applicatives (`vues.sql`) et la vue `DASHBOARD_LIB` étendue (`dashboardlib.sql`).
+
+Pour ne (re)créer que les vues après l'import :
+
+```sql
+CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/vues.sql
+@/tmp/achat-vente/dashboardlib.sql
+```
+
 <!-- 
 Si separement:
 
@@ -35,6 +47,7 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/008_client_personne.sql
 @/tmp/achat-vente/009_sequences.sql
 @/tmp/achat-vente/010_verification.sql
+@/tmp/achat-vente/vues.sql
+@/tmp/achat-vente/dashboardlib.sql
 ```
  -->
-

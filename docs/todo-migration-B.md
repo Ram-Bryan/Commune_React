@@ -16,8 +16,8 @@ métier restent dans les modèles APJ (`createObject`, `updateObject`, `validerO
 - Entité produit unique : `AS_INGREDIENTS` (`produits.Ingredients` legacy). La table
   orpheline `Produit` et `annexe.Produit` sont abandonnées.
 - `AS_INGREDIENTS.TYPESTOCK` conservé, table `TYPESTOCK` conservée avec FK.
-  Le seed (`FIFO`, `LIFO`, `CUMP`, `LOT`) est reporté à l'étape d'import des données
-  (aucune donnée dans les migrations de schéma).
+  Le seed (`FIFO`, `LIFO`, `CUMP`, `LOT`) est importé avec les données legacy par
+  `007_import_donnees.sql`.
 - `CLIENT` : ajout de `IDPERSONNE` (lookup `personnes`), migration des `PERSONNE`
   existantes vers `CLIENT`. On ne supprime pas `PERSONNE`.
 - Devises / taux de change ignorés : pas de table `DEVISE`, pas de FK, colonnes legacy
@@ -26,7 +26,7 @@ métier restent dans les modèles APJ (`createObject`, `updateObject`, `validerO
 - Périmètre stock : on garde les tables dont le noyau dépend (`STOCK_ENGAGE`,
   `TRANSFERTSTOCK`, `EQUIVALENCEVENTE`, `HISTORIQUEPRIX`, `TARIF_INGREDIENTS`).
   On exclut `CARTON`, `INDISPONIBILITE`, `MAGASIN_COMPTE`.
-- Reprise de données : extraction des données legacy prévue.
+- Reprise de données : import SQL `AKOHO → COMMUNE` réalisé et vérifié (`006` à `010`).
 - Rôles : admin = toutes les permissions (`insert`, `update`, `delete`, `validate`, `annuler`).
 - Dashboard / KPI : pas de nouvelles classes dédiées KPI (`KpiVente`, `KpiAchat`,
   `KpiStock`, `KpiMarge`, etc.). On modifie/étend la classe existante `DashboardLib`
@@ -60,7 +60,9 @@ conservent toutes les colonnes physiques de `module.sql` (plus `CLIENT.IDPERSONN
 y compris celles hors MVP qui resteront hors annotations/modèles. Seules les tables
 hors MVP et les FK correspondantes ont été écartées. Les 37 tables sont toutes dans
 le périmètre MVP (15 référentiels/produit + `CLIENT` + 9 achat + 6 vente + 6 stock).
-Aucune vue ni donnée (seed `TYPESTOCK` inclus) n'est créée à ce stade.
+Les vues applicatives de lecture et la vue `dashboard_lib` étendue sont créées
+ensuite par `vues.sql` et `dashboardlib.sql`. Les données (seed `TYPESTOCK` inclus)
+ont été importées via les scripts ci-dessous.
 
 Les scripts d'import manuel (SQL*Plus) sont dans le même dossier :
 
@@ -73,14 +75,40 @@ Les scripts d'import manuel (SQL*Plus) sont dans le même dossier :
 - `009_sequences.sql` : recalage des 37 séquences `SEQ_*` au-dessus des ID importés
   (après `008` pour `SEQ_CLIENT`) ;
 - `010_verification.sql` : contrôles comptages AKOHO/COMMUNE, cohérence
-  `PERSONNE`/`CLIENT`, contraintes/fonctions et positions des séquences.
+  `PERSONNE`/`CLIENT`, contraintes/fonctions et positions des séquences ;
+- `vues.sql` : 38 vues applicatives de lecture (produits, achat, vente, stock,
+  référentiels et numérotation) simplifiées pour le MVP ;
+- `dashboardlib.sql` : `CREATE OR REPLACE VIEW DASHBOARD_LIB` étendue aux KPI
+  actes + ventes + achats + stock.
 
 Ordre d'exécution complet (SQL*Plus) : `006` en `AKOHO`, puis `002`, `003`, `004`,
-`005` (schéma), `007`, `008`, `009`, `010` en `COMMUNE`. Le README du dossier liste
-directement les deux `CONNECT` et tous les scripts `@/tmp/achat-vente/...`.
+`005` (schéma), `007`, `008`, `009`, `010`, `vues`, `dashboardlib` en `COMMUNE`.
+Le README du dossier liste directement les deux `CONNECT` et tous les scripts
+`@/tmp/achat-vente/...`.
 L'import se fait côté serveur par `INSERT ... SELECT`, sans dump ni CSV.
 Les colonnes `ETAT` cibles reprennent les types legacy de `module.sql` :
 `NUMBER(*,0)` ou `NUMBER` selon la table (valeurs legacy jusqu'à 11).
+
+**Vues applicatives et dashboard (testés dans Oracle) :**
+- 38 vues créées dans `vues.sql`, toutes valides ; noms/ordre des colonnes conformes
+  aux contrats legacy (les vues `VENTE_DETAILS_LIB`/`VENTE_DETAILS_CPL` sont enrichies
+  après les colonnes legacy) ;
+- `DASHBOARD_LIB` étendue : actes validés (lignes existantes) + ventes validées
+  (`VENTE_CPL.MONTANTTTC`), factures fournisseurs validées
+  (`FACTUREFOURNISSEURCPL.MONTANTTTC`) et stock courant (`V_ETATSTOCK_ING`) via les
+  pseudo-communes/pseudo-types `VENTE`, `ACHAT`, `STOCK` ; `ID` préfixé et unique ;
+- contrôles de comptage/compilation : 0 vue invalide, 0 erreur `USER_ERRORS`.
+
+**Import exécuté et vérifié (`010_verification.sql` : toutes les lignes `OK`) :**
+- 37 tables importées avec des comptages identiques à AKOHO ;
+- `TYPESTOCK` : 4 lignes (`FIFO`, `LIFO`, `CUMP`, `LOT`) ;
+- `CLIENT` : 5288 clients legacy importés ; `008` en a rattaché 1 à une `PERSONNE`
+  (`CLI002182` → `PER000017`) et en a créé 12 pour les 12 autres `PERSONNE`
+  (`CLI002183` à `CLI002194`) → **5300 clients** au total, dont 5287 legacy sans
+  `PERSONNE` ;
+- 0 contrainte désactivée/non validée, 0 fonction `GETSEQ_*` invalide, séquences
+  recalées au-dessus des ID importés ;
+- commande de relance complète : `@/tmp/achat-vente/run_all.sql`.
 
 ### 2.1 Tables à créer / conserver
 
@@ -182,7 +210,7 @@ expressions tordues des vues legacy.
 
 ### 2.5 Reprise de données
 
-- Importer les données des 37 tables du MVP depuis AKOHO par `GRANT SELECT` puis
+- [x] Importer les données des 37 tables du MVP depuis AKOHO par `GRANT SELECT` puis
   `INSERT ... SELECT` serveur-à-serveur dans l'ordre des dépendances
   (`006_grants_select_akoho.sql` puis `007_import_donnees.sql`).
 - Seed `TYPESTOCK` (`FIFO`, `LIFO`, `CUMP`, `LOT`) puis aligner
@@ -430,10 +458,14 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 1. [x] Écrire et appliquer les migrations SQL du schéma cible (tables, colonnes,
        index, séquences, fonctions, changement `CLIENT` + `IDPERSONNE`, FK nettoyées),
        sans donnée. Le seed `TYPESTOCK` est reporté à l'étape 2.
-2. [ ] Exécuter l'import des données legacy (dont seed `TYPESTOCK`) avec les scripts
-       `006` à `010` (`PERSONNE → CLIENT` + contrôles d'intégrité).
-3. [ ] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
-       (agrégats KPI ventes/achats/stock).
+2. [x] Exécuter l'import des données legacy (dont seed `TYPESTOCK`) avec les scripts
+       `006` à `010` (`PERSONNE → CLIENT` + contrôles d'intégrité). Vérifié : 37 tables
+       importées, `010` toutes lignes `OK`, 5300 `CLIENT` (5288 legacy + 12 issus de
+       `PERSONNE`), séquences recalées.
+3. [x] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
+       (agrégats KPI ventes/achats/stock). SQL applicatif de lecture, pas migration :
+       `vues.sql` (38 vues) et `dashboardlib.sql` testés dans Oracle et intégrés à
+       `run_all.sql` ; le reste des lectures/KPI sera complété au fil du backend.
 4. [ ] Migrer les modèles backend dans `commune` : référentiels, `Client`, documents
        achat/vente, stock, en supprimant annexes et dépendances interdites.
 5. [ ] Implémenter le moteur stock `typeStock` (FIFO/LIFO/CUMP/LOT) + engagements +
