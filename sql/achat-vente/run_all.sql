@@ -1,0 +1,23 @@
+-- Relance complète du module achat / vente / stock.
+-- Supprime les 37 tables/séquences/fonctions cibles, recrée le schéma,
+-- importe les données AKOHO puis exécute les contrôles.
+--
+-- À exécuter dans SQL*Plus : @/tmp/achat-vente/run_all.sql
+
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+
+CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/drop.sql
+
+CONNECT akoho/Akoho123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/006_grants_select_akoho.sql
+
+CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/002_referentiels.sql
+@/tmp/achat-vente/003_vente.sql
+@/tmp/achat-vente/004_achat.sql
+@/tmp/achat-vente/005_stock.sql
+@/tmp/achat-vente/007_import_donnees.sql
+@/tmp/achat-vente/008_client_personne.sql
+@/tmp/achat-vente/009_sequences.sql
+@/tmp/achat-vente/010_verification.sql

@@ -1,0 +1,728 @@
+-- Migration des données achat / vente / stock : vérification post-import.
+--
+-- À exécuter connecté en COMMUNE, après 006, 007, 008 et 009 :
+--   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/010_verification.sql
+--
+-- Contrôles : comptages AKOHO/COMMUNE, cohérence PERSONNE/CLIENT,
+-- contraintes et objets, position des séquences. Statut attendu : OK partout ;
+-- les lignes INFO sont informatives (écart CLIENT normal = clients créés par 008).
+
+SET DEFINE OFF
+SET LINESIZE 220
+SET PAGESIZE 500
+SET FEEDBACK OFF
+SET VERIFY OFF
+COLUMN nom_table FORMAT A32
+COLUMN nom_sequence FORMAT A38
+COLUMN controle FORMAT A48
+COLUMN statut FORMAT A6
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+
+PROMPT === 1. Comptages des tables (AKOHO -> COMMUNE) ===
+WITH comptages AS (
+  SELECT 'TYPESTOCK' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TYPESTOCK) AS source_rows,
+         (SELECT COUNT(*) FROM TYPESTOCK) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_UNITE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_UNITE) AS source_rows,
+         (SELECT COUNT(*) FROM AS_UNITE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'CATEGORIEINGREDIENT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.CATEGORIEINGREDIENT) AS source_rows,
+         (SELECT COUNT(*) FROM CATEGORIEINGREDIENT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TYPEMAGASIN' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TYPEMAGASIN) AS source_rows,
+         (SELECT COUNT(*) FROM TYPEMAGASIN) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TYPEFOURNISSEUR' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TYPEFOURNISSEUR) AS source_rows,
+         (SELECT COUNT(*) FROM TYPEFOURNISSEUR) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TYPEACHAT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TYPEACHAT) AS source_rows,
+         (SELECT COUNT(*) FROM TYPEACHAT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'MODEPAIEMENT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.MODEPAIEMENT) AS source_rows,
+         (SELECT COUNT(*) FROM MODEPAIEMENT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TYPEMVTSTOCK' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TYPEMVTSTOCK) AS source_rows,
+         (SELECT COUNT(*) FROM TYPEMVTSTOCK) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'MAGASIN2' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.MAGASIN2) AS source_rows,
+         (SELECT COUNT(*) FROM MAGASIN2) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'FOURNISSEUR' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.FOURNISSEUR) AS source_rows,
+         (SELECT COUNT(*) FROM FOURNISSEUR) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_INGREDIENTS' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_INGREDIENTS) AS source_rows,
+         (SELECT COUNT(*) FROM AS_INGREDIENTS) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TARIF_INGREDIENTS' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TARIF_INGREDIENTS) AS source_rows,
+         (SELECT COUNT(*) FROM TARIF_INGREDIENTS) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'EQUIVALENCEVENTE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.EQUIVALENCEVENTE) AS source_rows,
+         (SELECT COUNT(*) FROM EQUIVALENCEVENTE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'HISTORIQUEPRIX' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.HISTORIQUEPRIX) AS source_rows,
+         (SELECT COUNT(*) FROM HISTORIQUEPRIX) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'HISTORIQUEPUING' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.HISTORIQUEPUING) AS source_rows,
+         (SELECT COUNT(*) FROM HISTORIQUEPUING) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'CLIENT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.CLIENT) AS source_rows,
+         (SELECT COUNT(*) FROM CLIENT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'BONDECOMMANDE_CLIENT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.BONDECOMMANDE_CLIENT) AS source_rows,
+         (SELECT COUNT(*) FROM BONDECOMMANDE_CLIENT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'BONDECOMMANDE_CLIENT_FILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.BONDECOMMANDE_CLIENT_FILLE) AS source_rows,
+         (SELECT COUNT(*) FROM BONDECOMMANDE_CLIENT_FILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'VENTE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.VENTE) AS source_rows,
+         (SELECT COUNT(*) FROM VENTE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'VENTE_DETAILS' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.VENTE_DETAILS) AS source_rows,
+         (SELECT COUNT(*) FROM VENTE_DETAILS) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDELIVRAISON_CLIENT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDELIVRAISON_CLIENT) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDELIVRAISON_CLIENT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDELIVRAISON_CLIENT_FILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDELIVRAISON_CLIENT_FILLE) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDELIVRAISON_CLIENT_FILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'DMDACHAT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.DMDACHAT) AS source_rows,
+         (SELECT COUNT(*) FROM DMDACHAT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'DMDACHATFILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.DMDACHATFILLE) AS source_rows,
+         (SELECT COUNT(*) FROM DMDACHATFILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'HISTORIQUEVALIDATIONDMDACHAT' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.HISTORIQUEVALIDATIONDMDACHAT) AS source_rows,
+         (SELECT COUNT(*) FROM HISTORIQUEVALIDATIONDMDACHAT) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'FACTUREFOURNISSEUR' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.FACTUREFOURNISSEUR) AS source_rows,
+         (SELECT COUNT(*) FROM FACTUREFOURNISSEUR) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'FACTUREFOURNISSEURFILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.FACTUREFOURNISSEURFILLE) AS source_rows,
+         (SELECT COUNT(*) FROM FACTUREFOURNISSEURFILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDECOMMANDE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDECOMMANDE) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDECOMMANDE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDECOMMANDE_FILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDECOMMANDE_FILLE) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDECOMMANDE_FILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDELIVRAISON' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDELIVRAISON) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDELIVRAISON) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'AS_BONDELIVRAISON_FILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.AS_BONDELIVRAISON_FILLE) AS source_rows,
+         (SELECT COUNT(*) FROM AS_BONDELIVRAISON_FILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'MVTSTOCK' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.MVTSTOCK) AS source_rows,
+         (SELECT COUNT(*) FROM MVTSTOCK) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'MVTSTOCKFILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.MVTSTOCKFILLE) AS source_rows,
+         (SELECT COUNT(*) FROM MVTSTOCKFILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'STOCK_ENGAGE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.STOCK_ENGAGE) AS source_rows,
+         (SELECT COUNT(*) FROM STOCK_ENGAGE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'STOCK_ENGAGE_FILLE' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.STOCK_ENGAGE_FILLE) AS source_rows,
+         (SELECT COUNT(*) FROM STOCK_ENGAGE_FILLE) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TRANSFERTSTOCK' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TRANSFERTSTOCK) AS source_rows,
+         (SELECT COUNT(*) FROM TRANSFERTSTOCK) AS cible_rows
+  FROM DUAL
+  UNION ALL
+  SELECT 'TRANSFERTSTOCKDETAILS' AS nom_table,
+         (SELECT COUNT(*) FROM AKOHO.TRANSFERTSTOCKDETAILS) AS source_rows,
+         (SELECT COUNT(*) FROM TRANSFERTSTOCKDETAILS) AS cible_rows
+  FROM DUAL
+)
+SELECT nom_table, source_rows, cible_rows, cible_rows - source_rows AS ecart,
+       CASE
+         WHEN nom_table = 'CLIENT' AND cible_rows >= source_rows THEN 'OK'
+         WHEN nom_table <> 'CLIENT' AND source_rows = cible_rows THEN 'OK'
+         ELSE 'KO'
+       END AS statut
+FROM comptages
+ORDER BY CASE WHEN nom_table = 'CLIENT' THEN 1 ELSE 0 END, nom_table;
+
+PROMPT === 2. Coherence PERSONNE / CLIENT ===
+SELECT 'PERSONNE sans CLIENT' AS controle, COUNT(*) AS valeur,
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END AS statut
+FROM PERSONNE p
+WHERE NOT EXISTS (SELECT 1 FROM CLIENT c WHERE c.IDPERSONNE = p.ID)
+UNION ALL
+SELECT 'CLIENT legacy manquants', COUNT(*),
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END
+FROM AKOHO.CLIENT a
+WHERE NOT EXISTS (SELECT 1 FROM CLIENT c WHERE c.ID = a.ID)
+UNION ALL
+SELECT 'CLIENT.IDPERSONNE orphelins', COUNT(*),
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END
+FROM CLIENT c
+WHERE c.IDPERSONNE IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM PERSONNE p WHERE p.ID = c.IDPERSONNE)
+UNION ALL
+SELECT 'PERSONNE liees a plusieurs CLIENT', COUNT(*),
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END
+FROM (SELECT IDPERSONNE FROM CLIENT
+      WHERE IDPERSONNE IS NOT NULL
+      GROUP BY IDPERSONNE HAVING COUNT(*) > 1)
+UNION ALL
+SELECT 'CLIENT issus de PERSONNE (non legacy)', COUNT(*), 'INFO'
+FROM CLIENT c
+WHERE NOT EXISTS (SELECT 1 FROM AKOHO.CLIENT a WHERE a.ID = c.ID)
+UNION ALL
+SELECT 'CLIENT legacy rattaches a une PERSONNE', COUNT(*), 'INFO'
+FROM CLIENT c
+WHERE c.IDPERSONNE IS NOT NULL
+  AND EXISTS (SELECT 1 FROM AKOHO.CLIENT a WHERE a.ID = c.ID)
+UNION ALL
+SELECT 'CLIENT legacy sans PERSONNE', COUNT(*), 'INFO'
+FROM CLIENT c
+WHERE c.IDPERSONNE IS NULL
+  AND EXISTS (SELECT 1 FROM AKOHO.CLIENT a WHERE a.ID = c.ID);
+
+PROMPT === 3. Tables, contraintes et fonctions ===
+SELECT 'Tables cibles presentes (37 attendues)' AS controle, COUNT(*) AS valeur,
+       CASE WHEN COUNT(*) = 37 THEN 'OK' ELSE 'KO' END AS statut
+FROM user_tables
+WHERE table_name IN (
+    'TYPESTOCK',
+    'AS_UNITE',
+    'CATEGORIEINGREDIENT',
+    'TYPEMAGASIN',
+    'TYPEFOURNISSEUR',
+    'TYPEACHAT',
+    'MODEPAIEMENT',
+    'TYPEMVTSTOCK',
+    'MAGASIN2',
+    'FOURNISSEUR',
+    'AS_INGREDIENTS',
+    'TARIF_INGREDIENTS',
+    'EQUIVALENCEVENTE',
+    'HISTORIQUEPRIX',
+    'HISTORIQUEPUING',
+    'CLIENT',
+    'BONDECOMMANDE_CLIENT',
+    'BONDECOMMANDE_CLIENT_FILLE',
+    'VENTE',
+    'VENTE_DETAILS',
+    'AS_BONDELIVRAISON_CLIENT',
+    'AS_BONDELIVRAISON_CLIENT_FILLE',
+    'DMDACHAT',
+    'DMDACHATFILLE',
+    'HISTORIQUEVALIDATIONDMDACHAT',
+    'FACTUREFOURNISSEUR',
+    'FACTUREFOURNISSEURFILLE',
+    'AS_BONDECOMMANDE',
+    'AS_BONDECOMMANDE_FILLE',
+    'AS_BONDELIVRAISON',
+    'AS_BONDELIVRAISON_FILLE',
+    'MVTSTOCK',
+    'MVTSTOCKFILLE',
+    'STOCK_ENGAGE',
+    'STOCK_ENGAGE_FILLE',
+    'TRANSFERTSTOCK',
+    'TRANSFERTSTOCKDETAILS'
+)
+UNION ALL
+SELECT 'Contraintes desactivees ou non validees', COUNT(*),
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END
+FROM user_constraints
+WHERE table_name IN (
+    'TYPESTOCK',
+    'AS_UNITE',
+    'CATEGORIEINGREDIENT',
+    'TYPEMAGASIN',
+    'TYPEFOURNISSEUR',
+    'TYPEACHAT',
+    'MODEPAIEMENT',
+    'TYPEMVTSTOCK',
+    'MAGASIN2',
+    'FOURNISSEUR',
+    'AS_INGREDIENTS',
+    'TARIF_INGREDIENTS',
+    'EQUIVALENCEVENTE',
+    'HISTORIQUEPRIX',
+    'HISTORIQUEPUING',
+    'CLIENT',
+    'BONDECOMMANDE_CLIENT',
+    'BONDECOMMANDE_CLIENT_FILLE',
+    'VENTE',
+    'VENTE_DETAILS',
+    'AS_BONDELIVRAISON_CLIENT',
+    'AS_BONDELIVRAISON_CLIENT_FILLE',
+    'DMDACHAT',
+    'DMDACHATFILLE',
+    'HISTORIQUEVALIDATIONDMDACHAT',
+    'FACTUREFOURNISSEUR',
+    'FACTUREFOURNISSEURFILLE',
+    'AS_BONDECOMMANDE',
+    'AS_BONDECOMMANDE_FILLE',
+    'AS_BONDELIVRAISON',
+    'AS_BONDELIVRAISON_FILLE',
+    'MVTSTOCK',
+    'MVTSTOCKFILLE',
+    'STOCK_ENGAGE',
+    'STOCK_ENGAGE_FILLE',
+    'TRANSFERTSTOCK',
+    'TRANSFERTSTOCKDETAILS'
+)
+  AND (status <> 'ENABLED' OR validated <> 'VALIDATED')
+UNION ALL
+SELECT 'Fonctions GETSEQ invalides', COUNT(*),
+       CASE WHEN COUNT(*) = 0 THEN 'OK' ELSE 'KO' END
+FROM user_objects
+WHERE object_type = 'FUNCTION'
+  AND status = 'INVALID'
+  AND object_name IN (
+    'GETSEQ_INGREDIENTS',
+    'GETSEQ_UNITE',
+    'GETSEQ_CATEGING',
+    'GETSEQ_TYPESTOCK',
+    'GETSEQ_TARIF_INGREDIENTS',
+    'GETSEQ_EQUIVALENCEVENTE',
+    'GETSEQ_HISTORIQUEPRIX',
+    'GETSEQ_HISTORIQUEPUING',
+    'GETSEQ_FOURNISSEUR',
+    'GETSEQ_TYPEFOURNISSEUR',
+    'GETSEQ_TYPEACHAT',
+    'GETSEQ_MODEPAIEMENT',
+    'GETSEQ_MAGASIN2',
+    'GETSEQ_TYPEMAGASIN',
+    'GETSEQ_TYPEMVTSTOCK',
+    'GETSEQ_CLIENT',
+    'GETSEQ_BC_CLIENT',
+    'GETSEQ_BC_CLIENT_FILLE',
+    'GETSEQ_VENTE',
+    'GETSEQ_VENTE_DETAILS',
+    'GETSEQ_BL_CLIENT',
+    'GETSEQ_BL_CLIENT_FILLE',
+    'GETSEQ_DMDACHAT',
+    'GETSEQ_DMDACHATFILLE',
+    'GETSEQ_HISTOVALIDATIONDMD',
+    'GETSEQ_FACTUREFOURNISSEUR',
+    'GETSEQ_FACTUREFOURNISSEURFILLE',
+    'GETSEQ_AS_BONDECOMMANDE',
+    'GETSEQ_AS_BONDECOMMANDE_FILLE',
+    'GETSEQ_AS_BONDELIVRAISON',
+    'GETSEQ_AS_BONDELIVRAISON_FILLE',
+    'GETSEQ_MVTSTOCK',
+    'GETSEQ_MVTSTOCKFILLE',
+    'GETSEQ_STOCK_ENGAGE',
+    'GETSEQ_STOCK_ENGAGE_FILLE',
+    'GETSEQ_TRANSFERTSTOCK',
+    'GETSEQ_TRANSFERTSTOCKDETAILS'
+);
+
+PROMPT === 4. Positions des sequences ===
+WITH max_ids AS (
+  SELECT 'SEQ_TYPESTOCK' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TYPESTOCK) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_UNITE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_UNITE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_CATEGING' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM CATEGORIEINGREDIENT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TYPEMAGASIN' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TYPEMAGASIN) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TYPEFOURNISSEUR' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TYPEFOURNISSEUR) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TYPEACHAT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TYPEACHAT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_MODEPAIEMENT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM MODEPAIEMENT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TYPEMVTSTOCK' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TYPEMVTSTOCK) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_MAGASIN2' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM MAGASIN2) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_FOURNISSEUR' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM FOURNISSEUR) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_INGREDIENTS' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_INGREDIENTS) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TARIF_INGREDIENTS' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TARIF_INGREDIENTS) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_EQUIVALENCEVENTE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM EQUIVALENCEVENTE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_HISTORIQUEPRIX' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM HISTORIQUEPRIX) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_HISTORIQUEPUING' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM HISTORIQUEPUING) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_CLIENT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM CLIENT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_BC_CLIENT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM BONDECOMMANDE_CLIENT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_BC_CLIENT_FILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM BONDECOMMANDE_CLIENT_FILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_VENTE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM VENTE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_VENTE_DETAILS' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM VENTE_DETAILS) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_BL_CLIENT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDELIVRAISON_CLIENT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_BL_CLIENT_FILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDELIVRAISON_CLIENT_FILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_DMDACHAT' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM DMDACHAT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_DMDACHATFILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM DMDACHATFILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_HISTOVALIDATIONDMD' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM HISTORIQUEVALIDATIONDMDACHAT) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_FACTUREFOURNISSEUR' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM FACTUREFOURNISSEUR) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_FACTUREFOURNISSEURFILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM FACTUREFOURNISSEURFILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_AS_BONDECOMMANDE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDECOMMANDE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_AS_BONDECOMMANDE_FILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDECOMMANDE_FILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_AS_BONDELIVRAISON' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDELIVRAISON) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_AS_BONDELIVRAISON_FILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM AS_BONDELIVRAISON_FILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_MVTSTOCK' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM MVTSTOCK) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_MVTSTOCKFILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM MVTSTOCKFILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_STOCK_ENGAGE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM STOCK_ENGAGE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_STOCK_ENGAGE_FILLE' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM STOCK_ENGAGE_FILLE) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TRANSFERTSTOCK' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TRANSFERTSTOCK) AS max_id
+  FROM DUAL
+  UNION ALL
+  SELECT 'SEQ_TRANSFERTSTOCKDETAILS' AS nom_sequence,
+         (SELECT NVL(MAX(CASE
+             WHEN REGEXP_LIKE(ID, '^[A-Z]*[0-9]{1,6}$')
+               THEN TO_NUMBER(REGEXP_REPLACE(ID, '[^0-9]', ''))
+             WHEN REGEXP_LIKE(ID, '^[A-Z]+[0-9]{12}$')
+               THEN TO_NUMBER(SUBSTR(REGEXP_SUBSTR(ID, '[0-9]{6}'), 1, 6))
+           END), 0) FROM TRANSFERTSTOCKDETAILS) AS max_id
+  FROM DUAL
+)
+SELECT m.nom_sequence, m.max_id, u.last_number AS prochaine_valeur,
+       CASE WHEN u.last_number > m.max_id THEN 'OK' ELSE 'KO' END AS statut
+FROM max_ids m
+LEFT JOIN user_sequences u ON u.sequence_name = m.nom_sequence
+ORDER BY m.nom_sequence;
+
+PROMPT Verification terminee : toutes les lignes doivent etre OK (hors INFO).

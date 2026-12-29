@@ -55,9 +55,32 @@ Les scripts SQL de schéma sans aucune donnée sont dans `sql/achat-vente/`
 - `005_stock.sql` : 6 tables de stock.
 
 Total : **37 tables**, avec index, contraintes, séquences `SEQ_*` et fonctions
-`GETSEQ_*` associées. Les FK vers les tables hors MVP sont omises et les colonnes
-legacy correspondantes conservées. Aucune vue ni donnée (seed `TYPESTOCK` inclus)
-n'est créée à ce stade ; l'import legacy et les vues/Lib/Cpl viendront ensuite.
+`GETSEQ_*` associées. **Aucune colonne legacy n'est supprimée** : les 37 tables
+conservent toutes les colonnes physiques de `module.sql` (plus `CLIENT.IDPERSONNE`),
+y compris celles hors MVP qui resteront hors annotations/modèles. Seules les tables
+hors MVP et les FK correspondantes ont été écartées. Les 37 tables sont toutes dans
+le périmètre MVP (15 référentiels/produit + `CLIENT` + 9 achat + 6 vente + 6 stock).
+Aucune vue ni donnée (seed `TYPESTOCK` inclus) n'est créée à ce stade.
+
+Les scripts d'import manuel (SQL*Plus) sont dans le même dossier :
+
+- `006_grants_select_akoho.sql` : `GRANT SELECT` des 37 tables AKOHO vers COMMUNE
+  (à exécuter connecté en `AKOHO`) ;
+- `007_import_donnees.sql` : 37 `INSERT INTO ... SELECT ... FROM AKOHO.<TABLE>`
+  (à exécuter en `COMMUNE`, tables cibles vides, `CLIENT.IDPERSONNE` laissé NULL) ;
+- `008_client_personne.sql` : rapprochement unique sur nom complet normalisé puis
+  création d'un `CLIENT` (`CLI...`, `IDPERSONNE` renseigné) par `PERSONNE` non liée ;
+- `009_sequences.sql` : recalage des 37 séquences `SEQ_*` au-dessus des ID importés
+  (après `008` pour `SEQ_CLIENT`) ;
+- `010_verification.sql` : contrôles comptages AKOHO/COMMUNE, cohérence
+  `PERSONNE`/`CLIENT`, contraintes/fonctions et positions des séquences.
+
+Ordre d'exécution complet (SQL*Plus) : `006` en `AKOHO`, puis `002`, `003`, `004`,
+`005` (schéma), `007`, `008`, `009`, `010` en `COMMUNE`. Le README du dossier liste
+directement les deux `CONNECT` et tous les scripts `@/tmp/achat-vente/...`.
+L'import se fait côté serveur par `INSERT ... SELECT`, sans dump ni CSV.
+Les colonnes `ETAT` cibles reprennent les types legacy de `module.sql` :
+`NUMBER(*,0)` ou `NUMBER` selon la table (valeurs legacy jusqu'à 11).
 
 ### 2.1 Tables à créer / conserver
 
@@ -159,18 +182,22 @@ expressions tordues des vues legacy.
 
 ### 2.5 Reprise de données
 
-- Extraire les données des tables du MVP depuis AKOHO (CSV/dump), les importer dans
-  l'ordre des dépendances.
+- Importer les données des 37 tables du MVP depuis AKOHO par `GRANT SELECT` puis
+  `INSERT ... SELECT` serveur-à-serveur dans l'ordre des dépendances
+  (`006_grants_select_akoho.sql` puis `007_import_donnees.sql`).
 - Seed `TYPESTOCK` (`FIFO`, `LIFO`, `CUMP`, `LOT`) puis aligner
   `AS_INGREDIENTS.TYPESTOCK` (valeurs par défaut à définir si NULL).
-- Script `PERSONNE → CLIENT` :
-  - créer un `CLIENT` par `PERSONNE` (nouvel ID `CLI...`, `IDPERSONNE` renseigné) ;
-  - rattacher les `CLIENT` legacy existants aux `PERSONNE` par rapprochement
-    (nom / téléphone / e-mail) ; laisser `IDPERSONNE` NULL si pas de correspondance ;
+- Script `PERSONNE → CLIENT` (`008_client_personne.sql`) :
+  - rattacher les `CLIENT` legacy existants aux `PERSONNE` uniquement sur
+    correspondance unique du nom complet normalisé (`NOM` + `PRENOM`), car
+    `PERSONNE` ne porte pas téléphone/e-mail ; laisser `IDPERSONNE` NULL sinon ;
+  - créer un `CLIENT` par `PERSONNE` encore sans client (nouvel ID `CLI...`,
+    `IDPERSONNE` renseigné, `ESTACTIF`/`ACTIF` = 1) ;
   - conserver `CLIENT.CLIENT` et `PERSONNE` sans suppression.
 - Nettoyage avant FK : orphelins, quantités, `TYPESTOCK`, lignes sans produit/magasin,
-  doublons `CLIENT.COMPTEAUXILIAIRE`.
-- Conserver les ID legacy importés ; les nouvelles séquences démarrent au-dessus.
+  doublons `CLIENT.COMPTEAUXILIAIRE` (contrôlé sans anomalie sur AKOHO).
+- Conserver les ID legacy importés ; recaler les séquences au-dessus avec
+  `009_sequences.sql`, puis vérifier avec `010_verification.sql`.
 
 ---
 
@@ -403,8 +430,8 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 1. [x] Écrire et appliquer les migrations SQL du schéma cible (tables, colonnes,
        index, séquences, fonctions, changement `CLIENT` + `IDPERSONNE`, FK nettoyées),
        sans donnée. Le seed `TYPESTOCK` est reporté à l'étape 2.
-2. [ ] Préparer l'import des données legacy (dont seed `TYPESTOCK`) + script
-       `PERSONNE → CLIENT` + contrôles d'intégrité.
+2. [ ] Exécuter l'import des données legacy (dont seed `TYPESTOCK`) avec les scripts
+       `006` à `010` (`PERSONNE → CLIENT` + contrôles d'intégrité).
 3. [ ] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
        (agrégats KPI ventes/achats/stock).
 4. [ ] Migrer les modèles backend dans `commune` : référentiels, `Client`, documents
