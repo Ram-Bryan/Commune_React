@@ -26,7 +26,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@ApjRessource(nom = "bons-livraison-client", champsLectureSupplementaires = {"etat"})
+@ApjRessource(
+        nom = "bons-livraison-client",
+        lecture = BonDeLivraisonClientLib.class,
+        champsLectureSupplementaires = {"etat"})
 @ApjActions({
     @ApjAction(nom = "valider", type = TypeAction.VALIDER)
 })
@@ -213,8 +216,8 @@ public class BonDeLivraisonClient extends ClassMere {
             String idProduit = normaliser(detail.getProduit());
             String idDetailVente = normaliser(detail.getIdventedetail());
             if (normaliser(detail.getId()) == null || idProduit == null || idDetailVente == null
-                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
-                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                    || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite() <= 0) {
                 throw new IllegalStateException(
                         "Chaque ligne de livraison doit référencer un produit, un détail de vente et une quantité positive.");
             }
@@ -245,7 +248,7 @@ public class BonDeLivraisonClient extends ClassMere {
                 quantiteRestante = (quantiteVente == null ? BigDecimal.ZERO : quantiteVente)
                         .subtract(quantiteLivree == null ? BigDecimal.ZERO : quantiteLivree);
             }
-            BigDecimal quantiteDemandee = BigDecimal.valueOf(detail.getQuantite().doubleValue());
+            BigDecimal quantiteDemandee = BigDecimal.valueOf(detail.getQuantite());
             if (quantiteDemandee.compareTo(quantiteRestante) > 0) {
                 throw new IllegalStateException(
                         "La quantité à livrer dépasse le reste de la ligne de vente "

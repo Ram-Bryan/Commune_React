@@ -486,6 +486,16 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
        achat/vente, FIFO/LIFO/CUMP/LOT, annulations, reprise de données.
 10. [ ] Écrire les surcharges `*.meta.ts`, DTO, écrans dédiés (documents, dashboard),
         entrées de menu et tests frontend.
+    - [x] Premier flux APJ minimal de livraison client : choix d'une vente, de ses
+           lignes restantes et d'un lot source ; contrôles de quantité côté serveur
+           et transmission de `MVTSRC` au mouvement de stock. Tests frontend et builds
+           réussis.
+    - [ ] Recetter ce flux sur Oracle : valider une livraison et contrôler le
+           `MVTSRC`, le mouvement généré et les quantités restantes. Liste, fiche,
+           ventes et lignes APJ vérifiées ; recette bloquée : l'application se
+           connecte à `COMMUNE`, où `MVTSRC` manque (la colonne existe dans
+           `PROJET`), et aucun lot positif n'est disponible pour les produits
+           non-CUMP.
 11. [ ] Recette sur base migrée : contrôles comptages/montants/stocks vs legacy, puis
         bascule.
 

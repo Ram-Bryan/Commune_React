@@ -17,7 +17,7 @@ public class BonDeLivraisonClientFille extends ClassFille {
     @ApjChamp
     private String numbl;
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
-    private Double quantite;
+    private double quantite;
     @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50,
             lookup = "lignes-vente")
     private String idventedetail;
@@ -84,11 +84,11 @@ public class BonDeLivraisonClientFille extends ClassFille {
         this.numbl = numbl;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 

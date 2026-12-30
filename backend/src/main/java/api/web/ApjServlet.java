@@ -31,7 +31,6 @@ import api.registre.TypeAction;
 import api.registre.TypeFiltre;
 import api.service.ApjRestService;
 import api.service.PageResult;
-import referentiel.Produit;
 import stock.MvtStock;
 import user.AuthException;
 import user.ErreurLigneDetail;
@@ -481,11 +480,19 @@ public class ApjServlet extends HttpServlet {
 
     private static JsonObject rechercherLotsDisponibles(Connection connection,
             String idProduit, String idMagasin, String terme, int limite) throws Exception {
-        Produit produit = (Produit) new Produit().getById(idProduit, null, connection);
-        if (produit == null) {
-            throw ApiException.champInvalide("idproduit", "Le produit sélectionné n'existe pas.");
+        String typeStock;
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT TYPESTOCK FROM AS_INGREDIENTS WHERE ID = ?")) {
+            statement.setString(1, idProduit);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw ApiException.champInvalide(
+                            "idproduit", "Le produit sélectionné n'existe pas.");
+                }
+                typeStock = result.getString("TYPESTOCK");
+            }
         }
-        if ("CUMP".equalsIgnoreCase(produit.getTypestock())) {
+        if ("CUMP".equalsIgnoreCase(typeStock)) {
             throw ApiException.champInvalide("idproduit",
                     "Un produit géré en CUMP ne possède pas de lot source sélectionnable.");
         }
