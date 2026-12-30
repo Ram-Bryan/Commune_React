@@ -9,6 +9,7 @@ import api.annotation.ApjRessource;
 import api.registre.TypeAction;
 import api.registre.TypeFiltre;
 import referentiel.Produit;
+import stock.Magasin;
 import stock.MvtStock;
 import stock.MvtStockFille;
 import stock.StockEngage;
@@ -20,7 +21,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @ApjRessource(
         nom = "bons-livraison-fournisseur",
@@ -134,20 +137,52 @@ public class BonDeLivraisonFournisseur extends ClassMere {
     /** Annule le bon et le mouvement d'entrée correspondant via le modèle APJ. */
     @Override
     public Object annulerObject(String utilisateur, Connection c) throws Exception {
-        MvtStock filtre = new MvtStock();
-        filtre.setIdobjet(id);
-        filtre.setIdtypemvstock(TYPE_MOUVEMENT_ENTREE);
-        filtre.setEtat(11);
-        filtre.addAttributRecherchePrecis("idobjet");
-        filtre.addAttributRecherchePrecis("idtypemvstock");
-        filtre.addAttributRecherchePrecis("etat");
-        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
-        if (mouvements != null) {
-            for (MvtStock mouvement : mouvements) {
-                mouvement.annulerObject(utilisateur, c);
+        if (c == null) {
+            throw new IllegalArgumentException(
+                    "La connexion est obligatoire pour annuler une livraison fournisseur.");
+        }
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+        try {
+            MvtStock filtre = new MvtStock();
+            filtre.setIdobjet(id);
+            filtre.setIdtypemvstock(TYPE_MOUVEMENT_ENTREE);
+            filtre.setEtat(11);
+            filtre.addAttributRecherchePrecis("idobjet");
+            filtre.addAttributRecherchePrecis("idtypemvstock");
+            filtre.addAttributRecherchePrecis("etat");
+            MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+            if (mouvements != null) {
+                for (MvtStock mouvement : mouvements) {
+                    mouvement.annulerObject(utilisateur, c);
+                }
+            }
+            Object resultat = super.annulerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
             }
         }
-        return super.annulerObject(utilisateur, c);
     }
 
     private void creerMouvementEntree(String utilisateur, Connection c) throws Exception {
@@ -156,7 +191,8 @@ public class BonDeLivraisonFournisseur extends ClassMere {
         }
 
         try (PreparedStatement statement = c.prepareStatement(
-                "SELECT ETAT, MAGASIN, DATY FROM AS_BONDELIVRAISON WHERE ID = ? FOR UPDATE")) {
+                "SELECT ETAT, MAGASIN, DATY, IDFOURNISSEUR FROM AS_BONDELIVRAISON "
+                        + "WHERE ID = ? FOR UPDATE")) {
             statement.setString(1, id);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
@@ -172,10 +208,63 @@ public class BonDeLivraisonFournisseur extends ClassMere {
                 }
                 magasin = result.getString("MAGASIN");
                 daty = result.getDate("DATY");
+                idfournisseur = result.getString("IDFOURNISSEUR");
             }
         }
         if (normaliser(magasin) == null) {
             throw new IllegalStateException("Le magasin est obligatoire sur la livraison fournisseur.");
+        }
+        String idMagasin = normaliser(magasin);
+        if (new Magasin().getById(idMagasin, null, c) == null) {
+            throw new IllegalStateException("Magasin introuvable : " + idMagasin);
+        }
+        String fournisseurBl = normaliser(idfournisseur);
+        if (fournisseurBl != null
+                && new Fournisseur().getById(fournisseurBl, null, c) == null) {
+            throw new IllegalStateException("Fournisseur introuvable : " + fournisseurBl);
+        }
+
+        String idBc = normaliser(idbc);
+        if (idBc != null) {
+            String fournisseurBc;
+            String magasinBc;
+            int etatBc;
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ETAT, FOURNISSEUR, IDMAGASIN FROM AS_BONDECOMMANDE "
+                            + "WHERE ID = ? FOR UPDATE")) {
+                statement.setString(1, idBc);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        throw new IllegalStateException("Bon de commande fournisseur introuvable : " + idBc);
+                    }
+                    etatBc = result.getInt("ETAT");
+                    fournisseurBc = result.getString("FOURNISSEUR");
+                    magasinBc = result.getString("IDMAGASIN");
+                }
+            }
+            if (etatBc != 11) {
+                throw new IllegalStateException(
+                        "Le bon de commande fournisseur doit être validé avant la livraison.");
+            }
+            if (normaliser(fournisseurBc) != null
+                    && !normaliser(fournisseurBc).equals(fournisseurBl)) {
+                throw new IllegalStateException(
+                        "Le fournisseur de la livraison ne correspond pas au bon de commande.");
+            }
+            if (normaliser(magasinBc) != null
+                    && !normaliser(magasinBc).equals(idMagasin)) {
+                throw new IllegalStateException(
+                        "Le magasin de la livraison ne correspond pas au bon de commande.");
+            }
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ID FROM AS_BONDECOMMANDE_FILLE WHERE IDBC = ? ORDER BY ID FOR UPDATE")) {
+                statement.setString(1, idBc);
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        // Verrouillage ordonné des lignes de commande avant contrôle du reste.
+                    }
+                }
+            }
         }
 
         BonDeLivraisonFournisseurFille[] details =
@@ -185,6 +274,7 @@ public class BonDeLivraisonFournisseur extends ClassMere {
         }
 
         List<MvtStockFille> lignesEntree = new ArrayList<MvtStockFille>();
+        Map<String, Double> quantitesLivraison = new HashMap<String, Double>();
         for (BonDeLivraisonFournisseurFille detail : details) {
             String idProduit = normaliser(detail.getProduit());
             if (normaliser(detail.getId()) == null || idProduit == null
@@ -193,22 +283,26 @@ public class BonDeLivraisonFournisseur extends ClassMere {
                 throw new IllegalStateException(
                         "Chaque ligne de livraison doit avoir un produit et une quantité positive.");
             }
-            if (normaliser(idbc) != null) {
+            if (idBc != null) {
                 String idLigneCommande = normaliser(detail.getIdbc_fille());
                 if (idLigneCommande == null) {
                     throw new IllegalStateException("La ligne de livraison doit référencer sa ligne de commande fournisseur.");
                 }
                 BonDeCommandeFournisseurReceptionCpl commande = (BonDeCommandeFournisseurReceptionCpl)
                         new BonDeCommandeFournisseurReceptionCpl().getById(idLigneCommande, null, c);
-                if (commande == null || !idbc.equals(commande.getIdbc())
-                        || !idProduit.equals(commande.getProduit())) {
+                if (commande == null || !idBc.equals(normaliser(commande.getIdbc()))
+                        || !idProduit.equals(normaliser(commande.getProduit()))) {
                     throw new IllegalStateException("La ligne de commande fournisseur ne correspond pas à la livraison.");
                 }
                 double dejaLivre = commande.getQtelivrer();
-                if (detail.getQuantite() > commande.getQuantite() - dejaLivre) {
+                double dejaDansDoc = quantitesLivraison.containsKey(idLigneCommande)
+                        ? quantitesLivraison.get(idLigneCommande).doubleValue() : 0;
+                if (dejaLivre + dejaDansDoc + detail.getQuantite() > commande.getQuantite() + 1e-9) {
                     throw new IllegalStateException("La quantité livrée dépasse le reste de la ligne de commande "
                             + idLigneCommande + ".");
                 }
+                quantitesLivraison.put(idLigneCommande,
+                        Double.valueOf(dejaDansDoc + detail.getQuantite()));
             }
 
             Produit produit = (Produit) new Produit().getById(idProduit, null, c);

@@ -4,6 +4,7 @@ import bean.ClassMere;
 import bean.CGenUtil;
 import referentiel.HistoriquePrixIng;
 import referentiel.Produit;
+import stock.Magasin;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -13,11 +14,15 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @ApjRessource(
@@ -114,6 +119,12 @@ public class FactureFournisseur extends ClassMere {
     /** Validation facture: contrôle le rattachement, met à jour le prix d'achat et son historique.
      * L'entrée de stock reste portée exclusivement par la validation du bon de livraison fournisseur.
      */
+    private static final class ContexteValidation {
+        Fournisseur fournisseur;
+        List<FactureFournisseurFille> lignes;
+        Map<String, Produit> produits = new HashMap<String, Produit>();
+    }
+
     @Override
     public Object validerObject(String utilisateur, Connection c) throws Exception {
         if (c == null) throw new IllegalArgumentException("La connexion est obligatoire pour valider une facture fournisseur.");
@@ -121,22 +132,10 @@ public class FactureFournisseur extends ClassMere {
         Savepoint savepoint = null;
         if (gererTransaction) c.setAutoCommit(false); else savepoint = c.setSavepoint();
         try {
-            verifierAvantValidation(c);
-            if (numero == null || numero.trim().isEmpty()) numero = prochainNumero(c);
+            ContexteValidation contexte = verifierAvantValidation(c);
+            if (normaliser(numero) == null) numero = prochainNumero(c, contexte.fournisseur);
             Object resultat = super.validerObject(utilisateur, c);
-            for (FactureFournisseurFille ligne : lignes(c)) {
-                Produit produit = (Produit) new Produit().getById(ligne.getIdproduit(), null, c);
-                produit.setMode("modif");
-                produit.setPu(Double.valueOf(ligne.getPu()));
-                produit.updateToTableWithHisto(utilisateur, c);
-
-                HistoriquePrixIng historique = new HistoriquePrixIng();
-                historique.setIdingredients(ligne.getIdproduit());
-                historique.setDaty(daty);
-                historique.setPu(Double.valueOf(ligne.getPu()));
-                historique.setRemarque("Facture fournisseur " + numero);
-                historique.createObject(utilisateur, c);
-            }
+            appliquerPrix(utilisateur, c, contexte);
             if (gererTransaction) c.commit();
             return resultat;
         } catch (Exception e) {
@@ -148,80 +147,183 @@ public class FactureFournisseur extends ClassMere {
         }
     }
 
-    private void verifierAvantValidation(Connection c) throws Exception {
+    private ContexteValidation verifierAvantValidation(Connection c) throws Exception {
         if (daty == null || normaliser(idfournisseur) == null) {
             throw new IllegalStateException("La date et le fournisseur sont obligatoires.");
         }
-        if (normaliser(idbc) != null) {
-            BonDeCommandeFournisseur commande = (BonDeCommandeFournisseur)
-                    new BonDeCommandeFournisseur().getById(idbc, null, c);
-            if (commande == null || !idfournisseur.equals(commande.getFournisseur())) {
-                throw new IllegalStateException("Le bon de commande fournisseur ne correspond pas à la facture.");
-            }
-            if (commande.getEtat() != 11) {
-                throw new IllegalStateException("Le bon de commande doit être validé avant la facture.");
+        ContexteValidation contexte = new ContexteValidation();
+        String idFournisseur = normaliser(idfournisseur);
+        contexte.fournisseur = (Fournisseur) new Fournisseur().getById(idFournisseur, null, c);
+        if (contexte.fournisseur == null) {
+            throw new IllegalStateException("Fournisseur introuvable : " + idFournisseur);
+        }
+        if (normaliser(idmagasin) != null) {
+            Magasin magasin = (Magasin) new Magasin().getById(normaliser(idmagasin), null, c);
+            if (magasin == null) {
+                throw new IllegalStateException("Magasin introuvable : " + normaliser(idmagasin));
             }
         }
-        List<FactureFournisseurFille> lignes = lignes(c);
-        if (lignes.isEmpty()) throw new IllegalStateException("La facture doit contenir au moins une ligne.");
+        String idBc = normaliser(idbc);
+        if (idBc != null) {
+            String fournisseurBc = null;
+            String magasinBc = null;
+            int etatBc;
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ETAT, FOURNISSEUR, IDMAGASIN FROM AS_BONDECOMMANDE "
+                            + "WHERE ID = ? FOR UPDATE")) {
+                statement.setString(1, idBc);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        throw new IllegalStateException("Bon de commande fournisseur introuvable : " + idBc);
+                    }
+                    etatBc = result.getInt("ETAT");
+                    fournisseurBc = result.getString("FOURNISSEUR");
+                    magasinBc = result.getString("IDMAGASIN");
+                }
+            }
+            if (!idFournisseur.equals(normaliser(fournisseurBc))) {
+                throw new IllegalStateException("Le bon de commande fournisseur ne correspond pas à la facture.");
+            }
+            if (etatBc != 11) {
+                throw new IllegalStateException("Le bon de commande doit être validé avant la facture.");
+            }
+            if (normaliser(idmagasin) != null && normaliser(magasinBc) != null
+                    && !normaliser(idmagasin).equals(normaliser(magasinBc))) {
+                throw new IllegalStateException(
+                        "Le magasin de la facture doit correspondre au magasin du bon de commande.");
+            }
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ID FROM AS_BONDECOMMANDE_FILLE WHERE IDBC = ? ORDER BY ID FOR UPDATE")) {
+                statement.setString(1, idBc);
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        // Verrouillage ordonné des lignes de commande avant les contrôles de reste.
+                    }
+                }
+            }
+        }
+
+        contexte.lignes = lignes(c);
+        if (contexte.lignes.isEmpty()) throw new IllegalStateException("La facture doit contenir au moins une ligne.");
         Map<String, Double> quantitesFacture = new HashMap<String, Double>();
-        for (FactureFournisseurFille ligne : lignes) {
-            if (normaliser(ligne.getIdproduit()) == null || ligne.getQte() <= 0
+        for (FactureFournisseurFille ligne : contexte.lignes) {
+            String idProduit = normaliser(ligne.getIdproduit());
+            if (idProduit == null || ligne.getQte() <= 0
+                    || Double.isNaN(ligne.getQte()) || Double.isInfinite(ligne.getQte())
                     || Double.isNaN(ligne.getPu()) || Double.isInfinite(ligne.getPu()) || ligne.getPu() < 0) {
                 throw new IllegalStateException("Chaque ligne de facture doit avoir un produit, une quantité positive et un prix valide.");
             }
-            if (new Produit().getById(ligne.getIdproduit(), null, c) == null) {
-                throw new IllegalStateException("Produit introuvable : " + ligne.getIdproduit());
+            if (!contexte.produits.containsKey(idProduit)) {
+                Produit produit = (Produit) new Produit().getById(idProduit, null, c);
+                if (produit == null) {
+                    throw new IllegalStateException("Produit introuvable : " + idProduit);
+                }
+                contexte.produits.put(idProduit, produit);
             }
-            if (normaliser(idbc) != null) {
-                if (normaliser(ligne.getIdbcdetail()) == null) {
+            if (idBc != null) {
+                String idBcDetail = normaliser(ligne.getIdbcdetail());
+                if (idBcDetail == null) {
                     throw new IllegalStateException("Chaque ligne de facture liée à une commande doit référencer sa ligne.");
                 }
                 BonDeCommandeFournisseurReceptionCpl commande = (BonDeCommandeFournisseurReceptionCpl)
-                        new BonDeCommandeFournisseurReceptionCpl().getById(ligne.getIdbcdetail(), null, c);
-                if (commande == null || !idbc.equals(commande.getIdbc())
-                        || !ligne.getIdproduit().equals(commande.getProduit())) {
+                        new BonDeCommandeFournisseurReceptionCpl().getById(idBcDetail, null, c);
+                if (commande == null || !idBc.equals(normaliser(commande.getIdbc()))
+                        || !idProduit.equals(normaliser(commande.getProduit()))) {
                     throw new IllegalStateException("La ligne de commande ne correspond pas à la ligne de facture.");
                 }
                 double dejaFacture = commande.getQtefacturer();
-                double dejaDansFacture = quantitesFacture.containsKey(ligne.getIdbcdetail())
-                        ? quantitesFacture.get(ligne.getIdbcdetail()).doubleValue() : 0;
+                double dejaDansFacture = quantitesFacture.containsKey(idBcDetail)
+                        ? quantitesFacture.get(idBcDetail).doubleValue() : 0;
                 double dejaLivre = commande.getQtelivrer();
-                if (dejaFacture + dejaDansFacture + ligne.getQte() > dejaLivre) {
+                if (dejaFacture + dejaDansFacture + ligne.getQte() > dejaLivre + 1e-9) {
                     throw new IllegalStateException("La quantité facturée dépasse la quantité livrée pour la ligne "
-                            + ligne.getIdbcdetail() + ".");
+                            + idBcDetail + ".");
                 }
-                quantitesFacture.put(ligne.getIdbcdetail(), Double.valueOf(dejaDansFacture + ligne.getQte()));
+                quantitesFacture.put(idBcDetail, Double.valueOf(dejaDansFacture + ligne.getQte()));
             }
         }
+        return contexte;
     }
 
-    private String prochainNumero(Connection c) throws Exception {
+    private String prochainNumero(Connection c, Fournisseur fournisseur) throws Exception {
         if (normaliser(typeachat) == null) {
             throw new IllegalStateException("Le type d'achat est obligatoire pour générer le numéro de facture.");
         }
-        Fournisseur fournisseur = (Fournisseur) new Fournisseur().getById(idfournisseur, null, c);
         if (fournisseur == null || normaliser(fournisseur.getNom()) == null) {
             throw new IllegalStateException("Le fournisseur est introuvable ou sans nom.");
         }
-        String prefixe = typeachat + "-" + fournisseur.getNom().trim().substring(0, 1).toUpperCase();
-        String prefixeSql = prefixe.replace("'", "''");
-        NumeroFactureFournisseur critere = new NumeroFactureFournisseur();
-        NumeroFactureFournisseur[] numeros = (NumeroFactureFournisseur[]) CGenUtil.rechercher(
-                critere, null, null, c, " AND PREFIXE='" + prefixeSql
-                        + "' AND DATE_FACTURE=DATE '" + daty.toString() + "'");
+        try (Statement statement = c.createStatement()) {
+            statement.execute("LOCK TABLE FACTUREFOURNISSEUR IN EXCLUSIVE MODE");
+        }
+        String nom = normaliser(fournisseur.getNom());
+        String prefixe = normaliser(typeachat) + "-"
+                + nom.substring(0, 1).toUpperCase(Locale.ROOT);
         String prochain = "01";
-        if (numeros != null) {
-            for (NumeroFactureFournisseur candidate : numeros) {
-                if (candidate.getDateFacture() != null
-                        && daty.equals(candidate.getDateFacture())) {
-                    prochain = candidate.getNextnum();
-                    break;
+        String sql = "SELECT NEXTNUM FROM V_NUMEROFACTURE_FOURNISSEUR "
+                + "WHERE TRIM(PREFIXE) = ? AND TRUNC(DATE_FACTURE) = ?";
+        try (PreparedStatement statement = c.prepareStatement(sql)) {
+            statement.setString(1, prefixe);
+            statement.setDate(2, new java.sql.Date(daty.getTime()));
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    String nextnum = normaliser(result.getString("NEXTNUM"));
+                    if (nextnum != null) {
+                        prochain = nextnum;
+                    }
                 }
             }
         }
         return prefixe + "-" + new java.text.SimpleDateFormat("yyyyMMdd").format(daty)
                 + "-" + prochain;
+    }
+
+    private void appliquerPrix(String utilisateur, Connection c,
+            ContexteValidation contexte) throws Exception {
+        for (FactureFournisseurFille ligne : contexte.lignes) {
+            String idProduit = normaliser(ligne.getIdproduit());
+            Produit produit = contexte.produits.get(idProduit);
+            if (produit == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
+            }
+            double taux = ligne.getTauxdechange() <= 0 ? 1 : ligne.getTauxdechange();
+            if (Double.isNaN(taux) || Double.isInfinite(taux) || taux < 0) {
+                throw new IllegalStateException("Le taux de change est invalide pour le produit " + idProduit);
+            }
+            double puEffectif = ligne.getPu() * taux;
+            if (Double.isNaN(puEffectif) || Double.isInfinite(puEffectif) || puEffectif < 0) {
+                throw new IllegalStateException("Le prix unitaire est invalide pour le produit " + idProduit);
+            }
+
+            String typeStock = normaliser(produit.getTypestock());
+            if (typeStock == null) {
+                produit.setMode("modif");
+                produit.setPu(puEffectif);
+                produit.updateToTableWithHisto(utilisateur, c);
+            } else if (!"CUMP".equalsIgnoreCase(typeStock)) {
+                double reste = produit.getReste();
+                if (Double.isNaN(reste) || Double.isInfinite(reste) || reste < 0) {
+                    reste = 0;
+                }
+                double quantite = ligne.getQte();
+                double denominateur = reste + quantite;
+                double nouveauPu = denominateur <= 0 ? puEffectif
+                        : ((produit.getPu() * reste) + (puEffectif * quantite)) / denominateur;
+                if (Double.isNaN(nouveauPu) || Double.isInfinite(nouveauPu) || nouveauPu < 0) {
+                    throw new IllegalStateException("Le prix moyen recalculé est invalide pour le produit " + idProduit);
+                }
+                produit.setMode("modif");
+                produit.setPu(nouveauPu);
+                produit.updateToTableWithHisto(utilisateur, c);
+            }
+            // TYPESTOCK = CUMP : MvtStock a déjà valorisé PU ; ne pas l'écraser.
+
+            HistoriquePrixIng historique = new HistoriquePrixIng();
+            historique.setIdingredients(idProduit);
+            historique.setDaty(daty);
+            historique.setPu(puEffectif);
+            historique.setRemarque("Facture fournisseur " + numero);
+            historique.createObject(utilisateur, c);
+        }
     }
 
     @SuppressWarnings("unchecked")

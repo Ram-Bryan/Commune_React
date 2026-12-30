@@ -20,13 +20,14 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 ```
 
 `run_all.sql` enchaîne, dans l'ordre :
-1. le reset (`drop.sql`) et les droits `AKOHO` (`006`) ;
+1. le reset du module (`sql/achat-vente/drop.sql`, qui ne touche pas aux tables APJ
+   partagées) et les droits `AKOHO` (`006`) ;
 2. le schéma (`002` à `005`) et la migration additive
    `migrations/V001__add_mvtsrc_to_bl_client.sql` (colonne `MVTSRC` du détail des
    livraisons client) ;
 3. l'import (`007` à `009`) et la vérification (`010`) ;
-4. les vues applicatives (`vues.sql`, qui inclut les 38 vues de lecture et les
-   42 vues `APJ_*` de l'API) ;
+4. les vues applicatives (`vues.sql`, qui inclut les 39 vues de lecture, dont les
+   vues de numérotation, et les 42 vues `APJ_*` de l'API) ;
 5. la vue et les agrégats `DASHBOARD_LIB` (`dashboardlib.sql`).
 
 Les évolutions additives sont versionnées dans `migrations/`, une migration par
@@ -55,13 +56,16 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/dashboardlib.sql
 ```
 
-`vues.sql` contient aussi des vues `APJ_*` dédiées aux ressources et lookups exposés
+`vues.sql` doit être rejoué après toute modification des vues applicatives ou de
+numérotation. Il contient aussi des vues `APJ_*` dédiées aux ressources et lookups exposés
 par l'API (référentiels, produits, clients, fournisseurs, magasins, tarifs,
 équivalences, historiques, documents d'achat/vente et leurs lignes, mouvements,
 engagements, transferts et états de stock). Elles évitent les collisions de
 métadonnées lorsque les mêmes tables existent dans plusieurs schémas Oracle.
 Exécuter le script avec le compte `COMMUNE` utilisé par l'application avant de
-tester les listes, fiches et lookups concernés.
+tester les listes, fiches et lookups concernés. `vues.sql` redéfinit notamment
+`V_NUMEROBC_EN_COURS`, `V_NUMEROFACTURE_EN_COURS` et
+`V_NUMEROFACTURE_FOURNISSEUR`.
 
 <!-- 
 Si separement:

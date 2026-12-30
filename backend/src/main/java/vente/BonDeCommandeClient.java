@@ -3,6 +3,7 @@ package vente;
 import bean.ClassMere;
 import bean.CGenUtil;
 import referentiel.Produit;
+import stock.Magasin;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -12,6 +13,11 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,19 +80,50 @@ public class BonDeCommandeClient extends ClassMere {
     @Override
     public Object validerObject(String utilisateur, Connection c) throws Exception {
         if (c == null) throw new IllegalArgumentException("La connexion est obligatoire pour valider un bon de commande client.");
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) c.setAutoCommit(false); else savepoint = c.setSavepoint();
+        try {
+            verifierEtNumeroter(c);
+            Object resultat = super.validerObject(utilisateur, c);
+            if (gererTransaction) c.commit();
+            return resultat;
+        } catch (Exception e) {
+            try { if (gererTransaction) c.rollback(); else if (savepoint != null) c.rollback(savepoint); }
+            catch (SQLException rollbackError) { e.addSuppressed(rollbackError); }
+            throw e;
+        } finally {
+            if (gererTransaction) c.setAutoCommit(true);
+        }
+    }
+
+    private void verifierEtNumeroter(Connection c) throws Exception {
         if (daty == null || normaliser(idclient) == null || normaliser(idmagasin) == null) {
             throw new IllegalStateException("La date, le client et le magasin sont obligatoires.");
+        }
+        String idClient = normaliser(idclient);
+        if (new Client().getById(idClient, null, c) == null) {
+            throw new IllegalStateException("Client introuvable : " + idClient);
+        }
+        String idMagasin = normaliser(idmagasin);
+        if (new Magasin().getById(idMagasin, null, c) == null) {
+            throw new IllegalStateException("Magasin introuvable : " + idMagasin);
         }
         List<BonDeCommandeClientFille> details = lignes(c);
         if (details.isEmpty()) throw new IllegalStateException("Le bon de commande client doit contenir au moins une ligne.");
         for (BonDeCommandeClientFille detail : details) {
-            if (normaliser(detail.getProduit()) == null || detail.getQuantite() <= 0
+            String idProduit = normaliser(detail.getProduit());
+            if (idProduit == null || detail.getQuantite() <= 0
+                    || Double.isNaN(detail.getQuantite()) || Double.isInfinite(detail.getQuantite())
                     || Double.isNaN(detail.getPu()) || Double.isInfinite(detail.getPu()) || detail.getPu() < 0) {
                 throw new IllegalStateException("Chaque ligne doit avoir un produit, une quantité positive et un prix valide.");
             }
-            if (new Produit().getById(detail.getProduit(), null, c) == null) {
-                throw new IllegalStateException("Produit introuvable : " + detail.getProduit());
+            if (new Produit().getById(idProduit, null, c) == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
             }
+        }
+        try (Statement statement = c.createStatement()) {
+            statement.execute("LOCK TABLE BONDECOMMANDE_CLIENT IN EXCLUSIVE MODE");
         }
         if (normaliser(numerobc) == null) {
             NumeroBonCommandeClient[] numeros = (NumeroBonCommandeClient[]) CGenUtil.rechercher(
@@ -95,9 +132,21 @@ public class BonDeCommandeClient extends ClassMere {
                     || normaliser(numeros[0].getProchainNumFormat()) == null) {
                 throw new IllegalStateException("La vue V_NUMEROBC_EN_COURS ne fournit aucun numéro.");
             }
-            numerobc = numeros[0].getProchainNumFormat();
+            numerobc = normaliser(numeros[0].getProchainNumFormat());
+        } else {
+            numerobc = normaliser(numerobc);
         }
-        return super.validerObject(utilisateur, c);
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ID FROM BONDECOMMANDE_CLIENT WHERE TRIM(NUMEROBC) = ? AND ID <> ?")) {
+            statement.setString(1, numerobc);
+            statement.setString(2, id == null ? "" : id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    throw new IllegalStateException(
+                            "Le numéro de bon de commande est déjà utilisé : " + numerobc);
+                }
+            }
+        }
     }
 
     private List<BonDeCommandeClientFille> lignes(Connection c) throws Exception {

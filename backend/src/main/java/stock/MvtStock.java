@@ -415,6 +415,7 @@ public class MvtStock extends ClassMere {
                     inverse.setFille(lignesInverses.toArray(new MvtStockFille[lignesInverses.size()]));
                     inverse.createObject(utilisateur, c);
                     inverse.validerObject(utilisateur, c);
+                    restaurerEngagements(lignes, idVenteActuelle, idMagasinActuel, c);
                 }
             }
 
@@ -710,8 +711,24 @@ public class MvtStock extends ClassMere {
         return copie;
     }
 
+    private boolean existeEngagementActif(Connection c) throws SQLException {
+        String sql = "SELECT 1 FROM STOCK_ENGAGE WHERE ETAT = 11 "
+                + "AND IDVENTE = ? AND IDMAGASIN = ? AND ROWNUM = 1";
+        try (PreparedStatement statement = c.prepareStatement(sql)) {
+            statement.setString(1, idvente);
+            statement.setString(2, idmagasin);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
     private void libererEngagements(List<MvtStockFille> lignes, Connection c) throws SQLException {
         if (!aValeur(idvente)) {
+            return;
+        }
+        // Vente migrée sans engagement actif : il n'y a rien à libérer.
+        if (!existeEngagementActif(c)) {
             return;
         }
 
@@ -728,7 +745,8 @@ public class MvtStock extends ClassMere {
                 continue;
             }
             if (!aValeur(ligne.getIdventedetail())) {
-                continue;
+                throw new IllegalStateException(
+                        "La ligne de sortie doit référencer le détail de vente pour libérer l'engagement.");
             }
 
             BigDecimal aLiberer = valeur(ligne.getSortie());
@@ -749,7 +767,7 @@ public class MvtStock extends ClassMere {
                     }
                 }
             }
-            if (aLiberer.signum() > 0 && !idsEngagements.isEmpty()) {
+            if (aLiberer.signum() > 0) {
                 throw new IllegalStateException("La livraison dépasse la quantité engagée pour le détail "
                         + ligne.getIdventedetail() + ".");
             }
@@ -757,6 +775,113 @@ public class MvtStock extends ClassMere {
                 try (PreparedStatement updateStatement = c.prepareStatement(update)) {
                     updateStatement.setBigDecimal(1, quantitesEngagees.get(i));
                     updateStatement.setString(2, idsEngagements.get(i));
+                    updateStatement.executeUpdate();
+                }
+            }
+        }
+    }
+
+    /**
+     * Restaure l'engagement libéré par une sortie validée lors de l'annulation
+     * de celle-ci, sans dépasser la quantité du détail de vente.
+     */
+    private void restaurerEngagements(MvtStockFille[] lignes, String idVente,
+            String idMagasin, Connection c) throws SQLException {
+        if (!aValeur(idVente) || !aValeur(idMagasin) || lignes == null) {
+            return;
+        }
+        boolean engagementActif;
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT 1 FROM STOCK_ENGAGE WHERE ETAT = 11 "
+                        + "AND IDVENTE = ? AND IDMAGASIN = ? AND ROWNUM = 1")) {
+            statement.setString(1, idVente);
+            statement.setString(2, idMagasin);
+            try (ResultSet result = statement.executeQuery()) {
+                engagementActif = result.next();
+            }
+        }
+        if (!engagementActif) {
+            return;
+        }
+
+        String selectDetail = "SELECT NVL(QTE, 0) AS QTE FROM VENTE_DETAILS "
+                + "WHERE ID = ? AND IDVENTE = ?";
+        String selectEngageTotal = "SELECT NVL(SUM(NVL(sf.SORTIE, 0)), 0) AS SORTIE "
+                + "FROM STOCK_ENGAGE_FILLE sf "
+                + "JOIN STOCK_ENGAGE se ON se.ID = sf.IDMVTSTOCK "
+                + "WHERE se.ETAT = 11 AND se.IDVENTE = ? AND se.IDMAGASIN = ? "
+                + "AND sf.IDVENTEDETAIL = ? AND sf.IDPRODUIT = ?";
+        String selectLignes = "SELECT sf.ID, NVL(sf.SORTIE, 0) AS SORTIE "
+                + "FROM STOCK_ENGAGE_FILLE sf "
+                + "JOIN STOCK_ENGAGE se ON se.ID = sf.IDMVTSTOCK "
+                + "WHERE se.ETAT = 11 AND se.IDVENTE = ? AND se.IDMAGASIN = ? "
+                + "AND sf.IDVENTEDETAIL = ? AND sf.IDPRODUIT = ? "
+                + "ORDER BY sf.ID FOR UPDATE OF sf.SORTIE";
+        String update = "UPDATE STOCK_ENGAGE_FILLE SET SORTIE = ? WHERE ID = ?";
+
+        for (MvtStockFille ligne : lignes) {
+            BigDecimal quantiteSortie = valeur(ligne.getSortie());
+            if (quantiteSortie.signum() <= 0 || !aValeur(ligne.getIdventedetail())) {
+                continue;
+            }
+
+            BigDecimal quantiteDetail;
+            try (PreparedStatement statement = c.prepareStatement(selectDetail)) {
+                statement.setString(1, ligne.getIdventedetail());
+                statement.setString(2, idVente);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        continue;
+                    }
+                    quantiteDetail = valeur(result.getBigDecimal("QTE"));
+                }
+            }
+
+            BigDecimal dejaEngage;
+            try (PreparedStatement statement = c.prepareStatement(selectEngageTotal)) {
+                statement.setString(1, idVente);
+                statement.setString(2, idMagasin);
+                statement.setString(3, ligne.getIdventedetail());
+                statement.setString(4, ligne.getIdproduit());
+                try (ResultSet result = statement.executeQuery()) {
+                    result.next();
+                    dejaEngage = valeur(result.getBigDecimal("SORTIE"));
+                }
+            }
+
+            BigDecimal aRestaurer = quantiteDetail.subtract(dejaEngage);
+            if (aRestaurer.signum() <= 0) {
+                continue;
+            }
+            if (aRestaurer.compareTo(quantiteSortie) > 0) {
+                aRestaurer = quantiteSortie;
+            }
+
+            List<String> idsLignes = new ArrayList<String>();
+            List<BigDecimal> nouvellesSorties = new ArrayList<BigDecimal>();
+            try (PreparedStatement statement = c.prepareStatement(selectLignes)) {
+                statement.setString(1, idVente);
+                statement.setString(2, idMagasin);
+                statement.setString(3, ligne.getIdventedetail());
+                statement.setString(4, ligne.getIdproduit());
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next() && aRestaurer.signum() > 0) {
+                        BigDecimal sortieLigne = valeur(result.getBigDecimal("SORTIE"));
+                        BigDecimal capacite = quantiteDetail.subtract(sortieLigne);
+                        if (capacite.signum() <= 0) {
+                            continue;
+                        }
+                        BigDecimal ajout = capacite.min(aRestaurer);
+                        idsLignes.add(result.getString("ID"));
+                        nouvellesSorties.add(sortieLigne.add(ajout));
+                        aRestaurer = aRestaurer.subtract(ajout);
+                    }
+                }
+            }
+            for (int i = 0; i < idsLignes.size(); i++) {
+                try (PreparedStatement updateStatement = c.prepareStatement(update)) {
+                    updateStatement.setBigDecimal(1, nouvellesSorties.get(i));
+                    updateStatement.setString(2, idsLignes.get(i));
                     updateStatement.executeUpdate();
                 }
             }

@@ -77,7 +77,7 @@ Les scripts d'import manuel (SQL*Plus) sont dans le même dossier :
   (après `008` pour `SEQ_CLIENT`) ;
 - `010_verification.sql` : contrôles comptages AKOHO/COMMUNE, cohérence
   `PERSONNE`/`CLIENT`, contraintes/fonctions et positions des séquences ;
-- `vues.sql` : 38 vues applicatives de lecture (produits, achat, vente, stock,
+- `vues.sql` : 39 vues applicatives de lecture (produits, achat, vente, stock,
   référentiels et numérotation) simplifiées pour le MVP, plus 42 vues `APJ_*`
   dédiées à l'API ;
 - `dashboardlib.sql` : `CREATE OR REPLACE VIEW DASHBOARD_LIB` étendue aux KPI
@@ -92,7 +92,8 @@ Les colonnes `ETAT` cibles reprennent les types legacy de `module.sql` :
 `NUMBER(*,0)` ou `NUMBER` selon la table (valeurs legacy jusqu'à 11).
 
 **Vues applicatives et dashboard (testés dans Oracle) :**
-- 38 vues créées dans `vues.sql`, toutes valides ; noms/ordre des colonnes conformes
+- 39 vues applicatives (et 42 vues `APJ_*`) créées dans `vues.sql`, toutes valides ;
+  noms/ordre des colonnes conformes
   aux contrats legacy (les vues `VENTE_DETAILS_LIB`/`VENTE_DETAILS_CPL` sont enrichies
   après les colonnes legacy) ;
 - `DASHBOARD_LIB` étendue : actes validés (lignes existantes) + ventes validées
@@ -204,8 +205,8 @@ nécessaires :
   `BONDECOMMANDE_CLIENT_CPL`, `BC_DETAILS_RESTE`, `VENTE_DETAILS_RESTE`
 - Stock : `MVTSTOCKLIB`, `MVTSTOCKFILLELIB`, `V_ETATSTOCK_ING`,
   `V_ETATSTOCK_ENTREE`, `V_ETATSTOCK_ING_ENG`, `MVTSTOCKFILLECPTSTOCK`
-- Numérotation : `V_NUMEROBC_EN_COURS`, `V_NUMEROFACTURE_EN_COURS` (ou logique
-  équivalente dans les modèles de documents)
+- Numérotation : `V_NUMEROBC_EN_COURS`, `V_NUMEROFACTURE_EN_COURS` et
+  `V_NUMEROFACTURE_FOURNISSEUR` (ou logique équivalente dans les modèles de documents)
 
 Recalculer proprement les montants (HT, TVA, remise, TTC) au lieu de recopier les
 expressions tordues des vues legacy.
@@ -474,7 +475,7 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
        `PERSONNE`), séquences recalées.
 3. [x] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
        (agrégats KPI ventes/achats/stock). SQL applicatif de lecture, pas migration :
-       les 38 vues de lecture, les vues `APJ_*` et `dashboardlib.sql` sont intégrés à
+       les 39 vues applicatives, les vues `APJ_*` et `dashboardlib.sql` sont intégrés à
        `run_all.sql` et appliqués dans `COMMUNE` (rejouer `vues.sql` après l'ajout de
        `APJ_BL_CLIENT_CPL`). Le reste des lectures/KPI sera complété au fil du backend.
 4. [x] Créer et aligner les modèles de persistance du §3.1 dans les paquets métiers
@@ -554,11 +555,19 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 - Le premier passage a révélé `GETSEQHISTORIQUE` absent dans la base active malgré
   la séquence présente. La fonction définie dans `2-apj.sql` a été recréée et le
   smoke-test complet passe ensuite.
-- `drop.sql` supprime maintenant les objets APJ aussi. La section menu de
-  `5-seed.sql` nettoie ses seules lignes `MNDNCOMM` avant insertion, donc elle peut
-  être relancée seule sans collision de clé primaire. Les étapes 9 et 11 restent
-  ouvertes pour les scénarios transactionnels achat/vente/stock et la recette
-  complète sur la base migrée.
+- Deux scripts de suppression distincts : `sql/drop.sql` supprime uniquement les
+  objets propres au projet Commune (les tables APJ partagées comme `UTILISATEUR`,
+  `ROLES` ou `MENUDYNAMIQUE` sont préservées) ; `sql/achat-vente/drop.sql` réinitialise
+  uniquement les 37 tables, séquences et fonctions du module achat/vente/stock. La
+  section menu de `5-seed.sql` nettoie ses seules lignes `MNDNCOMM` avant insertion,
+  donc elle peut être relancée seule sans collision de clé primaire. Les étapes 9 et
+  11 restent ouvertes pour les scénarios transactionnels achat/vente/stock et la
+  recette complète sur la base migrée.
+- Correctifs de la dernière passe : vues de numérotation simplifiées et
+  `LISTECOLONNETABLE` basée sur `USER_TAB_COLUMNS` dans `sql/2-apj.sql`. Ces scripts
+  SQL n'ont pas été rejoués par l'agent ; ils restent à appliquer manuellement sur la
+  base cible (`sql/achat-vente/vues.sql` et le bloc `LISTECOLONNETABLE` de
+  `sql/2-apj.sql`).
 
 ---
 

@@ -9,6 +9,7 @@ import api.annotation.ApjRessource;
 import api.registre.TypeAction;
 import api.registre.TypeFiltre;
 import referentiel.Produit;
+import stock.Magasin;
 import stock.MvtStock;
 import stock.MvtStockFille;
 import stock.StockEngage;
@@ -146,20 +147,52 @@ public class BonDeLivraisonClient extends ClassMere {
     /** Annule la livraison et son mouvement de stock dans la transaction APJ courante. */
     @Override
     public Object annulerObject(String utilisateur, Connection c) throws Exception {
-        MvtStock filtre = new MvtStock();
-        filtre.setIdobjet(id);
-        filtre.setIdtypemvstock(TYPE_MOUVEMENT_SORTIE);
-        filtre.setEtat(11);
-        filtre.addAttributRecherchePrecis("idobjet");
-        filtre.addAttributRecherchePrecis("idtypemvstock");
-        filtre.addAttributRecherchePrecis("etat");
-        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
-        if (mouvements != null) {
-            for (MvtStock mouvement : mouvements) {
-                mouvement.annulerObject(utilisateur, c);
+        if (c == null) {
+            throw new IllegalArgumentException(
+                    "La connexion est obligatoire pour annuler une livraison client.");
+        }
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+        try {
+            MvtStock filtre = new MvtStock();
+            filtre.setIdobjet(id);
+            filtre.setIdtypemvstock(TYPE_MOUVEMENT_SORTIE);
+            filtre.setEtat(11);
+            filtre.addAttributRecherchePrecis("idobjet");
+            filtre.addAttributRecherchePrecis("idtypemvstock");
+            filtre.addAttributRecherchePrecis("etat");
+            MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+            if (mouvements != null) {
+                for (MvtStock mouvement : mouvements) {
+                    mouvement.annulerObject(utilisateur, c);
+                }
+            }
+            Object resultat = super.annulerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
             }
         }
-        return super.annulerObject(utilisateur, c);
     }
 
     private void creerMouvementSortie(String utilisateur, Connection c) throws Exception {
@@ -190,17 +223,56 @@ public class BonDeLivraisonClient extends ClassMere {
         if (normaliser(idvente) == null || normaliser(magasin) == null) {
             throw new IllegalStateException("La vente et le magasin sont obligatoires sur la livraison client.");
         }
+        String idMagasin = normaliser(magasin);
+        if (new Magasin().getById(idMagasin, null, c) == null) {
+            throw new IllegalStateException("Magasin introuvable : " + idMagasin);
+        }
+        String idClientBl = normaliser(idclient);
+        if (idClientBl != null && new Client().getById(idClientBl, null, c) == null) {
+            throw new IllegalStateException("Client introuvable : " + idClientBl);
+        }
+        String idClientVente;
         try (PreparedStatement statement = c.prepareStatement(
-                "SELECT ETAT, IDMAGASIN FROM VENTE WHERE ID = ? FOR UPDATE")) {
+                "SELECT ETAT, IDMAGASIN, IDCLIENT FROM VENTE WHERE ID = ? FOR UPDATE")) {
             statement.setString(1, idvente);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next() || result.getInt("ETAT") != 11) {
                     throw new IllegalStateException("La vente doit être validée avant sa livraison.");
                 }
-                if (!magasin.equals(result.getString("IDMAGASIN"))) {
+                if (!idMagasin.equals(normaliser(result.getString("IDMAGASIN")))) {
                     throw new IllegalStateException(
                             "Le magasin de livraison doit correspondre au magasin de la vente.");
                 }
+                idClientVente = normaliser(result.getString("IDCLIENT"));
+            }
+        }
+        if (idClientBl != null && idClientVente != null && !idClientBl.equals(idClientVente)) {
+            throw new IllegalStateException(
+                    "Le client de livraison doit correspondre au client de la vente.");
+        }
+        String idBc = normaliser(idbc);
+        if (idBc != null) {
+            String idClientBc = null;
+            String magasinBc = null;
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT IDCLIENT, IDMAGASIN FROM BONDECOMMANDE_CLIENT WHERE ID = ? FOR UPDATE")) {
+                statement.setString(1, idBc);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        throw new IllegalStateException(
+                                "Bon de commande client introuvable : " + idBc);
+                    }
+                    idClientBc = normaliser(result.getString("IDCLIENT"));
+                    magasinBc = normaliser(result.getString("IDMAGASIN"));
+                }
+            }
+            if (idClientBc != null && !idClientBc.equals(idClientVente == null ? idClientBl : idClientVente)) {
+                throw new IllegalStateException(
+                        "Le client de la livraison ne correspond pas au bon de commande client.");
+            }
+            if (magasinBc != null && !magasinBc.equals(idMagasin)) {
+                throw new IllegalStateException(
+                        "Le magasin de la livraison ne correspond pas au bon de commande client.");
             }
         }
 

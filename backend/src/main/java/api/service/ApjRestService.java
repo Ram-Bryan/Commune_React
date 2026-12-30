@@ -203,6 +203,39 @@ public class ApjRestService {
         return null;
     }
 
+    /**
+     * Vrai pour une exception métier levée par un modèle achat/vente/stock/commune
+     * (IllegalArgumentException/IllegalStateException) : elle porte un message
+     * destiné à l'utilisateur et doit être traitée comme une validation, pas
+     * comme une erreur technique.
+     */
+    public static boolean estErreurMetier(Throwable e) {
+        Throwable courante = e;
+        while (courante != null) {
+            if ((courante instanceof IllegalArgumentException
+                    || courante instanceof IllegalStateException)
+                    && provientDuMetier(courante)) {
+                return true;
+            }
+            courante = causeSuivante(courante);
+        }
+        return false;
+    }
+
+    private static boolean provientDuMetier(Throwable e) {
+        StackTraceElement[] trace = e.getStackTrace();
+        for (int i = 0; i < trace.length; i++) {
+            String classe = trace[i].getClassName();
+            if (classe.startsWith("achat.")
+                    || classe.startsWith("vente.")
+                    || classe.startsWith("stock.")
+                    || classe.startsWith("commune.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Vrai si l'erreur Oracle est une violation de clé étrangère (ORA-02292). */
     public static boolean estReferencee(SQLException e) {
         return estReferencee((Throwable) e);

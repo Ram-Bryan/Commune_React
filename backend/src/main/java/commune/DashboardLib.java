@@ -105,23 +105,28 @@ public class DashboardLib extends ClassMAPTable {
 
             if (lignes != null) {
                 for (DashboardLib ligne : lignes) {
-                    if (ligne.getJour() == null) continue;
                     if ("STOCK".equals(ligne.getIdtypeacte())) {
+                        // Instantané courant : indépendant de la période demandée.
                         nbStocks += ligne.getNb();
                         valeurStock = valeurStock.add(BigDecimal.valueOf(ligne.getMontant()));
                         continue;
                     }
+                    if (ligne.getJour() == null) continue;
                     if (ligne.getJour().before(dateDebut)
                             || !ligne.getJour().before(finExclusive)) continue;
-                    totalActes += ligne.getNb();
-                    totalMontant = totalMontant.add(BigDecimal.valueOf(ligne.getMontant()));
                     if ("VENTE".equals(ligne.getIdtypeacte())) {
                         nbVentes += ligne.getNb();
                         totalVentes = totalVentes.add(BigDecimal.valueOf(ligne.getMontant()));
-                    } else if ("ACHAT".equals(ligne.getIdtypeacte())) {
+                        continue;
+                    }
+                    if ("ACHAT".equals(ligne.getIdtypeacte())) {
                         nbAchats += ligne.getNb();
                         totalAchats = totalAchats.add(BigDecimal.valueOf(ligne.getMontant()));
+                        continue;
                     }
+                    // Seules les lignes ACTE alimentent les agrégats et répartitions d'actes.
+                    totalActes += ligne.getNb();
+                    totalMontant = totalMontant.add(BigDecimal.valueOf(ligne.getMontant()));
                     ajouter(parJour, ligne.getJour().toString(), ligne.getJour(), null, null,
                             ligne.getNb(), ligne.getMontant());
                     ajouter(parType, ligne.getIdtypeacte(), null, ligne.getIdtypeacte(),

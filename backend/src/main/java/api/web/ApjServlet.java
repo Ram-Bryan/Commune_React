@@ -1566,6 +1566,12 @@ public class ApjServlet extends HttpServlet {
             }
             return validation(e);
         }
+        if (ApjRestService.estErreurMetier(e)) {
+            if (operation == Operation.SUPPRESSION) {
+                return ApiException.conflit(ApjRestService.messageValidation(e));
+            }
+            return validation(e);
+        }
         if (ApjRestService.estViolationIntegrite(e) || ApjRestService.estReferencee(e)) {
             if (operation == Operation.SUPPRESSION) {
                 return ApiException.conflit(

@@ -131,26 +131,57 @@ public class TransfertStock extends ClassMere {
     /** Annule les deux mouvements générés par le transfert via les modèles APJ. */
     @Override
     public Object annulerObject(String utilisateur, Connection c) throws Exception {
-        MvtStock filtre = new MvtStock();
-        filtre.setIdtransfert(id);
-        filtre.setEtat(11);
-        filtre.addAttributRecherchePrecis("idtransfert");
-        filtre.addAttributRecherchePrecis("etat");
-        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
-        if (mouvements != null) {
-            // L'entrée est annulée avant la sortie pour conserver la disponibilité des lots.
-            for (MvtStock mouvement : mouvements) {
-                if (TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
-                    mouvement.annulerObject(utilisateur, c);
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour annuler un transfert.");
+        }
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+        try {
+            MvtStock filtre = new MvtStock();
+            filtre.setIdtransfert(id);
+            filtre.setEtat(11);
+            filtre.addAttributRecherchePrecis("idtransfert");
+            filtre.addAttributRecherchePrecis("etat");
+            MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+            if (mouvements != null) {
+                // L'entrée est annulée avant la sortie pour conserver la disponibilité des lots.
+                for (MvtStock mouvement : mouvements) {
+                    if (TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
+                        mouvement.annulerObject(utilisateur, c);
+                    }
+                }
+                for (MvtStock mouvement : mouvements) {
+                    if (!TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
+                        mouvement.annulerObject(utilisateur, c);
+                    }
                 }
             }
-            for (MvtStock mouvement : mouvements) {
-                if (!TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
-                    mouvement.annulerObject(utilisateur, c);
+            Object resultat = super.annulerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
                 }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
             }
         }
-        return super.annulerObject(utilisateur, c);
     }
 
     private void creerMouvements(String utilisateur, Connection c) throws Exception {

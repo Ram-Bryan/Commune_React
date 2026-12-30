@@ -1,6 +1,7 @@
 package achat;
 
 import bean.ClassMere;
+import stock.Magasin;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -12,7 +13,7 @@ import java.sql.Connection;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.sql.Savepoint;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 @ApjRessource(
@@ -63,14 +64,24 @@ public class DemandeAchat extends ClassMere {
         if (gererTransaction) c.setAutoCommit(false);
         else savepoint = c.setSavepoint();
         try {
+            if (normaliser(fournisseur) != null
+                    && new Fournisseur().getById(normaliser(fournisseur), null, c) == null) {
+                throw new IllegalStateException("Fournisseur introuvable : " + normaliser(fournisseur));
+            }
+            if (normaliser(idmagasin) != null
+                    && new Magasin().getById(normaliser(idmagasin), null, c) == null) {
+                throw new IllegalStateException("Magasin introuvable : " + normaliser(idmagasin));
+            }
             Object resultat = super.validerObject(utilisateur, c);
             HistoriqueValidationDemandeAchat historique = new HistoriqueValidationDemandeAchat();
             historique.setIddmdachat(id);
             historique.setRefuser(utilisateur);
             historique.setNomuser(getUserEJBBean() != null && getUserEJBBean().getUser() != null
                     ? getUserEJBBean().getUser().getNomuser() : utilisateur);
-            historique.setDaty(new Date(System.currentTimeMillis()));
-            historique.setHeure(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+            LocalDateTime maintenant = LocalDateTime.now();
+            historique.setDaty(Date.valueOf(maintenant.toLocalDate()));
+            historique.setHeure(maintenant.toLocalTime()
+                    .format(DateTimeFormatter.ofPattern("HH:mm:ss")));
             historique.createObject(utilisateur, c);
             if (gererTransaction) c.commit();
             return resultat;
@@ -85,6 +96,10 @@ public class DemandeAchat extends ClassMere {
         } finally {
             if (gererTransaction) c.setAutoCommit(true);
         }
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     @Override

@@ -3,6 +3,7 @@ package achat;
 import bean.ClassMere;
 import bean.CGenUtil;
 import referentiel.Produit;
+import stock.Magasin;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -72,25 +73,39 @@ public class BonDeCommandeFournisseur extends ClassMere {
         if (daty == null || normaliser(fournisseur) == null || normaliser(idmagasin) == null) {
             throw new IllegalStateException("La date, le fournisseur et le magasin sont obligatoires.");
         }
+        String idFournisseur = normaliser(fournisseur);
+        if (new Fournisseur().getById(idFournisseur, null, c) == null) {
+            throw new IllegalStateException("Fournisseur introuvable : " + idFournisseur);
+        }
+        String idMagasin = normaliser(idmagasin);
+        if (new Magasin().getById(idMagasin, null, c) == null) {
+            throw new IllegalStateException("Magasin introuvable : " + idMagasin);
+        }
         if (normaliser(iddmdachat) != null) {
-            DemandeAchat demande = (DemandeAchat) new DemandeAchat().getById(iddmdachat, null, c);
+            DemandeAchat demande = (DemandeAchat) new DemandeAchat().getById(normaliser(iddmdachat), null, c);
             if (demande == null || demande.getEtat() != 11) {
                 throw new IllegalStateException("La demande d'achat liée doit exister et être validée.");
             }
             if (normaliser(demande.getFournisseur()) != null
-                    && !fournisseur.equals(demande.getFournisseur())) {
+                    && !idFournisseur.equals(normaliser(demande.getFournisseur()))) {
                 throw new IllegalStateException("Le fournisseur ne correspond pas à la demande d'achat.");
+            }
+            if (normaliser(demande.getIdmagasin()) != null
+                    && !idMagasin.equals(normaliser(demande.getIdmagasin()))) {
+                throw new IllegalStateException("Le magasin ne correspond pas à la demande d'achat.");
             }
         }
         List<BonDeCommandeFournisseurFille> details = lignes(c);
         if (details.isEmpty()) throw new IllegalStateException("Le bon de commande doit contenir au moins une ligne.");
         for (BonDeCommandeFournisseurFille detail : details) {
-            if (normaliser(detail.getProduit()) == null || detail.getQuantite() <= 0
+            String idProduit = normaliser(detail.getProduit());
+            if (idProduit == null || detail.getQuantite() <= 0
+                    || Double.isNaN(detail.getQuantite()) || Double.isInfinite(detail.getQuantite())
                     || Double.isNaN(detail.getPu()) || Double.isInfinite(detail.getPu()) || detail.getPu() < 0) {
                 throw new IllegalStateException("Chaque ligne doit avoir un produit, une quantité positive et un prix valide.");
             }
-            if (new Produit().getById(detail.getProduit(), null, c) == null) {
-                throw new IllegalStateException("Produit introuvable : " + detail.getProduit());
+            if (new Produit().getById(idProduit, null, c) == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
             }
         }
         return super.validerObject(utilisateur, c);

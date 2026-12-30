@@ -1,6 +1,7 @@
 package vente;
 
 import bean.CGenUtil;
+import bean.ClassMAPTable;
 import bean.ClassMere;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
@@ -12,10 +13,14 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
-import java.sql.Savepoint;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.sql.Statement;
 import java.sql.Timestamp;
 
+import stock.Magasin;
 import stock.StockEngage;
 
 @ApjRessource(
@@ -99,6 +104,7 @@ public class Vente extends ClassMere {
         }
 
         try {
+            verifierReferences(c);
             Object resultat = super.validerObject(utilisateur, c);
             StockEngage.creerPourVente(utilisateur, this, c);
             if (gererTransaction) {
@@ -126,19 +132,129 @@ public class Vente extends ClassMere {
     /** Annule une vente non livrée et libère son engagement de stock via l'APJ. */
     @Override
     public Object annulerObject(String utilisateur, Connection c) throws Exception {
-        BonDeLivraisonClient filtre = new BonDeLivraisonClient();
-        filtre.setIdvente(id);
-        filtre.setEtat(11);
-        filtre.addAttributRecherchePrecis("idvente");
-        filtre.addAttributRecherchePrecis("etat");
-        BonDeLivraisonClient[] livraisons = (BonDeLivraisonClient[]) CGenUtil.rechercher(
-                filtre, null, null, c, "");
-        if (livraisons != null && livraisons.length > 0) {
-            throw new IllegalStateException(
-                    "Une vente livrée ne peut pas être annulée; annulez d'abord ses livraisons.");
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour annuler une vente.");
         }
-        StockEngage.annulerPourVente(utilisateur, id, c);
-        return super.annulerObject(utilisateur, c);
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+        try {
+            BonDeLivraisonClient filtre = new BonDeLivraisonClient();
+            filtre.setIdvente(id);
+            filtre.setEtat(11);
+            filtre.addAttributRecherchePrecis("idvente");
+            filtre.addAttributRecherchePrecis("etat");
+            BonDeLivraisonClient[] livraisons = (BonDeLivraisonClient[]) CGenUtil.rechercher(
+                    filtre, null, null, c, "");
+            if (livraisons != null && livraisons.length > 0) {
+                throw new IllegalStateException(
+                        "Une vente livrée ne peut pas être annulée; annulez d'abord ses livraisons.");
+            }
+            StockEngage.annulerPourVente(utilisateur, id, c);
+            Object resultat = super.annulerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /** Affectionne un numéro de facture annuel après verrouillage de la table VENTE. */
+    @Override
+    public ClassMAPTable createObject(String u, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour créer une vente.");
+        }
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+        try {
+            verifierReferences(c);
+            try (Statement statement = c.createStatement()) {
+                statement.execute("LOCK TABLE VENTE IN EXCLUSIVE MODE");
+            }
+            numerofacture = prochainNumeroFacture(c);
+            ClassMAPTable resultat = super.createObject(u, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private String prochainNumeroFacture(Connection c) throws Exception {
+        String sql = "SELECT PROCHAIN_NUM_FORMAT FROM V_NUMEROFACTURE_EN_COURS";
+        try (PreparedStatement statement = c.prepareStatement(sql);
+                ResultSet result = statement.executeQuery()) {
+            if (!result.next()) {
+                throw new IllegalStateException(
+                        "La vue V_NUMEROFACTURE_EN_COURS ne fournit aucun numéro.");
+            }
+            String numero = normaliser(result.getString(1));
+            if (numero == null) {
+                throw new IllegalStateException(
+                        "La vue V_NUMEROFACTURE_EN_COURS ne fournit aucun numéro.");
+            }
+            return numero;
+        }
+    }
+
+    private void verifierReferences(Connection c) throws Exception {
+        if (normaliser(idmagasin) == null) {
+            throw new IllegalStateException("Le magasin est obligatoire pour une vente.");
+        }
+        String idMagasin = normaliser(idmagasin);
+        if (new Magasin().getById(idMagasin, null, c) == null) {
+            throw new IllegalStateException("Magasin introuvable : " + idMagasin);
+        }
+        if (normaliser(idclient) != null) {
+            String idClient = normaliser(idclient);
+            if (new Client().getById(idClient, null, c) == null) {
+                throw new IllegalStateException("Client introuvable : " + idClient);
+            }
+        }
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     @Override
