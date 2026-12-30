@@ -477,8 +477,15 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
        civil) : champs SQL, clés primaires et relations maître-détail, sans dépendances
        aux modules exclus. Les règles métier stock restent à l'étape 5 et l'exposition
        APJ à l'étape 6.
-5. [ ] Implémenter le moteur stock `typeStock` (FIFO/LIFO/CUMP/LOT) + engagements +
+5. [x] Implémenter le moteur stock `typeStock` (FIFO/LIFO/CUMP/LOT) + engagements +
        transferts + corrections de bugs legacy.
+    - [x] Consolider `MvtStock` (FIFO/LIFO/CUMP/LOT, `calculerCump`, mise à jour
+           `AS_INGREDIENTS.RESTE`/`PU` via `PreparedStatement` pour contourner
+           `bean.Champ.javaToSql`, `annulerObject` par mouvement inverse et
+           restauration de lot via `mvtsrc` hors `CUMP`). 16 tests unitaires passés
+           (`FIFO`, `LIFO`, `CUMP`, `LOT`, validation de lignes, inverses).
+    - [x] Vérifier sur Oracle les résultats sur un exemple calculé à la main
+           (entrées, sorties, transfert, engagement et annulation).
 6. [ ] Annoter toutes les ressources APJ (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`,
        `@ApjRelation`, `@ApjAction`), créer les classes `Lib`/`Cpl` et les lookups.
     - [x] Première tranche référentiels en lecture seule : catégories, modes de
@@ -500,7 +507,7 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            (`double`/`int`) pour `bean.Champ.javaToSql`. Vérifié par `build.sh
            --no-deploy` et contrôle `ApjRegistre` (44 ressources exposées, 55 au
            total, 28 lookups, aucun doublon ni lookup manquant).
-    - [ ] Appliquer les nouvelles vues `APJ_*` dans `COMMUNE`, puis vérifier
+    - [x] Appliquer les nouvelles vues `APJ_*` dans `COMMUNE`, puis vérifier
            `GET /api/v1/apj/metadata`, les listes, fiches et lookups APJ sur Oracle.
 7. [ ] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
        et brancher le dashboard backend.

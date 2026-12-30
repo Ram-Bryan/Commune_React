@@ -67,7 +67,7 @@ public class MvtStock extends ClassMere {
         final BigDecimal pu;
         private BigDecimal reste;
 
-        private LotStock(String id, BigDecimal pu, BigDecimal reste) {
+        LotStock(String id, BigDecimal pu, BigDecimal reste) {
             this.id = id;
             this.pu = pu;
             this.reste = reste;
@@ -256,16 +256,12 @@ public class MvtStock extends ClassMere {
                     throw new IllegalStateException("Le prix unitaire d'une entrée ne peut pas être négatif.");
                 }
                 if ("CUMP".equalsIgnoreCase(produit.getTypestock().trim())) {
-                    BigDecimal nouveauStock = stockGlobal.add(entree);
-                    BigDecimal ancienPu = valeur(produit.getPu());
-                    BigDecimal nouveauPu = stockGlobal.signum() > 0
-                            ? stockGlobal.multiply(ancienPu).add(entree.multiply(puEntree))
-                                    .divide(nouveauStock, 2, RoundingMode.HALF_UP)
-                            : puEntree.setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal nouveauPu = calculerCump(
+                            stockGlobal, valeur(produit.getPu()), entree, puEntree);
                     produit.setPu(Double.valueOf(nouveauPu.doubleValue()));
                     prixModifies.put(idProduit, Boolean.TRUE);
                 }
-                ligne.setReste(Double.valueOf(entree.doubleValue()));
+                ligne.setReste(entree.doubleValue());
                 ligne.updateToTable(c);
                 stocksGlobaux.put(idProduit, stockGlobal.add(entree));
                 lignesValidees.add(ligne);
@@ -312,11 +308,21 @@ public class MvtStock extends ClassMere {
             Produit produit = produits.get(idProduit);
             BigDecimal nouveauReste = stocksGlobaux.get(idProduit);
             produit.setReste(Double.valueOf(nouveauReste.doubleValue()));
-            produit.setMode("modif");
             if (Boolean.TRUE.equals(prixModifies.get(idProduit))) {
-                produit.updateToTableWithHisto(utilisateur, c);
+                try (PreparedStatement statement = c.prepareStatement(
+                        "UPDATE AS_INGREDIENTS SET RESTE = ?, PU = ? WHERE ID = ?")) {
+                    statement.setBigDecimal(1, nouveauReste);
+                    statement.setBigDecimal(2, valeur(produit.getPu()).setScale(2, RoundingMode.HALF_UP));
+                    statement.setString(3, idProduit);
+                    statement.executeUpdate();
+                }
             } else {
-                produit.updateToTable(c);
+                try (PreparedStatement statement = c.prepareStatement(
+                        "UPDATE AS_INGREDIENTS SET RESTE = ? WHERE ID = ?")) {
+                    statement.setBigDecimal(1, nouveauReste);
+                    statement.setString(2, idProduit);
+                    statement.executeUpdate();
+                }
             }
         }
 
@@ -324,7 +330,162 @@ public class MvtStock extends ClassMere {
         libererEngagements(lignesValidees, c);
     }
 
-    private void validerLigne(MvtStockFille ligne) {
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour annuler un mouvement de stock.");
+        }
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalStateException("Le mouvement de stock doit être enregistré avant son annulation.");
+        }
+
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+
+        try {
+            int etatActuel;
+            String idMagasinActuel;
+            String idVenteActuelle;
+            String idTransfertActuel;
+            String idTypeActuel;
+            Date datyActuelle;
+            String designationActuelle;
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ETAT, IDMAGASIN, IDVENTE, IDTRANSFERT, IDTYPEMVSTOCK, DATY, DESIGNATION "
+                            + "FROM MVTSTOCK WHERE ID = ? FOR UPDATE")) {
+                statement.setString(1, id);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        throw new IllegalStateException("Mouvement de stock introuvable : " + id);
+                    }
+                    etatActuel = result.getInt("ETAT");
+                    idMagasinActuel = result.getString("IDMAGASIN");
+                    idVenteActuelle = result.getString("IDVENTE");
+                    idTransfertActuel = result.getString("IDTRANSFERT");
+                    idTypeActuel = result.getString("IDTYPEMVSTOCK");
+                    datyActuelle = result.getDate("DATY");
+                    designationActuelle = result.getString("DESIGNATION");
+                }
+            }
+
+            if (etatActuel <= 0) {
+                throw new IllegalStateException("Le mouvement de stock est déjà annulé : " + id);
+            }
+
+            if (etatActuel == 11) {
+                try (PreparedStatement statement = c.prepareStatement(
+                        "SELECT ID FROM MVTSTOCK WHERE IDOBJET = ? AND ETAT = 11 "
+                                + "AND DESIGNATION LIKE ?")) {
+                    statement.setString(1, id);
+                    statement.setString(2, "Annulation du mouvement %");
+                    try (ResultSet result = statement.executeQuery()) {
+                        if (result.next()) {
+                            throw new IllegalStateException(
+                                    "Un mouvement inverse existe déjà pour : " + id);
+                        }
+                    }
+                }
+
+                MvtStockFille[] lignes = (MvtStockFille[]) getFille("MVTSTOCKFILLE", c, "");
+                if (lignes != null && lignes.length > 0) {
+                    List<MvtStockFille> lignesInverses = new ArrayList<MvtStockFille>();
+                    for (MvtStockFille ligne : lignes) {
+                        Produit produit = (Produit) new Produit().getById(ligne.getIdproduit(), null, c);
+                        if (produit == null) {
+                            throw new IllegalStateException("Produit introuvable : " + ligne.getIdproduit());
+                        }
+                        boolean estCump = "CUMP".equalsIgnoreCase(normaliser(produit.getTypestock()));
+                        lignesInverses.add(construireLigneInverse(ligne, estCump));
+                    }
+
+                    MvtStock inverse = new MvtStock();
+                    inverse.setIdobjet(id);
+                    inverse.setIdmagasin(idMagasinActuel);
+                    inverse.setIdvente(idVenteActuelle);
+                    inverse.setIdtransfert(idTransfertActuel);
+                    inverse.setIdtypemvstock(idTypeActuel);
+                    inverse.setDaty(datyActuelle);
+                    inverse.setDesignation("Annulation du mouvement " + id
+                            + (designationActuelle == null ? "" : " (" + designationActuelle + ")"));
+                    inverse.setFille(lignesInverses.toArray(new MvtStockFille[lignesInverses.size()]));
+                    inverse.createObject(utilisateur, c);
+                    inverse.validerObject(utilisateur, c);
+                }
+            }
+
+            Object resultat = super.annulerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    static BigDecimal calculerCump(BigDecimal stockGlobal, BigDecimal ancienPu,
+            BigDecimal entree, BigDecimal puEntree) {
+        if (entree == null || entree.signum() <= 0) {
+            throw new IllegalArgumentException("La quantité entrée doit être positive.");
+        }
+        if (puEntree == null || puEntree.signum() < 0) {
+            throw new IllegalArgumentException("Le prix unitaire d'entrée ne peut pas être négatif.");
+        }
+        BigDecimal stock = valeur(stockGlobal);
+        BigDecimal puPrecedent = valeur(ancienPu);
+        if (stock.signum() <= 0) {
+            return puEntree.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal nouveauStock = stock.add(entree);
+        return stock.multiply(puPrecedent)
+                .add(entree.multiply(puEntree))
+                .divide(nouveauStock, 2, RoundingMode.HALF_UP);
+    }
+
+    static MvtStockFille construireLigneInverse(MvtStockFille source, boolean estCump) throws Exception {
+        if (source == null) {
+            throw new IllegalArgumentException("La ligne source est obligatoire.");
+        }
+        MvtStockFille inverse = new MvtStockFille();
+        inverse.setIdproduit(source.getIdproduit());
+        inverse.setIdventedetail(source.getIdventedetail());
+        inverse.setIdtransfertdetail(source.getIdtransfertdetail());
+        inverse.setDesignation("Inverse de " + source.getId());
+        inverse.setPu(source.getPu());
+        if (source.getEntree() > 0) {
+            // Annulation d'une entrée -> sortie du même lot (sauf CUMP qui ne porte pas de mvtsrc)
+            inverse.setEntree(0);
+            inverse.setSortie(source.getEntree());
+            inverse.setMvtsrc(estCump ? null : source.getId());
+        } else {
+            // Annulation d'une sortie -> ré-entrée (avec mvtsrc pour restaurer le lot consommé)
+            inverse.setEntree(source.getSortie());
+            inverse.setSortie(0);
+            inverse.setMvtsrc(estCump ? null : normaliser(source.getMvtsrc()));
+        }
+        inverse.setReste(0);
+        return inverse;
+    }
+
+    static void validerLigne(MvtStockFille ligne) {
         if (ligne == null || ligne.getId() == null || ligne.getId().trim().isEmpty()) {
             throw new IllegalStateException("Chaque ligne de mouvement doit être enregistrée.");
         }
