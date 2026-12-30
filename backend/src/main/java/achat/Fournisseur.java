@@ -39,9 +39,9 @@ public class Fournisseur extends ClassMAPTable {
     private String compteauxiliaire;
 
     @ApjChamp
-    private Integer estactif;
+    private int estactif;
 
-    private Double echeance;
+    private double echeance;
     private String devise;
 
     @ApjChamp
@@ -164,19 +164,19 @@ public class Fournisseur extends ClassMAPTable {
         this.compteauxiliaire = compteauxiliaire;
     }
 
-    public Integer getEstactif() {
+    public int getEstactif() {
         return estactif;
     }
 
-    public void setEstactif(Integer estactif) {
+    public void setEstactif(int estactif) {
         this.estactif = estactif;
     }
 
-    public Double getEcheance() {
+    public double getEcheance() {
         return echeance;
     }
 
-    public void setEcheance(Double echeance) {
+    public void setEcheance(double echeance) {
         this.echeance = echeance;
     }
 

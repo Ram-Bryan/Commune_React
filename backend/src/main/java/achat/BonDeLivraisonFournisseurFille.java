@@ -22,7 +22,8 @@ public class BonDeLivraisonFournisseurFille extends ClassFille {
     private String iddetailsfacturefournisseur;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
     private String unite;
-    @ApjChamp
+    @ApjChamp(ecriture = true, longueurMax = 50,
+            lookup = "lignes-bons-commande-fournisseur", filtre = TypeFiltre.SELECT)
     private String idbc_fille;
     @ApjChamp
     private String idfacturefournisseur;

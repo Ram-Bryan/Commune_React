@@ -31,15 +31,15 @@ public class Client extends ClassMAPTable {
     private String compteauxiliaire;
     private String idtypeclient;
     private String idprovince;
-    private Double echeance;
+    private double echeance;
     private String telfixe;
     private String nif;
     private String stat;
     private String carte;
     private Date datecarte;
-    private Double taxe;
+    private double taxe;
     private String codeclient;
-    private Integer estactif;
+    private int estactif;
     private String quittance;
     private String whatsapp;
     private String idmodepaiement;
@@ -48,11 +48,11 @@ public class Client extends ClassMAPTable {
     private Date dateecheancepaiement;
     private String societemere;
     private String idecheancepaiement;
-    private Integer actif;
+    private int actif;
     private String bdc;
     private String demande;
     private String frequence;
-    private Double seuil;
+    private double seuil;
 
     @ApjChamp(lookup = "personnes")
     private String idpersonne;
@@ -172,11 +172,11 @@ public class Client extends ClassMAPTable {
         this.idprovince = idprovince;
     }
 
-    public Double getEcheance() {
+    public double getEcheance() {
         return echeance;
     }
 
-    public void setEcheance(Double echeance) {
+    public void setEcheance(double echeance) {
         this.echeance = echeance;
     }
 
@@ -220,11 +220,11 @@ public class Client extends ClassMAPTable {
         this.datecarte = datecarte;
     }
 
-    public Double getTaxe() {
+    public double getTaxe() {
         return taxe;
     }
 
-    public void setTaxe(Double taxe) {
+    public void setTaxe(double taxe) {
         this.taxe = taxe;
     }
 
@@ -236,11 +236,11 @@ public class Client extends ClassMAPTable {
         this.codeclient = codeclient;
     }
 
-    public Integer getEstactif() {
+    public int getEstactif() {
         return estactif;
     }
 
-    public void setEstactif(Integer estactif) {
+    public void setEstactif(int estactif) {
         this.estactif = estactif;
     }
 
@@ -308,11 +308,11 @@ public class Client extends ClassMAPTable {
         this.idecheancepaiement = idecheancepaiement;
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 
@@ -340,11 +340,11 @@ public class Client extends ClassMAPTable {
         this.frequence = frequence;
     }
 
-    public Double getSeuil() {
+    public double getSeuil() {
         return seuil;
     }
 
-    public void setSeuil(Double seuil) {
+    public void setSeuil(double seuil) {
         this.seuil = seuil;
     }
 

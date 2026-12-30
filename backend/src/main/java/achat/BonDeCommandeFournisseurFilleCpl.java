@@ -1,7 +1,10 @@
 package achat;
 
 import api.annotation.ApjChamp;
+import api.annotation.ApjLookup;
 
+@ApjLookup(nom = "lignes-bons-commande-fournisseur", recherche = "produitlib",
+        libelles = {"produitlib", "id"}, valeur = "id")
 public class BonDeCommandeFournisseurFilleCpl extends BonDeCommandeFournisseurFille {
 
     @ApjChamp
@@ -9,13 +12,13 @@ public class BonDeCommandeFournisseurFilleCpl extends BonDeCommandeFournisseurFi
     @ApjChamp
     private String unitelib;
     @ApjChamp
-    private Double remisemontant;
+    private double remisemontant;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
 
     public BonDeCommandeFournisseurFilleCpl() throws Exception {
         setNomTable("APJ_BC_FOURNISSEUR_FILLE_CPL");
@@ -37,35 +40,35 @@ public class BonDeCommandeFournisseurFilleCpl extends BonDeCommandeFournisseurFi
         this.unitelib = unitelib;
     }
 
-    public Double getRemisemontant() {
+    public double getRemisemontant() {
         return remisemontant;
     }
 
-    public void setRemisemontant(Double remisemontant) {
+    public void setRemisemontant(double remisemontant) {
         this.remisemontant = remisemontant;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 }

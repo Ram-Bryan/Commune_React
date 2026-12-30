@@ -9,9 +9,9 @@ public class BonDeCommandeClientFilleCpl extends BonDeCommandeClientFille {
     @ApjChamp
     private String unitelib;
     @ApjChamp
-    private Double qtelivre;
+    private double qtelivre;
     @ApjChamp
-    private Double qtenonlivre;
+    private double qtenonlivre;
 
     public BonDeCommandeClientFilleCpl() throws Exception {
         setNomTable("APJ_BC_CLIENT_FILLE_CPL");
@@ -33,19 +33,19 @@ public class BonDeCommandeClientFilleCpl extends BonDeCommandeClientFille {
         this.unitelib = unitelib;
     }
 
-    public Double getQtelivre() {
+    public double getQtelivre() {
         return qtelivre;
     }
 
-    public void setQtelivre(Double qtelivre) {
+    public void setQtelivre(double qtelivre) {
         this.qtelivre = qtelivre;
     }
 
-    public Double getQtenonlivre() {
+    public double getQtenonlivre() {
         return qtenonlivre;
     }
 
-    public void setQtenonlivre(Double qtenonlivre) {
+    public void setQtenonlivre(double qtenonlivre) {
         this.qtenonlivre = qtenonlivre;
     }
 }

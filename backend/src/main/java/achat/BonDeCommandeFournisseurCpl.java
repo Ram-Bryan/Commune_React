@@ -16,13 +16,13 @@ public class BonDeCommandeFournisseurCpl extends BonDeCommandeFournisseur {
     @ApjChamp
     private String idmagasinlib;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
     @ApjChamp
-    private Integer nb;
+    private int nb;
 
     public BonDeCommandeFournisseurCpl() throws Exception {
         setNomTable("APJ_BC_FOURNISSEUR_CPL");
@@ -60,35 +60,35 @@ public class BonDeCommandeFournisseurCpl extends BonDeCommandeFournisseur {
         this.idmagasinlib = idmagasinlib;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 
-    public Integer getNb() {
+    public int getNb() {
         return nb;
     }
 
-    public void setNb(Integer nb) {
+    public void setNb(int nb) {
         this.nb = nb;
     }
 }

@@ -9,7 +9,7 @@ public class BonDeLivraisonFournisseurFilleCpl extends BonDeLivraisonFournisseur
     @ApjChamp
     private String unitelib;
     @ApjChamp
-    private Double montant;
+    private double montant;
 
     public BonDeLivraisonFournisseurFilleCpl() throws Exception {
         setNomTable("APJ_BL_FOURNISSEUR_FILLE_CPL");
@@ -31,11 +31,11 @@ public class BonDeLivraisonFournisseurFilleCpl extends BonDeLivraisonFournisseur
         this.unitelib = unitelib;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 }

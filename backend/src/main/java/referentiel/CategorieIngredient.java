@@ -7,8 +7,8 @@ import api.annotation.ApjRessource;
         lectureSeule = true)
 public class CategorieIngredient extends TypeReference {
 
-    private Integer estachat;
-    private Integer actif;
+    private int estachat;
+    private int actif;
 
     public CategorieIngredient() {
         super("CATEGORIEINGREDIENT");
@@ -24,19 +24,19 @@ public class CategorieIngredient extends TypeReference {
         return "GETSEQ_CATEGING";
     }
 
-    public Integer getEstachat() {
+    public int getEstachat() {
         return estachat;
     }
 
-    public void setEstachat(Integer estachat) {
+    public void setEstachat(int estachat) {
         this.estachat = estachat;
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 }

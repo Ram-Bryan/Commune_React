@@ -21,7 +21,7 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private double pu;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double montant;
+    private double montant;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double tva;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
@@ -29,7 +29,7 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double remise;
     private String iddevise;
-    private Double tauxdechange;
+    private double tauxdechange;
 
     public BonDeCommandeFournisseurFille() throws Exception {
         setNomTable("AS_BONDECOMMANDE_FILLE");
@@ -103,11 +103,11 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
         this.pu = pu;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 
@@ -143,11 +143,11 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
         this.iddevise = iddevise;
     }
 
-    public Double getTauxdechange() {
+    public double getTauxdechange() {
         return tauxdechange;
     }
 
-    public void setTauxdechange(Double tauxdechange) {
+    public void setTauxdechange(double tauxdechange) {
         this.tauxdechange = tauxdechange;
     }
 }

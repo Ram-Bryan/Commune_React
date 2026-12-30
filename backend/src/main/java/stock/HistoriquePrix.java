@@ -16,7 +16,7 @@ public class HistoriquePrix extends ClassMAPTable {
     @ApjChamp(tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double pv;
+    private double pv;
     @ApjChamp(lookup = "produits", filtre = TypeFiltre.SELECT)
     private String idproduit;
     @ApjChamp
@@ -24,7 +24,7 @@ public class HistoriquePrix extends ClassMAPTable {
     @ApjChamp
     private String remarque;
     @ApjChamp(filtre = TypeFiltre.SELECT)
-    private Integer etat;
+    private int etat;
 
     public HistoriquePrix() {
         setNomTable("HISTORIQUEPRIX");
@@ -72,11 +72,11 @@ public class HistoriquePrix extends ClassMAPTable {
         this.daty = daty;
     }
 
-    public Double getPv() {
+    public double getPv() {
         return pv;
     }
 
-    public void setPv(Double pv) {
+    public void setPv(double pv) {
         this.pv = pv;
     }
 
@@ -104,11 +104,11 @@ public class HistoriquePrix extends ClassMAPTable {
         this.remarque = remarque;
     }
 
-    public Integer getEtat() {
+    public int getEtat() {
         return etat;
     }
 
-    public void setEtat(Integer etat) {
+    public void setEtat(int etat) {
         this.etat = etat;
     }
 }

@@ -11,7 +11,7 @@ public class MvtStockFilleLib extends MvtStockFille {
     @ApjChamp
     private String idunitelib;
     @ApjChamp
-    private Double montant;
+    private double montant;
 
     public MvtStockFilleLib() throws Exception {
         setNomTable("APJ_MVTSTOCKFILLE_LIB");
@@ -41,11 +41,11 @@ public class MvtStockFilleLib extends MvtStockFille {
         this.idunitelib = idunitelib;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 }

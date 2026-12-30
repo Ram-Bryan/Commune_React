@@ -271,6 +271,13 @@ INSERT INTO ACTE_PERSONNE (id, idacte, idpersonne, etat, iduser) VALUES ('APE009
 -- ----------------------------------------------------------------------------
 -- 10. MENU DYNAMIQUE APJ
 -- ----------------------------------------------------------------------------
+-- Cette section peut être relancée seule : supprimer les lignes gérées par ce
+-- seed (et leurs autorisations) avant de les recréer. Le reste de 5-seed.sql
+-- reste un seed initial et ne doit pas être rejoué sur des tables déjà remplies.
+DELETE FROM USERMENU1707 WHERE ID LIKE 'UMECOMM1707_MNDNCOMM%';
+DELETE FROM USERMENU WHERE ID LIKE 'UMECOMM_MNDNCOMM%';
+DELETE FROM MENUDYNAMIQUE WHERE ID LIKE 'MNDNCOMM%';
+
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
 VALUES ('MNDNCOMM', 'Commune', 'home', NULL, 10, 1, NULL);
 

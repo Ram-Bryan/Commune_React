@@ -7,15 +7,15 @@ public class FactureFournisseurFilleCpl extends FactureFournisseurFille {
     @ApjChamp
     private String idproduitlib;
     @ApjChamp
-    private Double montant;
+    private double montant;
     @ApjChamp
-    private Double montantremise;
+    private double montantremise;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
 
     public FactureFournisseurFilleCpl() throws Exception {
         setNomTable("APJ_FACTURE_FOURN_FILLE_CPL");
@@ -29,43 +29,43 @@ public class FactureFournisseurFilleCpl extends FactureFournisseurFille {
         this.idproduitlib = idproduitlib;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 
-    public Double getMontantremise() {
+    public double getMontantremise() {
         return montantremise;
     }
 
-    public void setMontantremise(Double montantremise) {
+    public void setMontantremise(double montantremise) {
         this.montantremise = montantremise;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 }

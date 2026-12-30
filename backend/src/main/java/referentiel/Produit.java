@@ -18,7 +18,7 @@ public class Produit extends ClassMAPTable {
     private String libelle;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double seuil;
+    private double seuil;
 
     @ApjChamp(lookup = "unites")
     private String unite;
@@ -27,41 +27,41 @@ public class Produit extends ClassMAPTable {
     private String unitelib;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double quantiteparpack;
+    private double quantiteparpack;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double pu;
+    private double pu;
 
     @ApjChamp
-    private Integer actif;
+    private int actif;
 
     private String photo;
-    private Double calorie;
-    private Integer dure;
-    private Integer compose;
+    private double calorie;
+    private int dure;
+    private int compose;
     private String categorieingredient;
 
     @ApjChamp(lookup = "fournisseurs")
     private String idfournisseur;
 
     private Date daty;
-    private Double qtelimite;
+    private double qtelimite;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double pv;
+    private double pv;
 
     private String libellevente;
-    private Double seuilmin;
-    private Double seuilmax;
-    private Integer isvente;
+    private double seuilmin;
+    private double seuilmax;
+    private int isvente;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Integer isachat;
+    private int isachat;
 
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double tva;
+    private double tva;
 
-    private Double reste;
+    private double reste;
 
     @ApjChamp(lookup = "typestock")
     private String typestock;
@@ -70,8 +70,8 @@ public class Produit extends ClassMAPTable {
     private String marque;
     private String codebarre;
     private String reference;
-    private Double pvgros;
-    private Double codegros;
+    private double pvgros;
+    private double codegros;
     private String idnature;
 
     public Produit() {
@@ -125,11 +125,11 @@ public class Produit extends ClassMAPTable {
         this.libelle = libelle;
     }
 
-    public Double getSeuil() {
+    public double getSeuil() {
         return seuil;
     }
 
-    public void setSeuil(Double seuil) {
+    public void setSeuil(double seuil) {
         this.seuil = seuil;
     }
 
@@ -149,27 +149,27 @@ public class Produit extends ClassMAPTable {
         this.unitelib = unitelib;
     }
 
-    public Double getQuantiteparpack() {
+    public double getQuantiteparpack() {
         return quantiteparpack;
     }
 
-    public void setQuantiteparpack(Double quantiteparpack) {
+    public void setQuantiteparpack(double quantiteparpack) {
         this.quantiteparpack = quantiteparpack;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 
@@ -181,27 +181,27 @@ public class Produit extends ClassMAPTable {
         this.photo = photo;
     }
 
-    public Double getCalorie() {
+    public double getCalorie() {
         return calorie;
     }
 
-    public void setCalorie(Double calorie) {
+    public void setCalorie(double calorie) {
         this.calorie = calorie;
     }
 
-    public Integer getDure() {
+    public int getDure() {
         return dure;
     }
 
-    public void setDure(Integer dure) {
+    public void setDure(int dure) {
         this.dure = dure;
     }
 
-    public Integer getCompose() {
+    public int getCompose() {
         return compose;
     }
 
-    public void setCompose(Integer compose) {
+    public void setCompose(int compose) {
         this.compose = compose;
     }
 
@@ -229,19 +229,19 @@ public class Produit extends ClassMAPTable {
         this.daty = daty;
     }
 
-    public Double getQtelimite() {
+    public double getQtelimite() {
         return qtelimite;
     }
 
-    public void setQtelimite(Double qtelimite) {
+    public void setQtelimite(double qtelimite) {
         this.qtelimite = qtelimite;
     }
 
-    public Double getPv() {
+    public double getPv() {
         return pv;
     }
 
-    public void setPv(Double pv) {
+    public void setPv(double pv) {
         this.pv = pv;
     }
 
@@ -253,51 +253,51 @@ public class Produit extends ClassMAPTable {
         this.libellevente = libellevente;
     }
 
-    public Double getSeuilmin() {
+    public double getSeuilmin() {
         return seuilmin;
     }
 
-    public void setSeuilmin(Double seuilmin) {
+    public void setSeuilmin(double seuilmin) {
         this.seuilmin = seuilmin;
     }
 
-    public Double getSeuilmax() {
+    public double getSeuilmax() {
         return seuilmax;
     }
 
-    public void setSeuilmax(Double seuilmax) {
+    public void setSeuilmax(double seuilmax) {
         this.seuilmax = seuilmax;
     }
 
-    public Integer getIsvente() {
+    public int getIsvente() {
         return isvente;
     }
 
-    public void setIsvente(Integer isvente) {
+    public void setIsvente(int isvente) {
         this.isvente = isvente;
     }
 
-    public Integer getIsachat() {
+    public int getIsachat() {
         return isachat;
     }
 
-    public void setIsachat(Integer isachat) {
+    public void setIsachat(int isachat) {
         this.isachat = isachat;
     }
 
-    public Double getTva() {
+    public double getTva() {
         return tva;
     }
 
-    public void setTva(Double tva) {
+    public void setTva(double tva) {
         this.tva = tva;
     }
 
-    public Double getReste() {
+    public double getReste() {
         return reste;
     }
 
-    public void setReste(Double reste) {
+    public void setReste(double reste) {
         this.reste = reste;
     }
 
@@ -341,19 +341,19 @@ public class Produit extends ClassMAPTable {
         this.reference = reference;
     }
 
-    public Double getPvgros() {
+    public double getPvgros() {
         return pvgros;
     }
 
-    public void setPvgros(Double pvgros) {
+    public void setPvgros(double pvgros) {
         this.pvgros = pvgros;
     }
 
-    public Double getCodegros() {
+    public double getCodegros() {
         return codegros;
     }
 
-    public void setCodegros(Double codegros) {
+    public void setCodegros(double codegros) {
         this.codegros = codegros;
     }
 

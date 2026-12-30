@@ -7,7 +7,7 @@ import api.annotation.ApjRessource;
         lectureSeule = true)
 public class Unite extends TypeReference {
 
-    private Integer actif;
+    private int actif;
 
     public Unite() {
         super("AS_UNITE");
@@ -23,11 +23,11 @@ public class Unite extends TypeReference {
         return "GETSEQ_UNITE";
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 }

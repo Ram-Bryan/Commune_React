@@ -1,6 +1,7 @@
 package stock;
 
 import bean.ClassMere;
+import bean.CGenUtil;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -43,7 +44,7 @@ public class TransfertStock extends ClassMere {
     @ApjChamp(ecriture = true, longueurMax = 50)
     private String idof;
     @ApjChamp
-    private Integer isvente;
+    private int isvente;
     private String iddemandetransfert;
 
     public TransfertStock() throws Exception {
@@ -127,6 +128,31 @@ public class TransfertStock extends ClassMere {
         }
     }
 
+    /** Annule les deux mouvements générés par le transfert via les modèles APJ. */
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        MvtStock filtre = new MvtStock();
+        filtre.setIdtransfert(id);
+        filtre.setEtat(11);
+        filtre.addAttributRecherchePrecis("idtransfert");
+        filtre.addAttributRecherchePrecis("etat");
+        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        if (mouvements != null) {
+            // L'entrée est annulée avant la sortie pour conserver la disponibilité des lots.
+            for (MvtStock mouvement : mouvements) {
+                if (TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
+                    mouvement.annulerObject(utilisateur, c);
+                }
+            }
+            for (MvtStock mouvement : mouvements) {
+                if (!TYPE_MOUVEMENT_ENTREE.equals(mouvement.getIdtypemvstock())) {
+                    mouvement.annulerObject(utilisateur, c);
+                }
+            }
+        }
+        return super.annulerObject(utilisateur, c);
+    }
+
     private void creerMouvements(String utilisateur, Connection c) throws Exception {
         if (normaliser(id) == null) {
             throw new IllegalStateException("Le transfert doit être enregistré avant sa validation.");
@@ -152,7 +178,7 @@ public class TransfertStock extends ClassMere {
             }
         }
         controler(c);
-        if (Integer.valueOf(1).equals(isvente)) {
+        if (isvente == 1) {
             throw new IllegalStateException(
                     "Les transferts avec conversion de vente ne sont pas encore pris en charge.");
         }
@@ -277,11 +303,11 @@ public class TransfertStock extends ClassMere {
         this.idof = idof;
     }
 
-    public Integer getIsvente() {
+    public int getIsvente() {
         return isvente;
     }
 
-    public void setIsvente(Integer isvente) {
+    public void setIsvente(int isvente) {
         this.isvente = isvente;
     }
 

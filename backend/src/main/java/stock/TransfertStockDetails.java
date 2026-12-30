@@ -27,9 +27,9 @@ public class TransfertStockDetails extends ClassFille {
     private double quantite;
     private Date daty;
     private String idfournisseur;
-    private Integer estapprodv;
-    private Double quantitesource;
-    private Double pusource;
+    private int estapprodv;
+    private double quantitesource;
+    private double pusource;
 
     public TransfertStockDetails() throws Exception {
         setNomTable("TRANSFERTSTOCKDETAILS");
@@ -135,27 +135,27 @@ public class TransfertStockDetails extends ClassFille {
         this.idfournisseur = idfournisseur;
     }
 
-    public Integer getEstapprodv() {
+    public int getEstapprodv() {
         return estapprodv;
     }
 
-    public void setEstapprodv(Integer estapprodv) {
+    public void setEstapprodv(int estapprodv) {
         this.estapprodv = estapprodv;
     }
 
-    public Double getQuantitesource() {
+    public double getQuantitesource() {
         return quantitesource;
     }
 
-    public void setQuantitesource(Double quantitesource) {
+    public void setQuantitesource(double quantitesource) {
         this.quantitesource = quantitesource;
     }
 
-    public Double getPusource() {
+    public double getPusource() {
         return pusource;
     }
 
-    public void setPusource(Double pusource) {
+    public void setPusource(double pusource) {
         this.pusource = pusource;
     }
 }

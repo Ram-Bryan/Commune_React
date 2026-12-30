@@ -21,10 +21,10 @@ public class Magasin extends ClassMAPTable {
     private String idproduit;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "types-magasin", filtre = TypeFiltre.SELECT)
     private String idtypemagasin;
-    private Integer etat;
+    private int etat;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double capacite;
-    private Double compteur;
+    private double compteur;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins")
     private String idmagasinmere;
     private String idligne;
@@ -114,11 +114,11 @@ public class Magasin extends ClassMAPTable {
         this.idtypemagasin = idtypemagasin;
     }
 
-    public Integer getEtat() {
+    public int getEtat() {
         return etat;
     }
 
-    public void setEtat(Integer etat) {
+    public void setEtat(int etat) {
         this.etat = etat;
     }
 
@@ -130,11 +130,11 @@ public class Magasin extends ClassMAPTable {
         this.capacite = capacite;
     }
 
-    public Double getCompteur() {
+    public double getCompteur() {
         return compteur;
     }
 
-    public void setCompteur(Double compteur) {
+    public void setCompteur(double compteur) {
         this.compteur = compteur;
     }
 

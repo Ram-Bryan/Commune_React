@@ -347,10 +347,15 @@ Nom de classe proposé ← source legacy → table :
   - collections utiles (lignes d'un document, mouvements d'un produit, etc.).
 - `@ApjAction` :
   - `valider` / `annuler` sur les documents (`TypeAction.VALIDER` / `ANNULER`)
-    alignés sur `ClassEtat` / `UserEJB` ;
+    alignés sur `ClassEtat` / `UserEJB` ; l'annulation d'un objet validé n'est
+    autorisée que si le modèle redéfinit `annulerObject(String, Connection)`
+    (cas de `MvtStock` par mouvement inverse) ;
   - actions métier éventuelles (ex. générer BL depuis BC, générer facture, etc.) via
     méthodes du modèle, pas de Service.
 - Champs calculés/libellés uniquement dans les classes `Lib`/`Cpl` (lecture seule).
+- `lectureSeule = true` sur les ressources sans écriture générique (référentiels,
+  produits, clients, fournisseurs, états de stock, historiques, `stock-engage`) :
+  refus des `POST`/`PUT`/`DELETE` et capacités `create/update/delete` à `false`.
 - `champsLectureSupplementaires` si `etat`/`iduser` hérités non annotables.
 
 ### 3.4 Changements dans les classes backend raw (nettoyage obligatoire)
@@ -507,15 +512,18 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            seule (`etat-stock*`). Champs numériques en écriture passés en primitifs
            (`double`/`int`) pour `bean.Champ.javaToSql`. Vérifié par `build.sh
            --no-deploy` et contrôle `ApjRegistre` (44 ressources exposées, 55 au
-           total, 28 lookups, aucun doublon ni lookup manquant).
+           total, 29 lookups, aucun doublon ni lookup manquant).
     - [x] Appliquer les nouvelles vues `APJ_*` dans `COMMUNE`, puis vérifier
            `GET /api/v1/apj/metadata`, les listes, fiches et lookups APJ sur Oracle.
            La lecture seule est portée par le drapeau explicite `lectureSeule` et
            contrôlée par l'API (`POST`/`PUT`/`DELETE` refusés, capacités à `false`).
-7. [ ] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
-       et brancher le dashboard backend.
+7. [x] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
+       et brancher le dashboard backend. Le JSON expose maintenant volumes et montants
+       ventes/achats, ainsi que la valeur courante du stock. Les vues
+       de numérotation BC/facture gèrent aussi le cas sans document antérieur. Les
+       modifications SQL de cette passe restent à rejouer et vérifier dans Oracle.
 8. [x] Vérifier le chargement du registre APJ et `GET /api/v1/apj/metadata`
-       (44 ressources exposées, 55 au total, 28 lookups).
+       (44 ressources exposées, 55 au total, 29 lookups).
 9. [ ] Écrire les tests API/métier : CRUD, validations, autorisations, workflows
        achat/vente, FIFO/LIFO/CUMP/LOT, annulations, reprise de données.
 10. [ ] Écrire les surcharges `*.meta.ts`, DTO, écrans dédiés (documents, dashboard),
@@ -532,6 +540,25 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            positifs pour les produits non-CUMP).
 11. [ ] Recette sur base migrée : contrôles comptages/montants/stocks vs legacy, puis
         bascule.
+
+### État d'exécution de la passe backend
+
+- `./backend/build.sh --no-deploy` passe (144 sources Java) ; `backend/test-api.sh`
+  passe et `git diff --check` ne signale pas d'erreur. Le WAR a aussi été déployé
+  sur le Tomcat local.
+- `backend/test-achat-vente-api.sh` passe contre Oracle/Tomcat : 75 requêtes sur les
+  44 ressources exposées, 29 lookups, le dashboard et le refus d'écriture sur
+  `types-stock`.
+- Le smoke-test historique ignore les scénarios optionnels de validation avec
+  contrôle SQL et de rôle refusé, faute de variables de fixture.
+- Le premier passage a révélé `GETSEQHISTORIQUE` absent dans la base active malgré
+  la séquence présente. La fonction définie dans `2-apj.sql` a été recréée et le
+  smoke-test complet passe ensuite.
+- `drop.sql` supprime maintenant les objets APJ aussi. La section menu de
+  `5-seed.sql` nettoie ses seules lignes `MNDNCOMM` avant insertion, donc elle peut
+  être relancée seule sans collision de clé primaire. Les étapes 9 et 11 restent
+  ouvertes pour les scénarios transactionnels achat/vente/stock et la recette
+  complète sur la base migrée.
 
 ---
 

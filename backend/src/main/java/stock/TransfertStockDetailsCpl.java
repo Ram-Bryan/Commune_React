@@ -9,7 +9,7 @@ public class TransfertStockDetailsCpl extends TransfertStockDetails {
     @ApjChamp
     private String unite;
     @ApjChamp
-    private Double montant;
+    private double montant;
 
     public TransfertStockDetailsCpl() throws Exception {
         setNomTable("APJ_TRANSFERTSTOCKDETAILS_CPL");
@@ -31,11 +31,11 @@ public class TransfertStockDetailsCpl extends TransfertStockDetails {
         this.unite = unite;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 }

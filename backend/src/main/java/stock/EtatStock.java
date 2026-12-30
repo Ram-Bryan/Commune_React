@@ -29,17 +29,17 @@ public class EtatStock extends ClassMAPTable {
     @ApjChamp(lookup = "typestock", filtre = TypeFiltre.SELECT)
     private String typestock;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double entree;
+    private double entree;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double sortie;
+    private double sortie;
     @ApjChamp(tri = true, filtre = TypeFiltre.NOMBRE)
-    private Double reste;
+    private double reste;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double quantite;
+    private double quantite;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double pu;
+    private double pu;
     @ApjChamp(tri = true, filtre = TypeFiltre.NOMBRE)
-    private Double montantreste;
+    private double montantreste;
 
     public EtatStock() {
         setNomTable("APJ_ETATSTOCK_ING");
@@ -145,51 +145,51 @@ public class EtatStock extends ClassMAPTable {
         this.typestock = typestock;
     }
 
-    public Double getEntree() {
+    public double getEntree() {
         return entree;
     }
 
-    public void setEntree(Double entree) {
+    public void setEntree(double entree) {
         this.entree = entree;
     }
 
-    public Double getSortie() {
+    public double getSortie() {
         return sortie;
     }
 
-    public void setSortie(Double sortie) {
+    public void setSortie(double sortie) {
         this.sortie = sortie;
     }
 
-    public Double getReste() {
+    public double getReste() {
         return reste;
     }
 
-    public void setReste(Double reste) {
+    public void setReste(double reste) {
         this.reste = reste;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getMontantreste() {
+    public double getMontantreste() {
         return montantreste;
     }
 
-    public void setMontantreste(Double montantreste) {
+    public void setMontantreste(double montantreste) {
         this.montantreste = montantreste;
     }
 }

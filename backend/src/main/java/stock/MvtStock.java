@@ -289,7 +289,7 @@ public class MvtStock extends ClassMere {
                 if (aValeur(ligne.getMvtsrc())) {
                     throw new IllegalStateException("Un mouvement CUMP ne doit pas référencer un lot source.");
                 }
-                ligne.setPu(produit.getPu() == null ? Double.valueOf(0) : produit.getPu());
+                ligne.setPu(Double.valueOf(produit.getPu()));
                 ligne.setReste(Double.valueOf(0));
                 ligne.updateToTable(c);
                 lignesValidees.add(ligne);

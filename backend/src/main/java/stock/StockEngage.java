@@ -1,11 +1,9 @@
 package stock;
 
 import bean.ClassMere;
-import api.annotation.ApjAction;
-import api.annotation.ApjActions;
+import bean.CGenUtil;
 import api.annotation.ApjChamp;
 import api.annotation.ApjRessource;
-import api.registre.TypeAction;
 import api.registre.TypeFiltre;
 import referentiel.Produit;
 import vente.Vente;
@@ -28,10 +26,6 @@ import java.util.TreeSet;
         lecture = StockEngageLib.class,
         champsLectureSupplementaires = {"etat"},
         lectureSeule = true)
-@ApjActions({
-    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
-    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
-})
 public class StockEngage extends ClassMere {
 
     private static final String CATEGORIE_AUTRE = "CATING000041";
@@ -201,6 +195,34 @@ public class StockEngage extends ClassMere {
         engagement.setFille(lignesEngagees.toArray(new StockEngageFille[lignesEngagees.size()]));
         engagement.createObject(utilisateur, c);
         return engagement;
+    }
+
+    /** Annule les engagements générés pour une vente, en restant dans les modèles APJ. */
+    public static void annulerPourVente(String utilisateur, String idVente, Connection c)
+            throws Exception {
+        StockEngage filtre = new StockEngage();
+        filtre.setIdvente(idVente);
+        filtre.setEtat(11);
+        filtre.addAttributRecherchePrecis("idvente");
+        filtre.addAttributRecherchePrecis("etat");
+        StockEngage[] engagements = (StockEngage[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        if (engagements != null) {
+            for (StockEngage engagement : engagements) {
+                engagement.annulerObject(utilisateur, c);
+            }
+        }
+    }
+
+    /** Annulation interne par changement d'état APJ; aucune action HTTP n'est exposée. */
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        if (getEtat() >= 11) {
+            setMode("modif");
+            setEtat(0);
+            updateToTableWithHisto(utilisateur, c);
+            return this;
+        }
+        return super.annulerObject(utilisateur, c);
     }
 
     public static boolean estProduitStockable(Produit produit) {

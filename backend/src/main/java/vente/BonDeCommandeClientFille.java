@@ -21,7 +21,7 @@ public class BonDeCommandeClientFille extends ClassFille {
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private double pu;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double montant;
+    private double montant;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double tva;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
@@ -31,10 +31,10 @@ public class BonDeCommandeClientFille extends ClassFille {
     private String unite;
     @ApjChamp(ecriture = true, longueurMax = 255)
     private String designation;
-    private Double ristourne;
-    private Double taux;
-    private Double remisearbiochem;
-    private Double ristournearbiochem;
+    private double ristourne;
+    private double taux;
+    private double remisearbiochem;
+    private double ristournearbiochem;
 
     public BonDeCommandeClientFille() throws Exception {
         setNomTable("BONDECOMMANDE_CLIENT_FILLE");
@@ -108,11 +108,11 @@ public class BonDeCommandeClientFille extends ClassFille {
         this.pu = pu;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 
@@ -156,35 +156,35 @@ public class BonDeCommandeClientFille extends ClassFille {
         this.designation = designation;
     }
 
-    public Double getRistourne() {
+    public double getRistourne() {
         return ristourne;
     }
 
-    public void setRistourne(Double ristourne) {
+    public void setRistourne(double ristourne) {
         this.ristourne = ristourne;
     }
 
-    public Double getTaux() {
+    public double getTaux() {
         return taux;
     }
 
-    public void setTaux(Double taux) {
+    public void setTaux(double taux) {
         this.taux = taux;
     }
 
-    public Double getRemisearbiochem() {
+    public double getRemisearbiochem() {
         return remisearbiochem;
     }
 
-    public void setRemisearbiochem(Double remisearbiochem) {
+    public void setRemisearbiochem(double remisearbiochem) {
         this.remisearbiochem = remisearbiochem;
     }
 
-    public Double getRistournearbiochem() {
+    public double getRistournearbiochem() {
         return ristournearbiochem;
     }
 
-    public void setRistournearbiochem(Double ristournearbiochem) {
+    public void setRistournearbiochem(double ristournearbiochem) {
         this.ristournearbiochem = ristournearbiochem;
     }
 }

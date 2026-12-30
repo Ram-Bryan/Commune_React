@@ -7,7 +7,7 @@ import api.annotation.ApjRessource;
         lectureSeule = true)
 public class TypeAchat extends TypeReference {
 
-    private Integer actif;
+    private int actif;
 
     public TypeAchat() {
         super("TYPEACHAT");
@@ -23,11 +23,11 @@ public class TypeAchat extends TypeReference {
         return "GETSEQ_TYPEACHAT";
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 }

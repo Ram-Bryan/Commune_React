@@ -1,6 +1,8 @@
 package achat;
 
 import bean.ClassMere;
+import bean.CGenUtil;
+import referentiel.Produit;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -10,6 +12,8 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.util.ArrayList;
+import java.util.List;
 
 @ApjRessource(
         nom = "bons-commande-fournisseur",
@@ -59,6 +63,49 @@ public class BonDeCommandeFournisseur extends ClassMere {
     public void construirePK(Connection c) throws Exception {
         preparePk("BC", "GETSEQ_AS_BONDECOMMANDE");
         setId(makePK(c));
+    }
+
+    /** Une commande fournisseur validée doit être cohérente avec sa demande et ses lignes. */
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) throw new IllegalArgumentException("La connexion est obligatoire pour valider un bon de commande fournisseur.");
+        if (daty == null || normaliser(fournisseur) == null || normaliser(idmagasin) == null) {
+            throw new IllegalStateException("La date, le fournisseur et le magasin sont obligatoires.");
+        }
+        if (normaliser(iddmdachat) != null) {
+            DemandeAchat demande = (DemandeAchat) new DemandeAchat().getById(iddmdachat, null, c);
+            if (demande == null || demande.getEtat() != 11) {
+                throw new IllegalStateException("La demande d'achat liée doit exister et être validée.");
+            }
+            if (normaliser(demande.getFournisseur()) != null
+                    && !fournisseur.equals(demande.getFournisseur())) {
+                throw new IllegalStateException("Le fournisseur ne correspond pas à la demande d'achat.");
+            }
+        }
+        List<BonDeCommandeFournisseurFille> details = lignes(c);
+        if (details.isEmpty()) throw new IllegalStateException("Le bon de commande doit contenir au moins une ligne.");
+        for (BonDeCommandeFournisseurFille detail : details) {
+            if (normaliser(detail.getProduit()) == null || detail.getQuantite() <= 0
+                    || Double.isNaN(detail.getPu()) || Double.isInfinite(detail.getPu()) || detail.getPu() < 0) {
+                throw new IllegalStateException("Chaque ligne doit avoir un produit, une quantité positive et un prix valide.");
+            }
+            if (new Produit().getById(detail.getProduit(), null, c) == null) {
+                throw new IllegalStateException("Produit introuvable : " + detail.getProduit());
+            }
+        }
+        return super.validerObject(utilisateur, c);
+    }
+
+    private List<BonDeCommandeFournisseurFille> lignes(Connection c) throws Exception {
+        BonDeCommandeFournisseurFille[] details = (BonDeCommandeFournisseurFille[])
+                getFille("AS_BONDECOMMANDE_FILLE", c, "");
+        List<BonDeCommandeFournisseurFille> resultat = new ArrayList<BonDeCommandeFournisseurFille>();
+        if (details != null) for (BonDeCommandeFournisseurFille detail : details) resultat.add(detail);
+        return resultat;
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     @Override

@@ -20,7 +20,8 @@ public class FactureFournisseurFille extends ClassFille {
     private double pu;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double remises;
-    @ApjChamp
+    @ApjChamp(ecriture = true, longueurMax = 50,
+            lookup = "lignes-bons-commande-fournisseur", filtre = TypeFiltre.SELECT)
     private String idbcdetail;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double tva;
@@ -31,11 +32,11 @@ public class FactureFournisseurFille extends ClassFille {
     @ApjChamp(ecriture = true, longueurMax = 200)
     private String designation;
     private String compte;
-    private Integer mois;
-    private Integer annee;
+    private int mois;
+    private int annee;
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private double qte;
-    private Double montantpertegain;
+    private double montantpertegain;
     private String idprevision;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double remise;
@@ -171,19 +172,19 @@ public class FactureFournisseurFille extends ClassFille {
         this.compte = compte;
     }
 
-    public Integer getMois() {
+    public int getMois() {
         return mois;
     }
 
-    public void setMois(Integer mois) {
+    public void setMois(int mois) {
         this.mois = mois;
     }
 
-    public Integer getAnnee() {
+    public int getAnnee() {
         return annee;
     }
 
-    public void setAnnee(Integer annee) {
+    public void setAnnee(int annee) {
         this.annee = annee;
     }
 
@@ -195,11 +196,11 @@ public class FactureFournisseurFille extends ClassFille {
         this.qte = qte;
     }
 
-    public Double getMontantpertegain() {
+    public double getMontantpertegain() {
         return montantpertegain;
     }
 
-    public void setMontantpertegain(Double montantpertegain) {
+    public void setMontantpertegain(double montantpertegain) {
         this.montantpertegain = montantpertegain;
     }
 

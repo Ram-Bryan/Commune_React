@@ -11,7 +11,7 @@ public class TransfertStockCpl extends TransfertStock {
     @ApjChamp
     private String etatlib;
     @ApjChamp
-    private Double montantquantite;
+    private double montantquantite;
 
     public TransfertStockCpl() throws Exception {
         setNomTable("APJ_TRANSFERTSTOCK_CPL");
@@ -41,11 +41,11 @@ public class TransfertStockCpl extends TransfertStock {
         this.etatlib = etatlib;
     }
 
-    public Double getMontantquantite() {
+    public double getMontantquantite() {
         return montantquantite;
     }
 
-    public void setMontantquantite(Double montantquantite) {
+    public void setMontantquantite(double montantquantite) {
         this.montantquantite = montantquantite;
     }
 }

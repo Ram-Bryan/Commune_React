@@ -13,9 +13,9 @@ public class MvtStockLib extends MvtStock {
     @ApjChamp
     private String etatlib;
     @ApjChamp
-    private Double montantentree;
+    private double montantentree;
     @ApjChamp
-    private Double montantsortie;
+    private double montantsortie;
 
     public MvtStockLib() throws Exception {
         setNomTable("APJ_MVTSTOCK_LIB");
@@ -53,19 +53,19 @@ public class MvtStockLib extends MvtStock {
         this.etatlib = etatlib;
     }
 
-    public Double getMontantentree() {
+    public double getMontantentree() {
         return montantentree;
     }
 
-    public void setMontantentree(Double montantentree) {
+    public void setMontantentree(double montantentree) {
         this.montantentree = montantentree;
     }
 
-    public Double getMontantsortie() {
+    public double getMontantsortie() {
         return montantsortie;
     }
 
-    public void setMontantsortie(Double montantsortie) {
+    public void setMontantsortie(double montantsortie) {
         this.montantsortie = montantsortie;
     }
 }

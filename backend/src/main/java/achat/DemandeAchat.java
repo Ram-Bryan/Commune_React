@@ -10,6 +10,10 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 @ApjRessource(
         nom = "demandes-achat",
@@ -46,6 +50,41 @@ public class DemandeAchat extends ClassMere {
         setNomTable("DMDACHAT");
         setLiaisonFille("idmere");
         setNomClasseFille("achat.DemandeAchatFille");
+    }
+
+    /** Valide la demande et écrit son historique via le modèle APJ associé. */
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour valider une demande d'achat.");
+        }
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) c.setAutoCommit(false);
+        else savepoint = c.setSavepoint();
+        try {
+            Object resultat = super.validerObject(utilisateur, c);
+            HistoriqueValidationDemandeAchat historique = new HistoriqueValidationDemandeAchat();
+            historique.setIddmdachat(id);
+            historique.setRefuser(utilisateur);
+            historique.setNomuser(getUserEJBBean() != null && getUserEJBBean().getUser() != null
+                    ? getUserEJBBean().getUser().getNomuser() : utilisateur);
+            historique.setDaty(new Date(System.currentTimeMillis()));
+            historique.setHeure(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+            historique.createObject(utilisateur, c);
+            if (gererTransaction) c.commit();
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) c.rollback();
+                else if (savepoint != null) c.rollback(savepoint);
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) c.setAutoCommit(true);
+        }
     }
 
     @Override

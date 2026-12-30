@@ -1919,6 +1919,12 @@ public class ApjServlet extends HttpServlet {
         json.addProperty("totalActes", dashboard.getTotalActes());
         json.addProperty("totalMontant", dashboard.getTotalMontant());
         json.addProperty("montantMoyen", dashboard.getMontantMoyen());
+        json.addProperty("nbVentes", dashboard.getNbVentes());
+        json.addProperty("totalVentes", dashboard.getTotalVentes());
+        json.addProperty("nbAchats", dashboard.getNbAchats());
+        json.addProperty("totalAchats", dashboard.getTotalAchats());
+        json.addProperty("nbLignesStock", dashboard.getNbStocks());
+        json.addProperty("valeurStock", dashboard.getValeurStock());
 
         JsonArray parJour = new JsonArray();
         for (DashboardLib ligne : dashboard.getParJour()) {

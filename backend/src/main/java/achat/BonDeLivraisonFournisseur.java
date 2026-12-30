@@ -1,6 +1,7 @@
 package achat;
 
 import bean.ClassMere;
+import bean.CGenUtil;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -130,6 +131,25 @@ public class BonDeLivraisonFournisseur extends ClassMere {
         }
     }
 
+    /** Annule le bon et le mouvement d'entrée correspondant via le modèle APJ. */
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        MvtStock filtre = new MvtStock();
+        filtre.setIdobjet(id);
+        filtre.setIdtypemvstock(TYPE_MOUVEMENT_ENTREE);
+        filtre.setEtat(11);
+        filtre.addAttributRecherchePrecis("idobjet");
+        filtre.addAttributRecherchePrecis("idtypemvstock");
+        filtre.addAttributRecherchePrecis("etat");
+        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        if (mouvements != null) {
+            for (MvtStock mouvement : mouvements) {
+                mouvement.annulerObject(utilisateur, c);
+            }
+        }
+        return super.annulerObject(utilisateur, c);
+    }
+
     private void creerMouvementEntree(String utilisateur, Connection c) throws Exception {
         if (normaliser(id) == null) {
             throw new IllegalStateException("La livraison fournisseur doit être enregistrée avant sa validation.");
@@ -172,6 +192,23 @@ public class BonDeLivraisonFournisseur extends ClassMere {
                     || Double.isInfinite(detail.getQuantite()) || detail.getQuantite() <= 0) {
                 throw new IllegalStateException(
                         "Chaque ligne de livraison doit avoir un produit et une quantité positive.");
+            }
+            if (normaliser(idbc) != null) {
+                String idLigneCommande = normaliser(detail.getIdbc_fille());
+                if (idLigneCommande == null) {
+                    throw new IllegalStateException("La ligne de livraison doit référencer sa ligne de commande fournisseur.");
+                }
+                BonDeCommandeFournisseurReceptionCpl commande = (BonDeCommandeFournisseurReceptionCpl)
+                        new BonDeCommandeFournisseurReceptionCpl().getById(idLigneCommande, null, c);
+                if (commande == null || !idbc.equals(commande.getIdbc())
+                        || !idProduit.equals(commande.getProduit())) {
+                    throw new IllegalStateException("La ligne de commande fournisseur ne correspond pas à la livraison.");
+                }
+                double dejaLivre = commande.getQtelivrer();
+                if (detail.getQuantite() > commande.getQuantite() - dejaLivre) {
+                    throw new IllegalStateException("La quantité livrée dépasse le reste de la ligne de commande "
+                            + idLigneCommande + ".");
+                }
             }
 
             Produit produit = (Produit) new Produit().getById(idProduit, null, c);

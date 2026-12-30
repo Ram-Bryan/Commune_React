@@ -1,5 +1,6 @@
 package vente;
 
+import bean.CGenUtil;
 import bean.ClassMere;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
@@ -48,7 +49,7 @@ public class Vente extends ClassMere {
     @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datyprevu;
     private String idreservation;
-    private Double echeancefacture;
+    private double echeancefacture;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double fraislivraison;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "modes-paiement", filtre = TypeFiltre.SELECT)
@@ -65,14 +66,14 @@ public class Vente extends ClassMere {
     private String lieulivraison;
     private Timestamp updated_at;
     private String idmodepaiement;
-    private Integer adeclarer;
+    private int adeclarer;
     private String idecheancepaiement;
     private String heuresaisie;
-    private Double montantdonne;
+    private double montantdonne;
     private String idcommercial;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double remise;
-    private Double remisemontant;
+    private double remisemontant;
     private String idresponsable;
     private Date dateecheance;
     private String idrepresentant;
@@ -120,6 +121,24 @@ public class Vente extends ClassMere {
                 c.setAutoCommit(true);
             }
         }
+    }
+
+    /** Annule une vente non livrée et libère son engagement de stock via l'APJ. */
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        BonDeLivraisonClient filtre = new BonDeLivraisonClient();
+        filtre.setIdvente(id);
+        filtre.setEtat(11);
+        filtre.addAttributRecherchePrecis("idvente");
+        filtre.addAttributRecherchePrecis("etat");
+        BonDeLivraisonClient[] livraisons = (BonDeLivraisonClient[]) CGenUtil.rechercher(
+                filtre, null, null, c, "");
+        if (livraisons != null && livraisons.length > 0) {
+            throw new IllegalStateException(
+                    "Une vente livrée ne peut pas être annulée; annulez d'abord ses livraisons.");
+        }
+        StockEngage.annulerPourVente(utilisateur, id, c);
+        return super.annulerObject(utilisateur, c);
     }
 
     @Override
@@ -238,11 +257,11 @@ public class Vente extends ClassMere {
         this.idreservation = idreservation;
     }
 
-    public Double getEcheancefacture() {
+    public double getEcheancefacture() {
         return echeancefacture;
     }
 
-    public void setEcheancefacture(Double echeancefacture) {
+    public void setEcheancefacture(double echeancefacture) {
         this.echeancefacture = echeancefacture;
     }
 
@@ -318,11 +337,11 @@ public class Vente extends ClassMere {
         this.idmodepaiement = idmodepaiement;
     }
 
-    public Integer getAdeclarer() {
+    public int getAdeclarer() {
         return adeclarer;
     }
 
-    public void setAdeclarer(Integer adeclarer) {
+    public void setAdeclarer(int adeclarer) {
         this.adeclarer = adeclarer;
     }
 
@@ -342,11 +361,11 @@ public class Vente extends ClassMere {
         this.heuresaisie = heuresaisie;
     }
 
-    public Double getMontantdonne() {
+    public double getMontantdonne() {
         return montantdonne;
     }
 
-    public void setMontantdonne(Double montantdonne) {
+    public void setMontantdonne(double montantdonne) {
         this.montantdonne = montantdonne;
     }
 
@@ -366,11 +385,11 @@ public class Vente extends ClassMere {
         this.remise = remise;
     }
 
-    public Double getRemisemontant() {
+    public double getRemisemontant() {
         return remisemontant;
     }
 
-    public void setRemisemontant(Double remisemontant) {
+    public void setRemisemontant(double remisemontant) {
         this.remisemontant = remisemontant;
     }
 

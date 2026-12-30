@@ -31,8 +31,8 @@ initialisée.
 Si Tomcat n'est pas déjà lancé, démarrer le Tomcat 9 local dans un terminal :
 
 ```bash
-export TOMCAT_9_HOME="$HOME/Dev/L3/S5/Tomcat_9"
-"$TOMCAT_9_HOME/bin/catalina.sh" run
+export TOMCAT_HOME="$HOME/Softwares/Tomcat/tomcat-9"
+"$TOMCAT_HOME/bin/catalina.sh" run
 ```
 
 Le serveur écoute sur `http://localhost:8080`. Garder ce terminal ouvert.
@@ -47,7 +47,9 @@ cd backend
 ```
 
 Le script construit `build/dist/commune.war` et le copie dans le dossier
-`webapps` du Tomcat détecté. Le nom du WAR crée le contexte `/commune`.
+`webapps` du Tomcat détecté. Il cherche `CATALINA_BASE`, `CATALINA_HOME`,
+`TOMCAT_HOME`, `TOMCAT_9_HOME`, puis `$HOME/Softwares/Tomcat/tomcat-9`.
+Le nom du WAR crée le contexte `/commune`.
 Pour construire le WAR sans le déployer, utiliser `./build.sh --no-deploy`.
 Pour déployer vers un autre Tomcat, passer son dossier `webapps` en argument.
 

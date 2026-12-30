@@ -457,6 +457,22 @@ PY
 admin_id="$(printf '%s\n' "$login_info" | sed -n '1p')"
 csrf="$(printf '%s\n' "$login_info" | sed -n '2p')"
 
+# Les ressources de référence restent non modifiables, y compris par admin.
+expect_problem 403 "POST ressource lecture seule" --max-time 10 -b "$COOKIE" \
+  -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
+  -d '{}' "$BASE_URL/api/v1/apj/types-stock"
+expect_problem 403 "PUT ressource lecture seule" --max-time 10 -b "$COOKIE" \
+  -X PUT -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
+  -d '{}' "$BASE_URL/api/v1/apj/types-stock/FIFO"
+expect_problem 403 "DELETE ressource lecture seule" --max-time 10 -b "$COOKIE" \
+  -X DELETE -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/types-stock/FIFO"
+
+http_request --max-time 10 -b "$COOKIE" \
+  "$BASE_URL/api/v1/apj/bons-livraison-client?page=1&pageSize=25"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Lecture APJ_BL_CLIENT_CPL indisponible : HTTP $HTTP_CODE ($(cat "$HTTP_BODY"))"
+
 # --- Métadonnées APJ (administrateur) --------------------------------------
 
 http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/metadata"
@@ -483,10 +499,14 @@ expected_resources = {
 expected_lookups = {
     "actes", "communes", "fokontany", "logements", "personnes", "sexes", "types-actes",
 }
-if set(resources) != expected_resources:
-    raise SystemExit(f"Métadonnées : ressources inattendues {sorted(resources)}")
-if set(lookups) != expected_lookups:
-    raise SystemExit(f"Métadonnées : lookups inattendus {sorted(lookups)}")
+if not expected_resources.issubset(resources):
+    raise SystemExit(f"Métadonnées : ressources de base absentes {sorted(expected_resources - set(resources))}")
+if not expected_lookups.issubset(lookups):
+    raise SystemExit(f"Métadonnées : lookups de base absents {sorted(expected_lookups - set(lookups))}")
+for nom in {"bons-livraison-client", "bons-commande-client", "ventes",
+            "factures-fournisseur", "stock-engage", "types-stock"}:
+    if nom not in resources:
+        raise SystemExit(f"Métadonnées : ressource achat/vente/stock absente : {nom}")
 
 resource_keys = {
     "name", "endpoint", "exposed", "capabilities", "fields", "actions",
@@ -588,17 +608,32 @@ for name, lookup in lookups.items():
         raise SystemExit(f"Métadonnées : searchFields invalides pour le lookup {name}")
 
 capacites_admin = {cle: True for cle in capability_keys}
+ressources_lecture_seule = {
+    "clients", "fournisseurs", "produits", "categories", "modes-paiement",
+    "types-achat", "types-fournisseur", "types-magasin", "types-mvt-stock",
+    "types-stock", "unites", "historique-prix", "historique-prix-produits",
+    "historique-validations-dmd-achat", "stock-engage", "etat-stock",
+    "etat-stock-engage", "etat-stock-avec-engagement", "etat-stock-par-entree",
+    "etat-stock-par-entree-fournisseur", "etat-stock-par-entree-standard",
+}
 for name, resource in resources.items():
-    if name == "acte-personne":
-        if resource["exposed"] is not False:
-            raise SystemExit("Métadonnées : acte-personne ne doit pas être exposée")
+    if resource["exposed"] is False:
         if any(resource["capabilities"].values()):
-            raise SystemExit("Métadonnées : capabilities de acte-personne doivent être false")
+            raise SystemExit(f"Métadonnées : capabilities de {name} doivent être false")
+        if resource["actions"]:
+            raise SystemExit(f"Métadonnées : actions de {name} doivent être absentes")
     else:
-        if resource["exposed"] is not True:
-            raise SystemExit(f"Métadonnées : {name} doit être exposée")
-        if resource["capabilities"] != capacites_admin:
+        attendu = dict(capacites_admin)
+        if name in ressources_lecture_seule:
+            attendu.update({"create": False, "update": False, "delete": False})
+        if resource["capabilities"] != attendu:
             raise SystemExit(f"Métadonnées : capabilities admin incorrectes pour {name} : {resource['capabilities']}")
+
+for ressource in ("ventes", "bons-livraison-client", "bons-livraison-fournisseur", "transferts-stock"):
+    if {action["name"] for action in resources[ressource]["actions"]} != {"valider", "annuler"}:
+        raise SystemExit(f"Métadonnées : actions valider/annuler attendues pour {ressource}")
+if resources["stock-engage"]["actions"]:
+    raise SystemExit("Métadonnées : stock-engage ne doit pas exposer d'action directe")
 
 
 def champ(ressource, nom):
@@ -606,6 +641,12 @@ def champ(ressource, nom):
     if len(trouves) != 1:
         raise SystemExit(f"Métadonnées : champ {ressource}.{nom} absent ou dupliqué")
     return trouves[0]
+
+for ressource, nom in (("bon-livraison-fournisseur-lignes", "idbc_fille"),
+                      ("facture-fournisseur-lignes", "idbcdetail")):
+    definition = champ(ressource, nom)
+    if not definition["writable"] or definition["lookup"] != "lignes-bons-commande-fournisseur":
+        raise SystemExit(f"Métadonnées : liaison {ressource}.{nom} non saisissable via lookup")
 
 
 nom_commune = champ("communes", "nom")
@@ -1517,20 +1558,20 @@ import sys
 
 value = json.load(open(sys.argv[1], encoding='utf-8'))
 resources = value.get("resources")
-if not isinstance(resources, dict) or len(resources) != 12:
-    raise SystemExit("Métadonnées compte refusé : 12 ressources attendues")
+required = {"acte-personne", "actes", "communes", "fokontany", "logements",
+            "personnes", "bons-livraison-client", "ventes", "stock-engage"}
+if not isinstance(resources, dict) or not required.issubset(resources):
+    raise SystemExit("Métadonnées compte refusé : ressources de base absentes")
 capacites_lecture = {"list": True, "read": True, "create": False, "update": False, "delete": False}
 for name, resource in resources.items():
     capabilities = resource.get("capabilities")
-    if name == "acte-personne":
-        if resource.get("exposed") is not False:
-            raise SystemExit("Métadonnées compte refusé : acte-personne ne doit pas être exposée")
+    if resource.get("exposed") is False:
         if capabilities != {"list": False, "read": False, "create": False,
                             "update": False, "delete": False}:
             raise SystemExit(
-                f"Métadonnées compte refusé : capabilities acte-personne incorrectes : {capabilities}")
+                f"Métadonnées compte refusé : capabilities {name} incorrectes : {capabilities}")
         if resource.get("actions") != []:
-            raise SystemExit("Métadonnées compte refusé : actions acte-personne doivent être vides")
+            raise SystemExit(f"Métadonnées compte refusé : actions {name} doivent être vides")
         continue
     if resource.get("exposed") is not True:
         raise SystemExit(f"Métadonnées compte refusé : {name} doit être exposée")
@@ -3206,6 +3247,12 @@ attendu = {
     "totalActes": 4,
     "totalMontant": 17000,
     "montantMoyen": 4250,
+    "nbVentes": 0,
+    "totalVentes": 0,
+    "nbAchats": 0,
+    "totalAchats": 0,
+    "nbLignesStock": 0,
+    "valeurStock": 0,
     "parJour": [
         {"jour": "2024-01-15", "nb": 1, "montant": 2000},
         {"jour": "2024-02-10", "nb": 1, "montant": 3000},

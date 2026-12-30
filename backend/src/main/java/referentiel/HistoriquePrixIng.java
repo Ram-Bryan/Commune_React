@@ -16,7 +16,7 @@ public class HistoriquePrixIng extends ClassMAPTable {
     @ApjChamp(tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
     @ApjChamp(filtre = TypeFiltre.NOMBRE)
-    private Double pu;
+    private double pu;
     @ApjChamp
     private String remarque;
     @ApjChamp(lookup = "produits", filtre = TypeFiltre.SELECT)
@@ -68,11 +68,11 @@ public class HistoriquePrixIng extends ClassMAPTable {
         this.daty = daty;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 

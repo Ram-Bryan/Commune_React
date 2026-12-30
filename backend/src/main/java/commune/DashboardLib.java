@@ -27,6 +27,12 @@ public class DashboardLib extends ClassMAPTable {
     private transient long totalActes;
     private transient BigDecimal totalMontant = BigDecimal.ZERO;
     private transient BigDecimal montantMoyen = BigDecimal.ZERO;
+    private transient long nbVentes;
+    private transient long nbAchats;
+    private transient long nbStocks;
+    private transient BigDecimal totalVentes = BigDecimal.ZERO;
+    private transient BigDecimal totalAchats = BigDecimal.ZERO;
+    private transient BigDecimal valeurStock = BigDecimal.ZERO;
     private transient List<DashboardLib> parJour = new ArrayList<DashboardLib>();
     private transient List<DashboardLib> parType = new ArrayList<DashboardLib>();
     private transient List<DashboardLib> parCommune = new ArrayList<DashboardLib>();
@@ -62,6 +68,12 @@ public class DashboardLib extends ClassMAPTable {
     public long getTotalActes() { return totalActes; }
     public BigDecimal getTotalMontant() { return totalMontant; }
     public BigDecimal getMontantMoyen() { return montantMoyen; }
+    public long getNbVentes() { return nbVentes; }
+    public long getNbAchats() { return nbAchats; }
+    public long getNbStocks() { return nbStocks; }
+    public BigDecimal getTotalVentes() { return totalVentes; }
+    public BigDecimal getTotalAchats() { return totalAchats; }
+    public BigDecimal getValeurStock() { return valeurStock; }
     public Date getDu() { return du; }
     public Date getAu() { return au; }
     public List<DashboardLib> getParJour() { return Collections.unmodifiableList(parJour); }
@@ -93,10 +105,23 @@ public class DashboardLib extends ClassMAPTable {
 
             if (lignes != null) {
                 for (DashboardLib ligne : lignes) {
-                    if (ligne.getJour() == null || ligne.getJour().before(dateDebut)
+                    if (ligne.getJour() == null) continue;
+                    if ("STOCK".equals(ligne.getIdtypeacte())) {
+                        nbStocks += ligne.getNb();
+                        valeurStock = valeurStock.add(BigDecimal.valueOf(ligne.getMontant()));
+                        continue;
+                    }
+                    if (ligne.getJour().before(dateDebut)
                             || !ligne.getJour().before(finExclusive)) continue;
                     totalActes += ligne.getNb();
                     totalMontant = totalMontant.add(BigDecimal.valueOf(ligne.getMontant()));
+                    if ("VENTE".equals(ligne.getIdtypeacte())) {
+                        nbVentes += ligne.getNb();
+                        totalVentes = totalVentes.add(BigDecimal.valueOf(ligne.getMontant()));
+                    } else if ("ACHAT".equals(ligne.getIdtypeacte())) {
+                        nbAchats += ligne.getNb();
+                        totalAchats = totalAchats.add(BigDecimal.valueOf(ligne.getMontant()));
+                    }
                     ajouter(parJour, ligne.getJour().toString(), ligne.getJour(), null, null,
                             ligne.getNb(), ligne.getMontant());
                     ajouter(parType, ligne.getIdtypeacte(), null, ligne.getIdtypeacte(),
@@ -125,6 +150,12 @@ public class DashboardLib extends ClassMAPTable {
         totalActes = 0;
         totalMontant = BigDecimal.ZERO;
         montantMoyen = BigDecimal.ZERO;
+        nbVentes = 0;
+        nbAchats = 0;
+        nbStocks = 0;
+        totalVentes = BigDecimal.ZERO;
+        totalAchats = BigDecimal.ZERO;
+        valeurStock = BigDecimal.ZERO;
         parJour = new ArrayList<DashboardLib>();
         parType = new ArrayList<DashboardLib>();
         parCommune = new ArrayList<DashboardLib>();

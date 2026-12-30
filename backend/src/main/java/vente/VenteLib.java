@@ -19,21 +19,21 @@ public class VenteLib extends Vente {
     @ApjChamp
     private String etatlib;
     @ApjChamp
-    private Double montant;
+    private double montant;
     @ApjChamp
-    private Double montantremise;
+    private double montantremise;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
     @ApjChamp
-    private Double montantrevient;
+    private double montantrevient;
     @ApjChamp
-    private Double margebrute;
+    private double margebrute;
     @ApjChamp
-    private Double reste;
+    private double reste;
 
     public VenteLib() throws Exception {
         setNomTable("APJ_VENTE_LIB");
@@ -79,67 +79,67 @@ public class VenteLib extends Vente {
         this.etatlib = etatlib;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 
-    public Double getMontantremise() {
+    public double getMontantremise() {
         return montantremise;
     }
 
-    public void setMontantremise(Double montantremise) {
+    public void setMontantremise(double montantremise) {
         this.montantremise = montantremise;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 
-    public Double getMontantrevient() {
+    public double getMontantrevient() {
         return montantrevient;
     }
 
-    public void setMontantrevient(Double montantrevient) {
+    public void setMontantrevient(double montantrevient) {
         this.montantrevient = montantrevient;
     }
 
-    public Double getMargebrute() {
+    public double getMargebrute() {
         return margebrute;
     }
 
-    public void setMargebrute(Double margebrute) {
+    public void setMargebrute(double margebrute) {
         this.margebrute = margebrute;
     }
 
-    public Double getReste() {
+    public double getReste() {
         return reste;
     }
 
-    public void setReste(Double reste) {
+    public void setReste(double reste) {
         this.reste = reste;
     }
 }

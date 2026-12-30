@@ -1,6 +1,7 @@
 package vente;
 
 import bean.ClassMere;
+import bean.CGenUtil;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -31,7 +32,8 @@ import java.util.Map;
         lecture = BonDeLivraisonClientLib.class,
         champsLectureSupplementaires = {"etat"})
 @ApjActions({
-    @ApjAction(nom = "valider", type = TypeAction.VALIDER)
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
 })
 public class BonDeLivraisonClient extends ClassMere {
 
@@ -139,6 +141,25 @@ public class BonDeLivraisonClient extends ClassMere {
                 c.setAutoCommit(true);
             }
         }
+    }
+
+    /** Annule la livraison et son mouvement de stock dans la transaction APJ courante. */
+    @Override
+    public Object annulerObject(String utilisateur, Connection c) throws Exception {
+        MvtStock filtre = new MvtStock();
+        filtre.setIdobjet(id);
+        filtre.setIdtypemvstock(TYPE_MOUVEMENT_SORTIE);
+        filtre.setEtat(11);
+        filtre.addAttributRecherchePrecis("idobjet");
+        filtre.addAttributRecherchePrecis("idtypemvstock");
+        filtre.addAttributRecherchePrecis("etat");
+        MvtStock[] mouvements = (MvtStock[]) CGenUtil.rechercher(filtre, null, null, c, "");
+        if (mouvements != null) {
+            for (MvtStock mouvement : mouvements) {
+                mouvement.annulerObject(utilisateur, c);
+            }
+        }
+        return super.annulerObject(utilisateur, c);
     }
 
     private void creerMouvementSortie(String utilisateur, Connection c) throws Exception {

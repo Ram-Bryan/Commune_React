@@ -53,15 +53,16 @@ WildFly n'est pas couvert par le parcours de mise en place actuel.
 3. Déposer les jars dans `backend/lib/` et `backend/lib/provided/`
    (voir `backend/lib/README.md`).
 4. Construire et déployer le WAR dans le Tomcat 9 local
-   (`$HOME/Dev/L3/S5/Tomcat_9/webapps`) :
+   (`$HOME/Softwares/Tomcat/tomcat-9/webapps`) :
 
    ```bash
    cd backend
    ./build.sh
    ```
 
-   Sans argument, le script utilise `$CATALINA_HOME/webapps`,
-   `$TOMCAT_HOME/webapps`, `$TOMCAT_9_HOME/webapps` puis
+   Sans argument, le script utilise `$CATALINA_BASE/webapps`,
+   `$CATALINA_HOME/webapps`, `$TOMCAT_HOME/webapps`,
+   `$TOMCAT_9_HOME/webapps`, `$HOME/Softwares/Tomcat/tomcat-9/webapps` puis
    `$HOME/Dev/L3/S5/Tomcat_9/webapps`. Le WAR est produit dans
    `backend/build/dist/commune.war` puis copié dans `webapps/commune.war`.
 5. Pour choisir un autre dossier ou construire sans déployer :

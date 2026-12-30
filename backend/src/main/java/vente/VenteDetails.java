@@ -24,7 +24,7 @@ public class VenteDetails extends ClassFille {
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private double qte;
     private String iddevise;
-    private Double tauxdechange;
+    private double tauxdechange;
     @ApjChamp(ecriture = true, longueurMax = 250)
     private String designation;
     private String compte;
@@ -32,8 +32,8 @@ public class VenteDetails extends ClassFille {
     private String idbcfille;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
     private String unite;
-    private Double poids;
-    private Double ristourne;
+    private double poids;
+    private double ristourne;
     private String idprevision;
     @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private double pu;
@@ -41,18 +41,18 @@ public class VenteDetails extends ClassFille {
     private double remise;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double tva;
-    private Double puachat;
-    private Double puvente;
+    private double puachat;
+    private double puvente;
     @ApjChamp
-    private Double purevient;
+    private double purevient;
     private String idremise;
-    private Double remisemontant;
+    private double remisemontant;
     private String photo;
-    private Double qte_tmp;
+    private double qte_tmp;
     private String reference;
-    private Double montant;
-    private Double remisearbiochem;
-    private Double ristournearbiochem;
+    private double montant;
+    private double remisearbiochem;
+    private double ristournearbiochem;
 
     public VenteDetails() throws Exception {
         setNomTable("VENTE_DETAILS");
@@ -134,11 +134,11 @@ public class VenteDetails extends ClassFille {
         this.iddevise = iddevise;
     }
 
-    public Double getTauxdechange() {
+    public double getTauxdechange() {
         return tauxdechange;
     }
 
-    public void setTauxdechange(Double tauxdechange) {
+    public void setTauxdechange(double tauxdechange) {
         this.tauxdechange = tauxdechange;
     }
 
@@ -174,19 +174,19 @@ public class VenteDetails extends ClassFille {
         this.unite = unite;
     }
 
-    public Double getPoids() {
+    public double getPoids() {
         return poids;
     }
 
-    public void setPoids(Double poids) {
+    public void setPoids(double poids) {
         this.poids = poids;
     }
 
-    public Double getRistourne() {
+    public double getRistourne() {
         return ristourne;
     }
 
-    public void setRistourne(Double ristourne) {
+    public void setRistourne(double ristourne) {
         this.ristourne = ristourne;
     }
 
@@ -222,27 +222,27 @@ public class VenteDetails extends ClassFille {
         this.tva = tva;
     }
 
-    public Double getPuachat() {
+    public double getPuachat() {
         return puachat;
     }
 
-    public void setPuachat(Double puachat) {
+    public void setPuachat(double puachat) {
         this.puachat = puachat;
     }
 
-    public Double getPuvente() {
+    public double getPuvente() {
         return puvente;
     }
 
-    public void setPuvente(Double puvente) {
+    public void setPuvente(double puvente) {
         this.puvente = puvente;
     }
 
-    public Double getPurevient() {
+    public double getPurevient() {
         return purevient;
     }
 
-    public void setPurevient(Double purevient) {
+    public void setPurevient(double purevient) {
         this.purevient = purevient;
     }
 
@@ -254,11 +254,11 @@ public class VenteDetails extends ClassFille {
         this.idremise = idremise;
     }
 
-    public Double getRemisemontant() {
+    public double getRemisemontant() {
         return remisemontant;
     }
 
-    public void setRemisemontant(Double remisemontant) {
+    public void setRemisemontant(double remisemontant) {
         this.remisemontant = remisemontant;
     }
 
@@ -270,11 +270,11 @@ public class VenteDetails extends ClassFille {
         this.photo = photo;
     }
 
-    public Double getQte_tmp() {
+    public double getQte_tmp() {
         return qte_tmp;
     }
 
-    public void setQte_tmp(Double qte_tmp) {
+    public void setQte_tmp(double qte_tmp) {
         this.qte_tmp = qte_tmp;
     }
 
@@ -286,27 +286,27 @@ public class VenteDetails extends ClassFille {
         this.reference = reference;
     }
 
-    public Double getMontant() {
+    public double getMontant() {
         return montant;
     }
 
-    public void setMontant(Double montant) {
+    public void setMontant(double montant) {
         this.montant = montant;
     }
 
-    public Double getRemisearbiochem() {
+    public double getRemisearbiochem() {
         return remisearbiochem;
     }
 
-    public void setRemisearbiochem(Double remisearbiochem) {
+    public void setRemisearbiochem(double remisearbiochem) {
         this.remisearbiochem = remisearbiochem;
     }
 
-    public Double getRistournearbiochem() {
+    public double getRistournearbiochem() {
         return ristournearbiochem;
     }
 
-    public void setRistournearbiochem(Double ristournearbiochem) {
+    public void setRistournearbiochem(double ristournearbiochem) {
         this.ristournearbiochem = ristournearbiochem;
     }
 }

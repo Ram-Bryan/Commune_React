@@ -18,11 +18,11 @@ public class FactureFournisseurCpl extends FactureFournisseur {
     @ApjChamp
     private String etatlib;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
 
     public FactureFournisseurCpl() throws Exception {
         setNomTable("APJ_FACTUREFOURNISSEUR_CPL");
@@ -68,27 +68,27 @@ public class FactureFournisseurCpl extends FactureFournisseur {
         this.etatlib = etatlib;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 }

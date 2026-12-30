@@ -9,15 +9,15 @@ public class VenteDetailsLib extends VenteDetails {
     @ApjChamp
     private String unitelib;
     @ApjChamp
-    private Double montantremise;
+    private double montantremise;
     @ApjChamp
-    private Double montantht;
+    private double montantht;
     @ApjChamp
-    private Double montanttva;
+    private double montanttva;
     @ApjChamp
-    private Double montantttc;
+    private double montantttc;
     @ApjChamp
-    private Double montantrevient;
+    private double montantrevient;
 
     public VenteDetailsLib() throws Exception {
         setNomTable("APJ_VENTE_DETAILS_LIB");
@@ -39,43 +39,43 @@ public class VenteDetailsLib extends VenteDetails {
         this.unitelib = unitelib;
     }
 
-    public Double getMontantremise() {
+    public double getMontantremise() {
         return montantremise;
     }
 
-    public void setMontantremise(Double montantremise) {
+    public void setMontantremise(double montantremise) {
         this.montantremise = montantremise;
     }
 
-    public Double getMontantht() {
+    public double getMontantht() {
         return montantht;
     }
 
-    public void setMontantht(Double montantht) {
+    public void setMontantht(double montantht) {
         this.montantht = montantht;
     }
 
-    public Double getMontanttva() {
+    public double getMontanttva() {
         return montanttva;
     }
 
-    public void setMontanttva(Double montanttva) {
+    public void setMontanttva(double montanttva) {
         this.montanttva = montanttva;
     }
 
-    public Double getMontantttc() {
+    public double getMontantttc() {
         return montantttc;
     }
 
-    public void setMontantttc(Double montantttc) {
+    public void setMontantttc(double montantttc) {
         this.montantttc = montantttc;
     }
 
-    public Double getMontantrevient() {
+    public double getMontantrevient() {
         return montantrevient;
     }
 
-    public void setMontantrevient(Double montantrevient) {
+    public void setMontantrevient(double montantrevient) {
         this.montantrevient = montantrevient;
     }
 }

@@ -1,6 +1,8 @@
 package vente;
 
 import bean.ClassMere;
+import bean.CGenUtil;
+import referentiel.Produit;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -10,6 +12,8 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.util.ArrayList;
+import java.util.List;
 
 @ApjRessource(
         nom = "bons-commande-client",
@@ -64,6 +68,48 @@ public class BonDeCommandeClient extends ClassMere {
     public void construirePK(Connection c) throws Exception {
         preparePk("BCC", "GETSEQ_BC_CLIENT");
         setId(makePK(c));
+    }
+
+    /** Contrôle le document client et affecte le numéro annuel depuis la vue APJ prévue. */
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) throw new IllegalArgumentException("La connexion est obligatoire pour valider un bon de commande client.");
+        if (daty == null || normaliser(idclient) == null || normaliser(idmagasin) == null) {
+            throw new IllegalStateException("La date, le client et le magasin sont obligatoires.");
+        }
+        List<BonDeCommandeClientFille> details = lignes(c);
+        if (details.isEmpty()) throw new IllegalStateException("Le bon de commande client doit contenir au moins une ligne.");
+        for (BonDeCommandeClientFille detail : details) {
+            if (normaliser(detail.getProduit()) == null || detail.getQuantite() <= 0
+                    || Double.isNaN(detail.getPu()) || Double.isInfinite(detail.getPu()) || detail.getPu() < 0) {
+                throw new IllegalStateException("Chaque ligne doit avoir un produit, une quantité positive et un prix valide.");
+            }
+            if (new Produit().getById(detail.getProduit(), null, c) == null) {
+                throw new IllegalStateException("Produit introuvable : " + detail.getProduit());
+            }
+        }
+        if (normaliser(numerobc) == null) {
+            NumeroBonCommandeClient[] numeros = (NumeroBonCommandeClient[]) CGenUtil.rechercher(
+                    new NumeroBonCommandeClient(), null, null, c, "");
+            if (numeros == null || numeros.length == 0
+                    || normaliser(numeros[0].getProchainNumFormat()) == null) {
+                throw new IllegalStateException("La vue V_NUMEROBC_EN_COURS ne fournit aucun numéro.");
+            }
+            numerobc = numeros[0].getProchainNumFormat();
+        }
+        return super.validerObject(utilisateur, c);
+    }
+
+    private List<BonDeCommandeClientFille> lignes(Connection c) throws Exception {
+        BonDeCommandeClientFille[] details = (BonDeCommandeClientFille[])
+                getFille("BONDECOMMANDE_CLIENT_FILLE", c, "");
+        List<BonDeCommandeClientFille> resultat = new ArrayList<BonDeCommandeClientFille>();
+        if (details != null) for (BonDeCommandeClientFille detail : details) resultat.add(detail);
+        return resultat;
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     @Override

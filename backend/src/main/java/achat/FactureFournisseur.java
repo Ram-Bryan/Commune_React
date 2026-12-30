@@ -1,6 +1,9 @@
 package achat;
 
 import bean.ClassMere;
+import bean.CGenUtil;
+import referentiel.HistoriquePrixIng;
+import referentiel.Produit;
 import api.annotation.ApjAction;
 import api.annotation.ApjActions;
 import api.annotation.ApjChamp;
@@ -10,6 +13,12 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @ApjRessource(
         nom = "factures-fournisseur",
@@ -38,11 +47,11 @@ public class FactureFournisseur extends ClassMere {
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "bons-commande-fournisseur")
     private String idbc;
     private String devise;
-    private Double taux;
+    private double taux;
     @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
     private String iddevise;
-    private Integer estprevu;
+    private int estprevu;
     private Date datyprevu;
     @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String numero;
@@ -56,7 +65,7 @@ public class FactureFournisseur extends ClassMere {
     @ApjChamp(ecriture = true, longueurMax = 50)
     private String service;
     private String typefacturefournisseur;
-    private Double echeancefacture;
+    private double echeancefacture;
     @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
     private double remise;
 
@@ -100,6 +109,134 @@ public class FactureFournisseur extends ClassMere {
     @Override
     public String getNomClasseFille() {
         return "achat.FactureFournisseurFille";
+    }
+
+    /** Validation facture: contrôle le rattachement, met à jour le prix d'achat et son historique.
+     * L'entrée de stock reste portée exclusivement par la validation du bon de livraison fournisseur.
+     */
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) throw new IllegalArgumentException("La connexion est obligatoire pour valider une facture fournisseur.");
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) c.setAutoCommit(false); else savepoint = c.setSavepoint();
+        try {
+            verifierAvantValidation(c);
+            if (numero == null || numero.trim().isEmpty()) numero = prochainNumero(c);
+            Object resultat = super.validerObject(utilisateur, c);
+            for (FactureFournisseurFille ligne : lignes(c)) {
+                Produit produit = (Produit) new Produit().getById(ligne.getIdproduit(), null, c);
+                produit.setMode("modif");
+                produit.setPu(Double.valueOf(ligne.getPu()));
+                produit.updateToTableWithHisto(utilisateur, c);
+
+                HistoriquePrixIng historique = new HistoriquePrixIng();
+                historique.setIdingredients(ligne.getIdproduit());
+                historique.setDaty(daty);
+                historique.setPu(Double.valueOf(ligne.getPu()));
+                historique.setRemarque("Facture fournisseur " + numero);
+                historique.createObject(utilisateur, c);
+            }
+            if (gererTransaction) c.commit();
+            return resultat;
+        } catch (Exception e) {
+            try { if (gererTransaction) c.rollback(); else if (savepoint != null) c.rollback(savepoint); }
+            catch (SQLException rollbackError) { e.addSuppressed(rollbackError); }
+            throw e;
+        } finally {
+            if (gererTransaction) c.setAutoCommit(true);
+        }
+    }
+
+    private void verifierAvantValidation(Connection c) throws Exception {
+        if (daty == null || normaliser(idfournisseur) == null) {
+            throw new IllegalStateException("La date et le fournisseur sont obligatoires.");
+        }
+        if (normaliser(idbc) != null) {
+            BonDeCommandeFournisseur commande = (BonDeCommandeFournisseur)
+                    new BonDeCommandeFournisseur().getById(idbc, null, c);
+            if (commande == null || !idfournisseur.equals(commande.getFournisseur())) {
+                throw new IllegalStateException("Le bon de commande fournisseur ne correspond pas à la facture.");
+            }
+            if (commande.getEtat() != 11) {
+                throw new IllegalStateException("Le bon de commande doit être validé avant la facture.");
+            }
+        }
+        List<FactureFournisseurFille> lignes = lignes(c);
+        if (lignes.isEmpty()) throw new IllegalStateException("La facture doit contenir au moins une ligne.");
+        Map<String, Double> quantitesFacture = new HashMap<String, Double>();
+        for (FactureFournisseurFille ligne : lignes) {
+            if (normaliser(ligne.getIdproduit()) == null || ligne.getQte() <= 0
+                    || Double.isNaN(ligne.getPu()) || Double.isInfinite(ligne.getPu()) || ligne.getPu() < 0) {
+                throw new IllegalStateException("Chaque ligne de facture doit avoir un produit, une quantité positive et un prix valide.");
+            }
+            if (new Produit().getById(ligne.getIdproduit(), null, c) == null) {
+                throw new IllegalStateException("Produit introuvable : " + ligne.getIdproduit());
+            }
+            if (normaliser(idbc) != null) {
+                if (normaliser(ligne.getIdbcdetail()) == null) {
+                    throw new IllegalStateException("Chaque ligne de facture liée à une commande doit référencer sa ligne.");
+                }
+                BonDeCommandeFournisseurReceptionCpl commande = (BonDeCommandeFournisseurReceptionCpl)
+                        new BonDeCommandeFournisseurReceptionCpl().getById(ligne.getIdbcdetail(), null, c);
+                if (commande == null || !idbc.equals(commande.getIdbc())
+                        || !ligne.getIdproduit().equals(commande.getProduit())) {
+                    throw new IllegalStateException("La ligne de commande ne correspond pas à la ligne de facture.");
+                }
+                double dejaFacture = commande.getQtefacturer();
+                double dejaDansFacture = quantitesFacture.containsKey(ligne.getIdbcdetail())
+                        ? quantitesFacture.get(ligne.getIdbcdetail()).doubleValue() : 0;
+                double dejaLivre = commande.getQtelivrer();
+                if (dejaFacture + dejaDansFacture + ligne.getQte() > dejaLivre) {
+                    throw new IllegalStateException("La quantité facturée dépasse la quantité livrée pour la ligne "
+                            + ligne.getIdbcdetail() + ".");
+                }
+                quantitesFacture.put(ligne.getIdbcdetail(), Double.valueOf(dejaDansFacture + ligne.getQte()));
+            }
+        }
+    }
+
+    private String prochainNumero(Connection c) throws Exception {
+        if (normaliser(typeachat) == null) {
+            throw new IllegalStateException("Le type d'achat est obligatoire pour générer le numéro de facture.");
+        }
+        Fournisseur fournisseur = (Fournisseur) new Fournisseur().getById(idfournisseur, null, c);
+        if (fournisseur == null || normaliser(fournisseur.getNom()) == null) {
+            throw new IllegalStateException("Le fournisseur est introuvable ou sans nom.");
+        }
+        String prefixe = typeachat + "-" + fournisseur.getNom().trim().substring(0, 1).toUpperCase();
+        String prefixeSql = prefixe.replace("'", "''");
+        NumeroFactureFournisseur critere = new NumeroFactureFournisseur();
+        NumeroFactureFournisseur[] numeros = (NumeroFactureFournisseur[]) CGenUtil.rechercher(
+                critere, null, null, c, " AND PREFIXE='" + prefixeSql
+                        + "' AND DATE_FACTURE=DATE '" + daty.toString() + "'");
+        String prochain = "01";
+        if (numeros != null) {
+            for (NumeroFactureFournisseur candidate : numeros) {
+                if (candidate.getDateFacture() != null
+                        && daty.equals(candidate.getDateFacture())) {
+                    prochain = candidate.getNextnum();
+                    break;
+                }
+            }
+        }
+        return prefixe + "-" + new java.text.SimpleDateFormat("yyyyMMdd").format(daty)
+                + "-" + prochain;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<FactureFournisseurFille> lignes(Connection c) throws Exception {
+        FactureFournisseurFille[] details = (FactureFournisseurFille[])
+                getFille("FACTUREFOURNISSEURFILLE", c, "");
+        List<FactureFournisseurFille> resultat = new ArrayList<FactureFournisseurFille>();
+        if (details != null) {
+            for (FactureFournisseurFille detail : details) resultat.add(detail);
+        }
+        return resultat;
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     public String getId() {
@@ -174,11 +311,11 @@ public class FactureFournisseur extends ClassMere {
         this.devise = devise;
     }
 
-    public Double getTaux() {
+    public double getTaux() {
         return taux;
     }
 
-    public void setTaux(Double taux) {
+    public void setTaux(double taux) {
         this.taux = taux;
     }
 
@@ -198,11 +335,11 @@ public class FactureFournisseur extends ClassMere {
         this.iddevise = iddevise;
     }
 
-    public Integer getEstprevu() {
+    public int getEstprevu() {
         return estprevu;
     }
 
-    public void setEstprevu(Integer estprevu) {
+    public void setEstprevu(int estprevu) {
         this.estprevu = estprevu;
     }
 
@@ -286,11 +423,11 @@ public class FactureFournisseur extends ClassMere {
         this.typefacturefournisseur = typefacturefournisseur;
     }
 
-    public Double getEcheancefacture() {
+    public double getEcheancefacture() {
         return echeancefacture;
     }
 
-    public void setEcheancefacture(Double echeancefacture) {
+    public void setEcheancefacture(double echeancefacture) {
         this.echeancefacture = echeancefacture;
     }
 

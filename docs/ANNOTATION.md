@@ -57,7 +57,22 @@ public class Commune extends ClassMAPTable {
 | `nom` | oui | — | Nom dans l'URL : `/api/v1/apj/communes`. |
 | `lecture` | non | la classe elle-même | Classe utilisée pour les lectures (souvent `XxxLib` pour les libellés des vues). |
 | `exposee` | non | `true` | `false` pour une ressource interne, par exemple une ligne enfant réservée au maître-détail. |
+| `lectureSeule` | non | `false` | `true` pour interdire les créations, modifications et suppressions génériques. Les actions explicitement déclarées restent disponibles. |
 | `champsLectureSupplementaires` | non | `{}` | Champs de lecture qui ne peuvent pas être annotés directement, par exemple `etat` ou `iduser` hérités du framework. |
+
+Une ressource `lectureSeule = true` renvoie `403` sur `POST`, `PUT`, `DELETE`
+et `save-with-details`, et expose `capabilities.create/update/delete = false`
+dans `GET /api/v1/apj/metadata` (même pour l'administrateur). Le registre
+refuse au démarrage une ressource `lectureSeule` qui déclare des champs
+`ecriture = true`. Les référentiels, produits, clients, fournisseurs, états et
+historiques sont dans ce cas :
+
+```java
+@ApjRessource(nom = "produits", lecture = ProduitLib.class, lectureSeule = true)
+public class Produit extends ClassMAPTable {
+    // champs tous en lecture seule
+}
+```
 
 La classe `lecture` peut étendre le modèle et ajouter des champs de vue
 (`@ApjChamp` sur les champs calculés ou libellés, lecture seule par défaut).
@@ -328,6 +343,14 @@ vie APJ (`ClassEtat`, `UserEJB`) et vérifie les droits de l'utilisateur connect
 on n'écrit pas de SQL métier dans le servlet. `@ApjActions` sert seulement à
 regrouper plusieurs `@ApjAction` (l'annotation `@ApjAction` est répétable).
 
+Pour `TypeAction.ANNULER`, un objet validé (`etat >= 11`) n'est annulable que si
+le modèle redéfinit `annulerObject(String, Connection)` pour gérer lui-même les
+conséquences métier (par exemple `MvtStock`, qui crée un mouvement inverse et
+restaure le lot via `mvtsrc`). Un modèle qui hérite seulement de
+`ClassEtat.annulerObject` ne peut annuler qu'un brouillon ; l'API renvoie une
+erreur de validation sur `etat` sinon. Cette détection est automatique : il n'y
+a pas d'annotation supplémentaire à poser sur l'action.
+
 ## Maître-détail
 
 Le maître-détail n'a pas d'annotation dédiée : il utilise les classes APJ
@@ -495,7 +518,8 @@ ressource ou lookup dupliqué, nom vide, classe qui n'étend pas `ClassMAPTable`
 champ de lecture supplémentaire introuvable, `@ApjChamp(lookup = ...)` vers un
 lookup inconnu, `@ApjChamp(choix = ...)` vers un champ absent, non statique ou
 qui n'est pas un `String[]`, type Java non pris en charge, relation mal
-déclarée, action sans nom, ou classe fille non annotée `@ApjRessource`. En cas
+déclarée, action sans nom, ressource `lectureSeule = true` exposant un champ
+`ecriture = true`, ou classe fille non annotée `@ApjRessource`. En cas
 d'erreur, consulter le journal Tomcat : le message indique la ressource ou la
 classe en cause.
 
@@ -504,7 +528,8 @@ classe en cause.
 1. Créer ou compléter le modèle dans `backend/src/main/java/commune/` en
    étendant `ClassMAPTable` (ou `ClassMere`/`ClassFille`).
 2. Ajouter `@ApjRessource(nom = "...")` et, si nécessaire, une classe `XxxLib`
-   pour les champs de lecture venant d'une vue.
+   pour les champs de lecture venant d'une vue. Pour une ressource sans écriture
+   générique, ajouter `lectureSeule = true` (et aucun champ `ecriture = true`).
 3. Annoter chaque champ accessible avec `@ApjChamp` et régler `ecriture`,
    `obligatoire`, `creationSeule`, `longueurMax`, `tri`, `filtre`, `lookup`,
    `choix`.
