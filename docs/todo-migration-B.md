@@ -470,8 +470,11 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
        (agrégats KPI ventes/achats/stock). SQL applicatif de lecture, pas migration :
        `vues.sql` (38 vues) et `dashboardlib.sql` testés dans Oracle et intégrés à
        `run_all.sql` ; le reste des lectures/KPI sera complété au fil du backend.
-4. [ ] Migrer les modèles backend dans `commune` : référentiels, `Client`, documents
-       achat/vente, stock, en supprimant annexes et dépendances interdites.
+4. [x] Créer et aligner les modèles de persistance du §3.1 dans les paquets métiers
+       frères (`referentiel`, `achat`, `vente`, `stock`; `commune` reste dédié à l'état
+       civil) : champs SQL, clés primaires et relations maître-détail, sans dépendances
+       aux modules exclus. Les règles métier stock restent à l'étape 5 et l'exposition
+       APJ à l'étape 6.
 5. [ ] Implémenter le moteur stock `typeStock` (FIFO/LIFO/CUMP/LOT) + engagements +
        transferts + corrections de bugs legacy.
 6. [ ] Annoter toutes les ressources APJ (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`,
