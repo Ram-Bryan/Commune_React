@@ -1,17 +1,31 @@
 package vente;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(nom = "clients", lecture = ClientLib.class)
 public class Client extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(tri = true, filtre = TypeFiltre.TEXTE)
     private String nom;
+
+    @ApjChamp(filtre = TypeFiltre.TEXTE)
     private String telephone;
+
+    @ApjChamp(filtre = TypeFiltre.TEXTE)
     private String mail;
+
+    @ApjChamp
     private String adresse;
+
     private String remarque;
     private String compte;
     private String compteauxiliaire;
@@ -39,6 +53,8 @@ public class Client extends ClassMAPTable {
     private String demande;
     private String frequence;
     private Double seuil;
+
+    @ApjChamp(lookup = "personnes")
     private String idpersonne;
 
     public Client() {

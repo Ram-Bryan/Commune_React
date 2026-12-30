@@ -1,25 +1,52 @@
 package achat;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "fournisseurs", lecture = FournisseurLib.class)
 public class Fournisseur extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(tri = true, filtre = TypeFiltre.TEXTE)
     private String nom;
+
+    @ApjChamp
     private String nif;
+
+    @ApjChamp
     private String stat;
+
+    @ApjChamp
     private String adresse;
+
+    @ApjChamp
     private String contact;
+
+    @ApjChamp
     private String codepostal;
+
     private String compte;
+
+    @ApjChamp(lookup = "types-fournisseur")
     private String idtypefournisseur;
+
     private String compteauxiliaire;
+
+    @ApjChamp
     private Integer estactif;
+
     private Double echeance;
     private String devise;
+
+    @ApjChamp
     private String mail;
+
     private String banque;
 
     public Fournisseur() {

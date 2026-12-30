@@ -1,39 +1,71 @@
 package referentiel;
 
 import bean.ClassMAPTable;
-import api.annotation.ApjLookup;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
-@ApjLookup(nom = "produits", recherche = "libelle",
-        libelles = {"libelle"}, valeur = "id")
+@ApjRessource(nom = "produits", lecture = ProduitLib.class)
 public class Produit extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+
+    @ApjChamp(tri = true, filtre = TypeFiltre.TEXTE)
     private String libelle;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double seuil;
+
+    @ApjChamp(lookup = "unites")
     private String unite;
+
+    @ApjChamp
+    private String unitelib;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double quantiteparpack;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double pu;
+
+    @ApjChamp
     private Integer actif;
+
     private String photo;
     private Double calorie;
     private Integer dure;
     private Integer compose;
     private String categorieingredient;
+
+    @ApjChamp(lookup = "fournisseurs")
     private String idfournisseur;
+
     private Date daty;
     private Double qtelimite;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double pv;
+
     private String libellevente;
     private Double seuilmin;
     private Double seuilmax;
     private Integer isvente;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Integer isachat;
+
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double tva;
+
     private Double reste;
+
+    @ApjChamp(lookup = "typestock")
     private String typestock;
+
     private String idmagasin;
     private String marque;
     private String codebarre;
@@ -107,6 +139,14 @@ public class Produit extends ClassMAPTable {
 
     public void setUnite(String unite) {
         this.unite = unite;
+    }
+
+    public String getUnitelib() {
+        return unitelib;
+    }
+
+    public void setUnitelib(String unitelib) {
+        this.unitelib = unitelib;
     }
 
     public Double getQuantiteparpack() {

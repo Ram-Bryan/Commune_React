@@ -469,9 +469,9 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 3. [x] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
        (agrégats KPI ventes/achats/stock). SQL applicatif de lecture, pas migration :
        les 38 vues initiales de `vues.sql` et `dashboardlib.sql` sont testés dans
-       Oracle et intégrés à `run_all.sql` ; les 8 vues de lecture APJ ajoutées ensuite
-       pour les référentiels restent à appliquer et tester dans le schéma actif.
-       Le reste des lectures/KPI sera complété au fil du backend.
+       Oracle et intégrés à `run_all.sql` ; les vues de lecture APJ ajoutées ensuite
+       pour référentiels, produits, clients et fournisseurs sont à tester sur le schéma
+       actif. Le reste des lectures/KPI sera complété au fil du backend.
 4. [x] Créer et aligner les modèles de persistance du §3.1 dans les paquets métiers
        frères (`referentiel`, `achat`, `vente`, `stock`; `commune` reste dédié à l'état
        civil) : champs SQL, clés primaires et relations maître-détail, sans dépendances
@@ -485,8 +485,11 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            paiement, types d'achat/fournisseur/magasin/mouvement/stock et unités ;
            ressources, lookups et vérification du registre ajoutés. Huit vues
            `APJ_*_LIB` isolent leur métadonnée des tables homonymes d'autres schémas.
-    - [ ] Appliquer ces vues dans le schéma actif `COMMUNE`, puis vérifier les listes
-           et lookups APJ sur Oracle.
+    - [x] Appliquer les 8 vues de référentiels dans le schéma actif `COMMUNE`.
+    - [x] Ajouter les ressources et lookups en lecture pour produits, clients et
+           fournisseurs, avec leurs vues APJ dédiées.
+    - [ ] Appliquer ces 3 nouvelles vues dans `COMMUNE`, puis vérifier les listes et
+           lookups APJ sur Oracle.
 7. [ ] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
        et brancher le dashboard backend.
 8. [ ] Vérifier le chargement du registre APJ et `GET /api/v1/apj/metadata`.
