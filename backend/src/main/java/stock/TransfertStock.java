@@ -1,6 +1,12 @@
 package stock;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -11,17 +17,32 @@ import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.List;
 
+@ApjRessource(
+        nom = "transferts-stock",
+        lecture = TransfertStockCpl.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class TransfertStock extends ClassMere {
 
     private static final String TYPE_MOUVEMENT_ENTREE = "TPMVST000001";
     private static final String TYPE_MOUVEMENT_SORTIE = "TPMVST000022";
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, longueurMax = 300, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasindepart;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasinarrive;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idof;
+    @ApjChamp
     private Integer isvente;
     private String iddemandetransfert;
 
@@ -146,8 +167,8 @@ public class TransfertStock extends ClassMere {
         for (TransfertStockDetails detail : details) {
             String idProduit = normaliser(detail.getIdproduit());
             if (normaliser(detail.getId()) == null || idProduit == null
-                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
-                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                    || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite() <= 0) {
                 throw new IllegalStateException("Chaque ligne du transfert doit avoir un produit et une quantité positive.");
             }
             MvtStockFille ligne = new MvtStockFille();

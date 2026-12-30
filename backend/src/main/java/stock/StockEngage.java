@@ -1,6 +1,12 @@
 package stock;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 import referentiel.Produit;
 import vente.Vente;
 import vente.VenteDetails;
@@ -17,20 +23,36 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
+@ApjRessource(
+        nom = "stock-engage",
+        lecture = StockEngageLib.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class StockEngage extends ClassMere {
 
     private static final String CATEGORIE_AUTRE = "CATING000041";
     private static final String CATEGORIE_SERVICE = "CATINGSERVICE";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(lookup = "ventes", filtre = TypeFiltre.SELECT)
     private String idvente;
+    @ApjChamp
     private String idtransfert;
+    @ApjChamp(lookup = "types-mvt-stock", filtre = TypeFiltre.SELECT)
     private String idtypemvstock;
+    @ApjChamp(tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
     private String idpoint;
+    @ApjChamp
     private String idobjet;
     private String fabprecedent;
 
@@ -136,7 +158,7 @@ public class StockEngage extends ClassMere {
                 throw new IllegalStateException("Chaque détail de vente doit être enregistré avant l'engagement.");
             }
 
-            BigDecimal quantite = valeur(detail.getQte());
+            BigDecimal quantite = BigDecimal.valueOf(detail.getQte());
             if (quantite.signum() <= 0) {
                 throw new IllegalStateException("La quantité doit être positive pour le produit " + idProduit);
             }

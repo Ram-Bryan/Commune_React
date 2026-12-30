@@ -1,16 +1,25 @@
 package vente;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "equivalences-vente", lecture = EquivalenceVenteLib.class)
 public class EquivalenceVente extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits", filtre = TypeFiltre.SELECT)
     private String idproduit1;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits", filtre = TypeFiltre.SELECT)
     private String idproduit2;
-    private Double quantite;
-    private Double poids;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double quantite;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double poids;
 
     public EquivalenceVente() {
         setNomTable("EQUIVALENCEVENTE");
@@ -66,19 +75,19 @@ public class EquivalenceVente extends ClassMAPTable {
         this.idproduit2 = idproduit2;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 
-    public Double getPoids() {
+    public double getPoids() {
         return poids;
     }
 
-    public void setPoids(Double poids) {
+    public void setPoids(double poids) {
         this.poids = poids;
     }
 }

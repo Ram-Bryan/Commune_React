@@ -1,6 +1,12 @@
 package achat;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 import referentiel.Produit;
 import stock.MvtStock;
 import stock.MvtStockFille;
@@ -15,16 +21,31 @@ import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.List;
 
+@ApjRessource(
+        nom = "bons-livraison-fournisseur",
+        lecture = BonDeLivraisonFournisseurLib.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class BonDeLivraisonFournisseur extends ClassMere {
 
     private static final String TYPE_MOUVEMENT_ENTREE = "TPMVST000001";
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, longueurMax = 200)
     private String remarque;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "bons-commande-fournisseur")
     private String idbc;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "fournisseurs", filtre = TypeFiltre.SELECT)
     private String idfournisseur;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String magasin;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "factures-fournisseur")
     private String idfacturefournisseur;
     private String iddepensedivers;
 
@@ -147,8 +168,8 @@ public class BonDeLivraisonFournisseur extends ClassMere {
         for (BonDeLivraisonFournisseurFille detail : details) {
             String idProduit = normaliser(detail.getProduit());
             if (normaliser(detail.getId()) == null || idProduit == null
-                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
-                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                    || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite() <= 0) {
                 throw new IllegalStateException(
                         "Chaque ligne de livraison doit avoir un produit et une quantité positive.");
             }
@@ -161,11 +182,11 @@ public class BonDeLivraisonFournisseur extends ClassMere {
                 continue;
             }
 
-            double taux = detail.getTauxdechange() == null ? 1 : detail.getTauxdechange().doubleValue();
+            double taux = detail.getTauxdechange() <= 0 ? 1 : detail.getTauxdechange();
             if (Double.isNaN(taux) || Double.isInfinite(taux) || taux < 0) {
                 throw new IllegalStateException("Le taux de change est invalide pour le produit " + idProduit);
             }
-            double pu = detail.getPu() == null ? 0 : detail.getPu().doubleValue();
+            double pu = detail.getPu();
             if (Double.isNaN(pu) || Double.isInfinite(pu) || pu < 0) {
                 throw new IllegalStateException("Le prix unitaire est invalide pour le produit " + idProduit);
             }
@@ -174,9 +195,9 @@ public class BonDeLivraisonFournisseur extends ClassMere {
             ligne.setIdproduit(idProduit);
             ligne.setDesignation(detail.getDesignation());
             ligne.setEntree(detail.getQuantite());
-            ligne.setSortie(Double.valueOf(0));
+            ligne.setSortie(0);
             ligne.setPu(pu * taux);
-            ligne.setReste(Double.valueOf(0));
+            ligne.setReste(0);
             lignesEntree.add(ligne);
         }
 

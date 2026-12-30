@@ -1,7 +1,13 @@
 package vente;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
 import api.annotation.ApjLookup;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -11,27 +17,51 @@ import java.sql.Timestamp;
 
 import stock.StockEngage;
 
+@ApjRessource(
+        nom = "ventes",
+        lecture = VenteLib.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 @ApjLookup(nom = "ventes-livrables", recherche = "id",
         libelles = {"id"}, valeur = "id", valeurs = {"idmagasin", "idclient"})
 public class Vente extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String remarque;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idorigine;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "clients", filtre = TypeFiltre.SELECT)
     private String idclient;
-    private Integer estprevu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private int estprevu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datyprevu;
     private String idreservation;
     private Double echeancefacture;
-    private Double fraislivraison;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double fraislivraison;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "modes-paiement", filtre = TypeFiltre.SELECT)
     private String modepaiement;
-    private Integer modelivraison;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.SELECT)
+    private int modelivraison;
+    @ApjChamp(ecriture = true, longueurMax = 100, filtre = TypeFiltre.TEXTE)
     private String referencefact;
+    @ApjChamp(ecriture = true, longueurMax = 100, filtre = TypeFiltre.TEXTE)
     private String numerofacture;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datelivraison;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String lieulivraison;
     private Timestamp updated_at;
     private String idmodepaiement;
@@ -40,7 +70,8 @@ public class Vente extends ClassMere {
     private String heuresaisie;
     private Double montantdonne;
     private String idcommercial;
-    private Double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
     private Double remisemontant;
     private String idresponsable;
     private Date dateecheance;
@@ -183,11 +214,11 @@ public class Vente extends ClassMere {
         this.idclient = idclient;
     }
 
-    public Integer getEstprevu() {
+    public int getEstprevu() {
         return estprevu;
     }
 
-    public void setEstprevu(Integer estprevu) {
+    public void setEstprevu(int estprevu) {
         this.estprevu = estprevu;
     }
 
@@ -215,11 +246,11 @@ public class Vente extends ClassMere {
         this.echeancefacture = echeancefacture;
     }
 
-    public Double getFraislivraison() {
+    public double getFraislivraison() {
         return fraislivraison;
     }
 
-    public void setFraislivraison(Double fraislivraison) {
+    public void setFraislivraison(double fraislivraison) {
         this.fraislivraison = fraislivraison;
     }
 
@@ -231,11 +262,11 @@ public class Vente extends ClassMere {
         this.modepaiement = modepaiement;
     }
 
-    public Integer getModelivraison() {
+    public int getModelivraison() {
         return modelivraison;
     }
 
-    public void setModelivraison(Integer modelivraison) {
+    public void setModelivraison(int modelivraison) {
         this.modelivraison = modelivraison;
     }
 
@@ -327,11 +358,11 @@ public class Vente extends ClassMere {
         this.idcommercial = idcommercial;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 

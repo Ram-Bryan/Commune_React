@@ -1,18 +1,29 @@
 package referentiel;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(nom = "tarifs-produits", lecture = TarifProduitLib.class)
 public class TarifProduit extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(longueurMax = 50)
     private String idtypeclient;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits", filtre = TypeFiltre.SELECT)
     private String idingredient;
+    @ApjChamp(ecriture = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
-    private Double prixunitaire;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double prixunitaire;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites", filtre = TypeFiltre.SELECT)
     private String unite;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
 
     public TarifProduit() {
@@ -77,11 +88,11 @@ public class TarifProduit extends ClassMAPTable {
         this.daty = daty;
     }
 
-    public Double getPrixunitaire() {
+    public double getPrixunitaire() {
         return prixunitaire;
     }
 
-    public void setPrixunitaire(Double prixunitaire) {
+    public void setPrixunitaire(double prixunitaire) {
         this.prixunitaire = prixunitaire;
     }
 

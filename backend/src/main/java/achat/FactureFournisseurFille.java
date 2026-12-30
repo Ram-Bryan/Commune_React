@@ -1,30 +1,46 @@
 package achat;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "facture-fournisseur-lignes", lecture = FactureFournisseurFilleCpl.class, exposee = false)
 public class FactureFournisseurFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idfacturefournisseur;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
-    private Double pu;
-    private Double remises;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remises;
+    @ApjChamp
     private String idbcdetail;
-    private Double tva;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tva;
     private String devise;
-    private Double tauxdechange;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tauxdechange;
     private String iddevise;
+    @ApjChamp(ecriture = true, longueurMax = 200)
     private String designation;
     private String compte;
     private Integer mois;
     private Integer annee;
-    private Double qte;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double qte;
     private Double montantpertegain;
     private String idprevision;
-    private Double remise;
-    private Double ristourne;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double ristourne;
     private String compteanalytique;
 
     public FactureFournisseurFille() throws Exception {
@@ -83,19 +99,19 @@ public class FactureFournisseurFille extends ClassFille {
         this.idproduit = idproduit;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getRemises() {
+    public double getRemises() {
         return remises;
     }
 
-    public void setRemises(Double remises) {
+    public void setRemises(double remises) {
         this.remises = remises;
     }
 
@@ -107,11 +123,11 @@ public class FactureFournisseurFille extends ClassFille {
         this.idbcdetail = idbcdetail;
     }
 
-    public Double getTva() {
+    public double getTva() {
         return tva;
     }
 
-    public void setTva(Double tva) {
+    public void setTva(double tva) {
         this.tva = tva;
     }
 
@@ -123,11 +139,11 @@ public class FactureFournisseurFille extends ClassFille {
         this.devise = devise;
     }
 
-    public Double getTauxdechange() {
+    public double getTauxdechange() {
         return tauxdechange;
     }
 
-    public void setTauxdechange(Double tauxdechange) {
+    public void setTauxdechange(double tauxdechange) {
         this.tauxdechange = tauxdechange;
     }
 
@@ -171,11 +187,11 @@ public class FactureFournisseurFille extends ClassFille {
         this.annee = annee;
     }
 
-    public Double getQte() {
+    public double getQte() {
         return qte;
     }
 
-    public void setQte(Double qte) {
+    public void setQte(double qte) {
         this.qte = qte;
     }
 
@@ -195,19 +211,19 @@ public class FactureFournisseurFille extends ClassFille {
         this.idprevision = idprevision;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 
-    public Double getRistourne() {
+    public double getRistourne() {
         return ristourne;
     }
 
-    public void setRistourne(Double ristourne) {
+    public void setRistourne(double ristourne) {
         this.ristourne = ristourne;
     }
 

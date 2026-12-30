@@ -1,27 +1,56 @@
 package vente;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(
+        nom = "bons-commande-client",
+        lecture = BonDeCommandeClientCpl.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class BonDeCommandeClient extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 500)
     private String remarque;
+    @ApjChamp(ecriture = true, longueurMax = 500, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "modes-paiement", filtre = TypeFiltre.SELECT)
     private String modepaiement;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "clients", filtre = TypeFiltre.SELECT)
     private String idclient;
+    @ApjChamp(ecriture = true, longueurMax = 500, filtre = TypeFiltre.TEXTE)
     private String reference;
     private String iddevise;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datebesoin;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idproforma;
-    private Integer modelivraison;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.SELECT)
+    private int modelivraison;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datelivraison;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String lieulivraison;
-    private Double fraislivraison;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double fraislivraison;
+    @ApjChamp(ecriture = true, longueurMax = 100, filtre = TypeFiltre.TEXTE)
     private String numerobc;
     private String idrepresentant;
 
@@ -155,11 +184,11 @@ public class BonDeCommandeClient extends ClassMere {
         this.idproforma = idproforma;
     }
 
-    public Integer getModelivraison() {
+    public int getModelivraison() {
         return modelivraison;
     }
 
-    public void setModelivraison(Integer modelivraison) {
+    public void setModelivraison(int modelivraison) {
         this.modelivraison = modelivraison;
     }
 
@@ -179,11 +208,11 @@ public class BonDeCommandeClient extends ClassMere {
         this.lieulivraison = lieulivraison;
     }
 
-    public Double getFraislivraison() {
+    public double getFraislivraison() {
         return fraislivraison;
     }
 
-    public void setFraislivraison(Double fraislivraison) {
+    public void setFraislivraison(double fraislivraison) {
         this.fraislivraison = fraislivraison;
     }
 

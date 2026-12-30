@@ -46,11 +46,13 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/dashboardlib.sql
 ```
 
-`vues.sql` contient aussi des vues `APJ_*_LIB` pour les référentiels, produits,
-clients et fournisseurs exposés par l'API. Elles évitent les collisions de
+`vues.sql` contient aussi des vues `APJ_*` dédiées aux ressources et lookups exposés
+par l'API (référentiels, produits, clients, fournisseurs, magasins, tarifs,
+équivalences, historiques, documents d'achat/vente et leurs lignes, mouvements,
+engagements, transferts et états de stock). Elles évitent les collisions de
 métadonnées lorsque les mêmes tables existent dans plusieurs schémas Oracle.
 Exécuter le script avec le compte `COMMUNE` utilisé par l'application avant de
-tester les listes et lookups concernés.
+tester les listes, fiches et lookups concernés.
 
 <!-- 
 Si separement:

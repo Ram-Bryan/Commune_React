@@ -1,21 +1,45 @@
 package achat;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(
+        nom = "demandes-achat",
+        lecture = DemandeAchatLib.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class DemandeAchat extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "fournisseurs", filtre = TypeFiltre.SELECT)
     private String fournisseur;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String remarque;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datelimite;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "categories", filtre = TypeFiltre.SELECT)
     private String idcategorie;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idobjet;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String service;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idprovenance;
 
     public DemandeAchat() throws Exception {

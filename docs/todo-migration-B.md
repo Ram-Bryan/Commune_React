@@ -488,8 +488,20 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
     - [x] Appliquer les 8 vues de référentiels dans le schéma actif `COMMUNE`.
     - [x] Ajouter les ressources et lookups en lecture pour produits, clients et
            fournisseurs, avec leurs vues APJ dédiées.
-    - [ ] Appliquer ces 3 nouvelles vues dans `COMMUNE`, puis vérifier les listes et
-           lookups APJ sur Oracle.
+    - [x] Compléter la couverture APJ (code + vues SQL `APJ_*` uniques) : magasins,
+           tarifs-produits, equivalences-vente, historique-prix,
+           historique-prix-produits, historique-validations-dmd-achat, documents
+           d'achat (`demandes-achat`, `bons-commande-fournisseur`,
+           `bons-livraison-fournisseur`, `factures-fournisseur`), documents de vente
+           (`bons-commande-client`, `ventes`, lookup `bons-livraison-client`), stock
+           (`mvt-stock`, `stock-engage`, `transferts-stock`) avec leurs lignes en
+           ressources internes (`exposee = false`) et les 6 états de stock en lecture
+           seule (`etat-stock*`). Champs numériques en écriture passés en primitifs
+           (`double`/`int`) pour `bean.Champ.javaToSql`. Vérifié par `build.sh
+           --no-deploy` et contrôle `ApjRegistre` (44 ressources exposées, 55 au
+           total, 28 lookups, aucun doublon ni lookup manquant).
+    - [ ] Appliquer les nouvelles vues `APJ_*` dans `COMMUNE`, puis vérifier
+           `GET /api/v1/apj/metadata`, les listes, fiches et lookups APJ sur Oracle.
 7. [ ] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
        et brancher le dashboard backend.
 8. [ ] Vérifier le chargement du registre APJ et `GET /api/v1/apj/metadata`.

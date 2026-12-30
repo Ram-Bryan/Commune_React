@@ -1,26 +1,53 @@
 package achat;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(
+        nom = "bons-commande-fournisseur",
+        lecture = BonDeCommandeFournisseurCpl.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class BonDeCommandeFournisseur extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 500)
     private String remarque;
+    @ApjChamp(ecriture = true, longueurMax = 500, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "modes-paiement", filtre = TypeFiltre.SELECT)
     private String modepaiement;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "fournisseurs", filtre = TypeFiltre.SELECT)
     private String fournisseur;
+    @ApjChamp(ecriture = true, longueurMax = 500, filtre = TypeFiltre.TEXTE)
     private String reference;
     private String iddevise;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date datelimite;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String service;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String iddmdachat;
+    @ApjChamp(ecriture = true, longueurMax = 200)
     private String refproforma;
-    private Double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
 
     public BonDeCommandeFournisseur() throws Exception {
         setNomTable("AS_BONDECOMMANDE");
@@ -158,11 +185,11 @@ public class BonDeCommandeFournisseur extends ClassMere {
         this.refproforma = refproforma;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 }

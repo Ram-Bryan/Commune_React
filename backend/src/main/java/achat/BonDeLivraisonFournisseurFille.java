@@ -1,22 +1,37 @@
 package achat;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "bon-livraison-fournisseur-lignes", lecture = BonDeLivraisonFournisseurFilleCpl.class, exposee = false)
 public class BonDeLivraisonFournisseurFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String produit;
+    @ApjChamp
     private String numbl;
-    private Double quantite;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double quantite;
+    @ApjChamp
     private String iddetailsfacturefournisseur;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
     private String unite;
+    @ApjChamp
     private String idbc_fille;
+    @ApjChamp
     private String idfacturefournisseur;
-    private Double pu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(ecriture = true, longueurMax = 100)
     private String designation;
-    private Double tauxdechange;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tauxdechange;
 
     public BonDeLivraisonFournisseurFille() throws Exception {
         setNomTable("AS_BONDELIVRAISON_FILLE");
@@ -74,11 +89,11 @@ public class BonDeLivraisonFournisseurFille extends ClassFille {
         this.numbl = numbl;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 
@@ -114,11 +129,11 @@ public class BonDeLivraisonFournisseurFille extends ClassFille {
         this.idfacturefournisseur = idfacturefournisseur;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
@@ -130,11 +145,11 @@ public class BonDeLivraisonFournisseurFille extends ClassFille {
         this.designation = designation;
     }
 
-    public Double getTauxdechange() {
+    public double getTauxdechange() {
         return tauxdechange;
     }
 
-    public void setTauxdechange(Double tauxdechange) {
+    public void setTauxdechange(double tauxdechange) {
         this.tauxdechange = tauxdechange;
     }
 }

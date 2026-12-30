@@ -1,17 +1,27 @@
 package achat;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(nom = "historique-validations-dmd-achat", lecture = HistoriqueValidationDemandeAchatLib.class)
 public class HistoriqueValidationDemandeAchat extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(filtre = TypeFiltre.TEXTE)
     private String iddmdachat;
+    @ApjChamp
     private String refuser;
+    @ApjChamp(filtre = TypeFiltre.TEXTE)
     private String nomuser;
+    @ApjChamp(tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp
     private String heure;
 
     public HistoriqueValidationDemandeAchat() {

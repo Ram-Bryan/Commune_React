@@ -1,7 +1,13 @@
 package stock;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
 import api.annotation.ApjLookup;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 import referentiel.Produit;
 
 import java.math.BigDecimal;
@@ -20,21 +26,38 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 
+@ApjRessource(
+        nom = "mvt-stock",
+        lecture = MvtStockLib.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 @ApjLookup(nom = "lots-disponibles", recherche = "id",
         libelles = {"id"}, valeur = "id")
 public class MvtStock extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "ventes")
     private String idvente;
+    @ApjChamp
     private String idtransfert;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "types-mvt-stock", filtre = TypeFiltre.SELECT)
     private String idtypemvstock;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
     private String idpoint;
+    @ApjChamp
     private String idobjet;
     private String fabprecedent;
     private String idcategoriestock;
+    @ApjChamp(ecriture = true, longueurMax = 10)
     private String heure;
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;

@@ -1,37 +1,64 @@
 package achat;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(
+        nom = "factures-fournisseur",
+        lecture = FactureFournisseurCpl.class,
+        champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER),
+    @ApjAction(nom = "annuler", type = TypeAction.ANNULER)
+})
 public class FactureFournisseur extends ClassMere {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "fournisseurs", filtre = TypeFiltre.SELECT)
     private String idfournisseur;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "modes-paiement", filtre = TypeFiltre.SELECT)
     private String idmodepaiement;
+    @ApjChamp(ecriture = true, obligatoire = true, tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, longueurMax = 400, filtre = TypeFiltre.TEXTE)
     private String designation;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.DATE)
     private Date dateecheancepaiement;
+    @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String reference;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "bons-commande-fournisseur")
     private String idbc;
     private String devise;
     private Double taux;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins", filtre = TypeFiltre.SELECT)
     private String idmagasin;
     private String iddevise;
     private Integer estprevu;
     private Date datyprevu;
+    @ApjChamp(ecriture = true, longueurMax = 255, filtre = TypeFiltre.TEXTE)
     private String numero;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "types-achat", filtre = TypeFiltre.SELECT)
     private String typeachat;
     private String idtypefacture;
     private String idobjet;
     private String idref;
     private String iddmdachat;
     private String idfactureprincipale;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String service;
     private String typefacturefournisseur;
     private Double echeancefacture;
-    private Double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
 
     public FactureFournisseur() throws Exception {
         setNomTable("FACTUREFOURNISSEUR");
@@ -267,11 +294,11 @@ public class FactureFournisseur extends ClassMere {
         this.echeancefacture = echeancefacture;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 }

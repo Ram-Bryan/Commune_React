@@ -1,20 +1,33 @@
 package achat;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "bon-commande-fournisseur-lignes", lecture = BonDeCommandeFournisseurFilleCpl.class, exposee = false)
 public class BonDeCommandeFournisseurFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String produit;
+    @ApjChamp
     private String idbc;
-    private Double quantite;
-    private Double pu;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double quantite;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double montant;
-    private Double tva;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tva;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
     private String unite;
-    private Double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
     private String iddevise;
     private Double tauxdechange;
 
@@ -74,19 +87,19 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
         this.idbc = idbc;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
@@ -98,11 +111,11 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
         this.montant = montant;
     }
 
-    public Double getTva() {
+    public double getTva() {
         return tva;
     }
 
-    public void setTva(Double tva) {
+    public void setTva(double tva) {
         this.tva = tva;
     }
 
@@ -114,11 +127,11 @@ public class BonDeCommandeFournisseurFille extends ClassFille {
         this.unite = unite;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 

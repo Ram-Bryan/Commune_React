@@ -1,19 +1,32 @@
 package achat;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "demande-achat-lignes", lecture = DemandeAchatFilleLib.class, exposee = false)
 public class DemandeAchatFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idmere;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String designation;
-    private Double quantite;
-    private Double pu;
-    private Double tva;
-    private Double qtestock;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double quantite;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tva;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double qtestock;
+    @ApjChamp(ecriture = true, longueurMax = 500)
     private String reference;
 
     public DemandeAchatFille() throws Exception {
@@ -80,35 +93,35 @@ public class DemandeAchatFille extends ClassFille {
         this.designation = designation;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getTva() {
+    public double getTva() {
         return tva;
     }
 
-    public void setTva(Double tva) {
+    public void setTva(double tva) {
         this.tva = tva;
     }
 
-    public Double getQtestock() {
+    public double getQtestock() {
         return qtestock;
     }
 
-    public void setQtestock(Double qtestock) {
+    public void setQtestock(double qtestock) {
         this.qtestock = qtestock;
     }
 

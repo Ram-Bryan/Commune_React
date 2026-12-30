@@ -1,19 +1,30 @@
 package stock;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(nom = "transfert-stock-lignes", lecture = TransfertStockDetailsCpl.class, exposee = false)
 public class TransfertStockDetails extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idtransfertstock;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String remarque;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "lots-disponibles")
     private String idsource;
-    private Double pu;
-    private Double quantite;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double quantite;
     private Date daty;
     private String idfournisseur;
     private Integer estapprodv;
@@ -92,19 +103,19 @@ public class TransfertStockDetails extends ClassFille {
         this.idsource = idsource;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getQuantite() {
+    public double getQuantite() {
         return quantite;
     }
 
-    public void setQuantite(Double quantite) {
+    public void setQuantite(double quantite) {
         this.quantite = quantite;
     }
 

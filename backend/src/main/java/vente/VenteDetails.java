@@ -1,34 +1,49 @@
 package vente;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
 import api.annotation.ApjLookup;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "vente-lignes", lecture = VenteDetailsLib.class, exposee = false)
 @ApjLookup(nom = "lignes-vente", recherche = "idproduit",
         libelles = {"idproduit"}, valeur = "id",
         contexte = {"idvente"}, valeurs = {"idproduit", "unite", "qte"})
 public class VenteDetails extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idvente;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
     private String idorigine;
-    private Double qte;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double qte;
     private String iddevise;
     private Double tauxdechange;
+    @ApjChamp(ecriture = true, longueurMax = 250)
     private String designation;
     private String compte;
+    @ApjChamp
     private String idbcfille;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "unites")
     private String unite;
     private Double poids;
     private Double ristourne;
     private String idprevision;
-    private Double pu;
-    private Double remise;
-    private Double tva;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double remise;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double tva;
     private Double puachat;
     private Double puvente;
+    @ApjChamp
     private Double purevient;
     private String idremise;
     private Double remisemontant;
@@ -103,11 +118,11 @@ public class VenteDetails extends ClassFille {
         this.idorigine = idorigine;
     }
 
-    public Double getQte() {
+    public double getQte() {
         return qte;
     }
 
-    public void setQte(Double qte) {
+    public void setQte(double qte) {
         this.qte = qte;
     }
 
@@ -183,27 +198,27 @@ public class VenteDetails extends ClassFille {
         this.idprevision = idprevision;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getRemise() {
+    public double getRemise() {
         return remise;
     }
 
-    public void setRemise(Double remise) {
+    public void setRemise(double remise) {
         this.remise = remise;
     }
 
-    public Double getTva() {
+    public double getTva() {
         return tva;
     }
 
-    public void setTva(Double tva) {
+    public void setTva(double tva) {
         this.tva = tva;
     }
 

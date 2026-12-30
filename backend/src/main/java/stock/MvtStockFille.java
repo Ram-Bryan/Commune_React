@@ -1,22 +1,37 @@
 package stock;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "mvt-stock-lignes", lecture = MvtStockFilleLib.class, exposee = false)
 public class MvtStockFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idmvtstock;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idventedetail;
+    @ApjChamp
     private String idtransfertdetail;
+    @ApjChamp(ecriture = true, longueurMax = 100, lookup = "lots-disponibles")
     private String mvtsrc;
+    @ApjChamp(ecriture = true, longueurMax = 500)
     private String designation;
-    private Double entree;
-    private Double sortie;
-    private Double pu;
-    private Double reste;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double entree;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double sortie;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double pu;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
+    private double reste;
     public MvtStockFille() throws Exception {
         setNomTable("MVTSTOCKFILLE");
         setNomClasseMere("stock.MvtStock");
@@ -105,35 +120,35 @@ public class MvtStockFille extends ClassFille {
         this.designation = designation;
     }
 
-    public Double getEntree() {
+    public double getEntree() {
         return entree;
     }
 
-    public void setEntree(Double entree) {
+    public void setEntree(double entree) {
         this.entree = entree;
     }
 
-    public Double getSortie() {
+    public double getSortie() {
         return sortie;
     }
 
-    public void setSortie(Double sortie) {
+    public void setSortie(double sortie) {
         this.sortie = sortie;
     }
 
-    public Double getPu() {
+    public double getPu() {
         return pu;
     }
 
-    public void setPu(Double pu) {
+    public void setPu(double pu) {
         this.pu = pu;
     }
 
-    public Double getReste() {
+    public double getReste() {
         return reste;
     }
 
-    public void setReste(Double reste) {
+    public void setReste(double reste) {
         this.reste = reste;
     }
 

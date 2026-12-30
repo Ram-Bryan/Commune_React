@@ -1,21 +1,36 @@
 package stock;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "stock-engage-lignes", lecture = StockEngageFilleLib.class, exposee = false)
 public class StockEngageFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp
     private String idmvtstock;
+    @ApjChamp(lookup = "produits")
     private String idproduit;
+    @ApjChamp
     private String idventedetail;
+    @ApjChamp
     private String idtransfertdetail;
+    @ApjChamp
     private String mvtsrc;
+    @ApjChamp
     private String designation;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double entree;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double sortie;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double pu;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double reste;
 
     public StockEngageFille() throws Exception {

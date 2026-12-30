@@ -1,18 +1,29 @@
 package stock;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjRessource(nom = "historique-prix", lecture = HistoriquePrixLib.class)
 public class HistoriquePrix extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(tri = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(filtre = TypeFiltre.NOMBRE)
     private Double pv;
+    @ApjChamp(lookup = "produits", filtre = TypeFiltre.SELECT)
     private String idproduit;
+    @ApjChamp
     private String idfacturefournisseurfille;
+    @ApjChamp
     private String remarque;
+    @ApjChamp(filtre = TypeFiltre.SELECT)
     private Integer etat;
 
     public HistoriquePrix() {

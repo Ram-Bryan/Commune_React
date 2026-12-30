@@ -1,26 +1,35 @@
 package stock;
 
 import bean.ClassMAPTable;
-import api.annotation.ApjLookup;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
-@ApjLookup(nom = "magasins", recherche = "val",
-        libelles = {"val"}, valeur = "id")
+@ApjRessource(nom = "magasins", lecture = MagasinLib.class)
 public class Magasin extends ClassMAPTable {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 255, tri = true, filtre = TypeFiltre.TEXTE)
     private String val;
+    @ApjChamp(ecriture = true, longueurMax = 255)
     private String desce;
     private String idpoint;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "produits")
     private String idproduit;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "types-magasin", filtre = TypeFiltre.SELECT)
     private String idtypemagasin;
     private Integer etat;
-    private Double capacite;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private double capacite;
     private Double compteur;
+    @ApjChamp(ecriture = true, longueurMax = 50, lookup = "magasins")
     private String idmagasinmere;
     private String idligne;
-    private Integer actif;
+    @ApjChamp(ecriture = true, filtre = TypeFiltre.NOMBRE)
+    private int actif;
 
     public Magasin() {
         setNomTable("MAGASIN2");
@@ -113,11 +122,11 @@ public class Magasin extends ClassMAPTable {
         this.etat = etat;
     }
 
-    public Double getCapacite() {
+    public double getCapacite() {
         return capacite;
     }
 
-    public void setCapacite(Double capacite) {
+    public void setCapacite(double capacite) {
         this.capacite = capacite;
     }
 
@@ -145,11 +154,11 @@ public class Magasin extends ClassMAPTable {
         this.idligne = idligne;
     }
 
-    public Integer getActif() {
+    public int getActif() {
         return actif;
     }
 
-    public void setActif(Integer actif) {
+    public void setActif(int actif) {
         this.actif = actif;
     }
 }
