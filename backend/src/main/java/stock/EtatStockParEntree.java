@@ -7,7 +7,7 @@ import api.registre.TypeFiltre;
 
 import java.sql.Date;
 
-@ApjRessource(nom = "etat-stock-par-entree")
+@ApjRessource(nom = "etat-stock-par-entree", lectureSeule = true)
 public class EtatStockParEntree extends ClassMAPTable {
 
     @ApjChamp(tri = true)

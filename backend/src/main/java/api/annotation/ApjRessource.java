@@ -34,6 +34,13 @@ public @interface ApjRessource {
     boolean exposee() default true;
 
     /**
+     * {@code true} pour interdire les créations, modifications et suppressions
+     * génériques de la ressource. Les actions explicitement déclarées restent
+     * disponibles si elles ont un sens.
+     */
+    boolean lectureSeule() default false;
+
+    /**
      * Champs de lecture déclarés dans une classe du framework (par exemple
      * {@code etat} ou {@code iduser}) et qui ne peuvent pas être annotés ici.
      */

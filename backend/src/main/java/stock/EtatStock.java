@@ -5,7 +5,7 @@ import api.annotation.ApjChamp;
 import api.annotation.ApjRessource;
 import api.registre.TypeFiltre;
 
-@ApjRessource(nom = "etat-stock")
+@ApjRessource(nom = "etat-stock", lectureSeule = true)
 public class EtatStock extends ClassMAPTable {
 
     @ApjChamp(tri = true)

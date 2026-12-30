@@ -7,6 +7,6 @@ import api.annotation.ApjLookup;
 public class BonDeLivraisonClientLib extends BonDeLivraisonClient {
 
     public BonDeLivraisonClientLib() throws Exception {
-        setNomTable("AS_BONDELIVRAISON_CLIENT_CPL");
+        setNomTable("APJ_BL_CLIENT_CPL");
     }
 }

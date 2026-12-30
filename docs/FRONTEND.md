@@ -169,9 +169,9 @@ Règles importantes :
 | Élément | Règle backend |
 |---|---|
 | `capabilities.list`, `capabilities.read` | `true` si `exposee`, sinon `false`. |
-| `capabilities.create` | `exposee && estAutorise("insert", modele)`. |
-| `capabilities.update` | `exposee && estAutorise("update", modele)`. |
-| `capabilities.delete` | `exposee && estAutorise("delete", modele)`. |
+| `capabilities.create` | `exposee && !lectureSeule && estAutorise("insert", modele)`. |
+| `capabilities.update` | `exposee && !lectureSeule && estAutorise("update", modele)`. |
+| `capabilities.delete` | `exposee && !lectureSeule && estAutorise("delete", modele)`. |
 | Action `TypeAction.VALIDER` | Présente seulement si `exposee && estAutorise("validate", modele)`, `type: "valider"`. |
 | Action `TypeAction.ANNULER` | Présente seulement si `exposee && estAutorise("update", modele)`, `type: "annuler"`. |
 
@@ -186,6 +186,12 @@ l'affichage, le backend revérifie systématiquement.
 La suppression (`DELETE /api/v1/apj/{resource}/{id}`) n'est pas une
 `@ApjAction` : le frontend la déduit de `capabilities.delete` et de la
 surcharge éventuelle de la page.
+
+Une ressource annotée `@ApjRessource(lectureSeule = true)` n'accepte ni
+création, ni modification, ni suppression génériques : `POST`/`PUT`/`DELETE`
+renvoient `403` et les capacités `create`/`update`/`delete` valent `false`, même
+pour l'administrateur. Les actions explicitement déclarées (par exemple
+`valider`/`annuler` sur `stock-engage`) restent disponibles.
 
 ## 4. Fallback générique : une ressource sans surcharge
 

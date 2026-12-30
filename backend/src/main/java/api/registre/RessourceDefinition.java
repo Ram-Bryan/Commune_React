@@ -7,6 +7,7 @@ public final class RessourceDefinition {
     public final String classeModele;
     public final String classeLecture;
     public final boolean exposee;
+    public final boolean lectureSeule;
     public final String[] champsLecture;
     public final ChampEcriture[] champsEcriture;
     public final String[] champsTri;
@@ -19,14 +20,16 @@ public final class RessourceDefinition {
     public final ChampDefinition[] champs;
 
     public RessourceDefinition(String nom, String classeModele, String classeLecture,
-            boolean exposee, String[] champsLecture, ChampEcriture[] champsEcriture,
-            String[] champsTri, FiltreDefinition[] filtres, RelationLiee[] relations,
+            boolean exposee, boolean lectureSeule, String[] champsLecture,
+            ChampEcriture[] champsEcriture, String[] champsTri,
+            FiltreDefinition[] filtres, RelationLiee[] relations,
             String detailEnfant, String liaisonDetail, ActionRessource[] actions,
             ChampDefinition[] champs) {
         this.nom = nom;
         this.classeModele = classeModele;
         this.classeLecture = classeLecture;
         this.exposee = exposee;
+        this.lectureSeule = lectureSeule;
         this.champsLecture = champsLecture;
         this.champsEcriture = champsEcriture;
         this.champsTri = champsTri;

@@ -7,7 +7,8 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
-@ApjRessource(nom = "stock-engage-lignes", lecture = StockEngageFilleLib.class, exposee = false)
+@ApjRessource(nom = "stock-engage-lignes", lecture = StockEngageFilleLib.class,
+        exposee = false, lectureSeule = true)
 public class StockEngageFille extends ClassFille {
 
     @ApjChamp(tri = true)

@@ -3,7 +3,8 @@ package referentiel;
 import api.annotation.ApjRessource;
 
 @ApjRessource(nom = "categories", lecture = CategorieIngredientLib.class,
-        champsLectureSupplementaires = {"id", "val", "desce"})
+        champsLectureSupplementaires = {"id", "val", "desce"},
+        lectureSeule = true)
 public class CategorieIngredient extends TypeReference {
 
     private Integer estachat;

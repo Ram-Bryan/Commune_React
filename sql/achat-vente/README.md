@@ -26,7 +26,7 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
    livraisons client) ;
 3. l'import (`007` à `009`) et la vérification (`010`) ;
 4. les vues applicatives (`vues.sql`, qui inclut les 38 vues de lecture et les
-   41 vues `APJ_*` de l'API) ;
+   42 vues `APJ_*` de l'API) ;
 5. la vue et les agrégats `DASHBOARD_LIB` (`dashboardlib.sql`).
 
 Les évolutions additives sont versionnées dans `migrations/`, une migration par

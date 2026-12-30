@@ -705,7 +705,7 @@ public class UserEJBBean implements UserEJB {
         checkAuth("update", o);
         ClassMAPTable full = loadFull(o, c);
         if (full instanceof ClassEtat) {
-            ((ClassEtat) full).annuler(refUser(), c);
+            ((ClassEtat) full).annulerObject(refUser(), c);
         }
         return full;
     }

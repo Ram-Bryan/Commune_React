@@ -7,7 +7,7 @@ import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
-@ApjRessource(nom = "fournisseurs", lecture = FournisseurLib.class)
+@ApjRessource(nom = "fournisseurs", lecture = FournisseurLib.class, lectureSeule = true)
 public class Fournisseur extends ClassMAPTable {
 
     @ApjChamp(tri = true)

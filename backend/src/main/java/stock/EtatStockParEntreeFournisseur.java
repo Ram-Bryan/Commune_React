@@ -2,7 +2,7 @@ package stock;
 
 import api.annotation.ApjRessource;
 
-@ApjRessource(nom = "etat-stock-par-entree-fournisseur")
+@ApjRessource(nom = "etat-stock-par-entree-fournisseur", lectureSeule = true)
 public class EtatStockParEntreeFournisseur extends EtatStockParEntree {
 
     public EtatStockParEntreeFournisseur() {

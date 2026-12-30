@@ -26,7 +26,8 @@ import java.util.TreeSet;
 @ApjRessource(
         nom = "stock-engage",
         lecture = StockEngageLib.class,
-        champsLectureSupplementaires = {"etat"})
+        champsLectureSupplementaires = {"etat"},
+        lectureSeule = true)
 @ApjActions({
     @ApjAction(nom = "valider", type = TypeAction.VALIDER),
     @ApjAction(nom = "annuler", type = TypeAction.ANNULER)

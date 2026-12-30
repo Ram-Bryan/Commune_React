@@ -8,7 +8,7 @@ import api.registre.TypeFiltre;
 import java.sql.Connection;
 import java.sql.Date;
 
-@ApjRessource(nom = "clients", lecture = ClientLib.class)
+@ApjRessource(nom = "clients", lecture = ClientLib.class, lectureSeule = true)
 public class Client extends ClassMAPTable {
 
     @ApjChamp(tri = true)

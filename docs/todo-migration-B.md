@@ -78,7 +78,8 @@ Les scripts d'import manuel (SQL*Plus) sont dans le même dossier :
 - `010_verification.sql` : contrôles comptages AKOHO/COMMUNE, cohérence
   `PERSONNE`/`CLIENT`, contraintes/fonctions et positions des séquences ;
 - `vues.sql` : 38 vues applicatives de lecture (produits, achat, vente, stock,
-  référentiels et numérotation) simplifiées pour le MVP ;
+  référentiels et numérotation) simplifiées pour le MVP, plus 42 vues `APJ_*`
+  dédiées à l'API ;
 - `dashboardlib.sql` : `CREATE OR REPLACE VIEW DASHBOARD_LIB` étendue aux KPI
   actes + ventes + achats + stock.
 
@@ -468,10 +469,9 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
        `PERSONNE`), séquences recalées.
 3. [x] Créer les vues/lectures SQL simplifiées et étendre la vue `dashboard_lib`
        (agrégats KPI ventes/achats/stock). SQL applicatif de lecture, pas migration :
-       les 38 vues initiales de `vues.sql` et `dashboardlib.sql` sont testés dans
-       Oracle et intégrés à `run_all.sql` ; les vues de lecture APJ ajoutées ensuite
-       pour référentiels, produits, clients et fournisseurs sont à tester sur le schéma
-       actif. Le reste des lectures/KPI sera complété au fil du backend.
+       les 38 vues de lecture, les vues `APJ_*` et `dashboardlib.sql` sont intégrés à
+       `run_all.sql` et appliqués dans `COMMUNE` (rejouer `vues.sql` après l'ajout de
+       `APJ_BL_CLIENT_CPL`). Le reste des lectures/KPI sera complété au fil du backend.
 4. [x] Créer et aligner les modèles de persistance du §3.1 dans les paquets métiers
        frères (`referentiel`, `achat`, `vente`, `stock`; `commune` reste dédié à l'état
        civil) : champs SQL, clés primaires et relations maître-détail, sans dépendances
@@ -482,11 +482,12 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
     - [x] Consolider `MvtStock` (FIFO/LIFO/CUMP/LOT, `calculerCump`, mise à jour
            `AS_INGREDIENTS.RESTE`/`PU` via `PreparedStatement` pour contourner
            `bean.Champ.javaToSql`, `annulerObject` par mouvement inverse et
-           restauration de lot via `mvtsrc` hors `CUMP`). 16 tests unitaires passés
-           (`FIFO`, `LIFO`, `CUMP`, `LOT`, validation de lignes, inverses).
+           restauration de lot via `mvtsrc` hors `CUMP`). Les tests unitaires
+           annoncés ne sont pas présents dans le dépôt et restent à écrire à
+           l'étape 9.
     - [x] Vérifier sur Oracle les résultats sur un exemple calculé à la main
            (entrées, sorties, transfert, engagement et annulation).
-6. [ ] Annoter toutes les ressources APJ (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`,
+6. [x] Annoter toutes les ressources APJ (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`,
        `@ApjRelation`, `@ApjAction`), créer les classes `Lib`/`Cpl` et les lookups.
     - [x] Première tranche référentiels en lecture seule : catégories, modes de
            paiement, types d'achat/fournisseur/magasin/mouvement/stock et unités ;
@@ -509,9 +510,12 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            total, 28 lookups, aucun doublon ni lookup manquant).
     - [x] Appliquer les nouvelles vues `APJ_*` dans `COMMUNE`, puis vérifier
            `GET /api/v1/apj/metadata`, les listes, fiches et lookups APJ sur Oracle.
+           La lecture seule est portée par le drapeau explicite `lectureSeule` et
+           contrôlée par l'API (`POST`/`PUT`/`DELETE` refusés, capacités à `false`).
 7. [ ] Étendre `DashboardLib` (et sa vue/agrégats) pour les KPI ventes/achats/stock
        et brancher le dashboard backend.
-8. [ ] Vérifier le chargement du registre APJ et `GET /api/v1/apj/metadata`.
+8. [x] Vérifier le chargement du registre APJ et `GET /api/v1/apj/metadata`
+       (44 ressources exposées, 55 au total, 28 lookups).
 9. [ ] Écrire les tests API/métier : CRUD, validations, autorisations, workflows
        achat/vente, FIFO/LIFO/CUMP/LOT, annulations, reprise de données.
 10. [ ] Écrire les surcharges `*.meta.ts`, DTO, écrans dédiés (documents, dashboard),
@@ -522,10 +526,10 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
            réussis.
     - [ ] Recetter ce flux sur Oracle : valider une livraison et contrôler le
            `MVTSRC`, le mouvement généré et les quantités restantes. Liste, fiche,
-           ventes et lignes APJ vérifiées ; recette bloquée : l'application se
-           connecte à `COMMUNE`, où `MVTSRC` manque (la colonne existe dans
-           `PROJET`), et aucun lot positif n'est disponible pour les produits
-           non-CUMP.
+           ventes et lignes APJ vérifiées. Le schéma `COMMUNE` dispose maintenant
+           de `MVTSRC` (migration `V001`) et des vues `APJ_*` ; la recette
+           fonctionnelle complète reste à refaire (dont la présence de lots
+           positifs pour les produits non-CUMP).
 11. [ ] Recette sur base migrée : contrôles comptages/montants/stocks vs legacy, puis
         bascule.
 

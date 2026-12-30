@@ -315,11 +315,19 @@ public final class ApjRegistre {
         ActionRessource[] actions = actionsDe(modele);
         ChampDefinition[] champs = champsDe(modele, classeLecture, marque);
 
+        boolean lectureSeule = marque.lectureSeule();
+        if (lectureSeule && !champsEcriture.isEmpty()) {
+            throw new IllegalStateException(
+                    "La ressource APJ " + marque.nom()
+                            + " est déclarée en lecture seule mais expose des champs en écriture.");
+        }
+
         return new RessourceDefinition(
                 marque.nom(),
                 modele.getName(),
                 classeLecture.getName(),
                 marque.exposee(),
+                lectureSeule,
                 champsLecture.toArray(new String[champsLecture.size()]),
                 champsEcriture.toArray(new ChampEcriture[champsEcriture.size()]),
                 champsTri.toArray(new String[champsTri.size()]),

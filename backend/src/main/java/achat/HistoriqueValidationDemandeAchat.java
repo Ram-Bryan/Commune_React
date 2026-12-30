@@ -8,7 +8,7 @@ import api.registre.TypeFiltre;
 import java.sql.Connection;
 import java.sql.Date;
 
-@ApjRessource(nom = "historique-validations-dmd-achat", lecture = HistoriqueValidationDemandeAchatLib.class)
+@ApjRessource(nom = "historique-validations-dmd-achat", lecture = HistoriqueValidationDemandeAchatLib.class, lectureSeule = true)
 public class HistoriqueValidationDemandeAchat extends ClassMAPTable {
 
     @ApjChamp(tri = true)

@@ -50,6 +50,11 @@ public class ApiException extends Exception {
                 "L'utilisateur authentifié n'est pas autorisé à effectuer cette opération.", null);
     }
 
+    public static ApiException lectureSeule() {
+        return new ApiException(403, "Ressource en lecture seule",
+                "Cette ressource ne permet pas de création, modification ou suppression.", null);
+    }
+
     public static ApiException champInvalide(String champ, String message) {
         Map<String, List<String>> errors = new LinkedHashMap<String, List<String>>();
         errors.put(champ, Collections.singletonList(message));

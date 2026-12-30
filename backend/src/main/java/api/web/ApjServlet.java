@@ -43,6 +43,7 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Reader;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -911,6 +912,7 @@ public class ApjServlet extends HttpServlet {
     private void creer(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, RessourceDefinition resource,
             Contexte contexte) throws Exception {
+        verifierNonLectureSeule(resource);
         contexte.operation = Operation.CREATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modele = ApjRegistre.instancier(resource.classeModele);
@@ -957,6 +959,7 @@ public class ApjServlet extends HttpServlet {
     private void modifier(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, RessourceDefinition resource,
             String id, Contexte contexte) throws Exception {
+        verifierNonLectureSeule(resource);
         contexte.operation = Operation.MODIFICATION;
         JsonObject payload = lireCorps(req);
         ClassMAPTable modeleReference = ApjRegistre.instancier(resource.classeModele);
@@ -1000,6 +1003,7 @@ public class ApjServlet extends HttpServlet {
     private void supprimer(HttpServletResponse resp, UserEJBBean utilisateur,
             RessourceDefinition resource, String id, Contexte contexte)
             throws Exception {
+        verifierNonLectureSeule(resource);
         contexte.operation = Operation.SUPPRESSION;
         ApjRestService service = new ApjRestService(utilisateur);
         Connection connection = null;
@@ -1019,6 +1023,29 @@ public class ApjServlet extends HttpServlet {
             service.fermer(connection);
         }
         resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+    }
+
+    private static void verifierNonLectureSeule(RessourceDefinition resource)
+            throws ApiException {
+        if (resource.lectureSeule) {
+            throw ApiException.lectureSeule();
+        }
+    }
+
+    /**
+     * Vrai si le modèle redéfinit {@code annulerObject(String, Connection)}
+     * pour gérer lui-même l'annulation d'un objet validé (par exemple un
+     * mouvement de stock inverse). Un modèle qui hérite seulement de
+     * {@code ClassEtat.annulerObject} ne peut annuler que les brouillons.
+     */
+    private static boolean possedeAnnulationMetier(ClassMAPTable objet) {
+        try {
+            Method methode = objet.getClass().getMethod(
+                    "annulerObject", String.class, Connection.class);
+            return methode.getDeclaringClass() != ClassEtat.class;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     private void executerAction(HttpServletRequest req, HttpServletResponse resp,
@@ -1049,8 +1076,12 @@ public class ApjServlet extends HttpServlet {
                 }
             } else if (action.type == TypeAction.ANNULER) {
                 utilisateur.verifierAutorisation("update", existant);
-                if (!(existant instanceof ClassEtat)
-                        || ((ClassEtat) existant).getEtat() >= ConstanteEtat.getEtatValider()) {
+                if (!(existant instanceof ClassEtat)) {
+                    throw ApiException.champInvalide("etat",
+                            "Seul un objet à état peut être annulé.");
+                }
+                if (((ClassEtat) existant).getEtat() >= ConstanteEtat.getEtatValider()
+                        && !possedeAnnulationMetier(existant)) {
                     throw ApiException.champInvalide("etat",
                             "Un objet validé ne peut pas être annulé.");
                 }
@@ -1075,6 +1106,7 @@ public class ApjServlet extends HttpServlet {
     private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, RessourceDefinition resource,
             String id, Contexte contexte) throws Exception {
+        verifierNonLectureSeule(resource);
         JsonObject payload = lireCorps(req);
         validerPayloadDetails(payload);
         JsonObject parentJson = objetObligatoire(payload, "parent");
@@ -1632,11 +1664,14 @@ public class ApjServlet extends HttpServlet {
         capabilities.addProperty("list", resource.exposee);
         capabilities.addProperty("read", resource.exposee);
         capabilities.addProperty("create",
-                resource.exposee && utilisateur.estAutorise("insert", modele));
+                resource.exposee && !resource.lectureSeule
+                        && utilisateur.estAutorise("insert", modele));
         capabilities.addProperty("update",
-                resource.exposee && utilisateur.estAutorise("update", modele));
+                resource.exposee && !resource.lectureSeule
+                        && utilisateur.estAutorise("update", modele));
         capabilities.addProperty("delete",
-                resource.exposee && utilisateur.estAutorise("delete", modele));
+                resource.exposee && !resource.lectureSeule
+                        && utilisateur.estAutorise("delete", modele));
         json.add("capabilities", capabilities);
 
         JsonArray fields = new JsonArray();
