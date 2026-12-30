@@ -1,5 +1,9 @@
 package referentiel;
 
+import api.annotation.ApjRessource;
+
+@ApjRessource(nom = "categories", lecture = CategorieIngredientLib.class,
+        champsLectureSupplementaires = {"id", "val", "desce"})
 public class CategorieIngredient extends TypeReference {
 
     private Integer estachat;

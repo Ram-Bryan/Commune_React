@@ -1,5 +1,9 @@
 package referentiel;
 
+import api.annotation.ApjRessource;
+
+@ApjRessource(nom = "types-mvt-stock", lecture = TypeMvtStockLib.class,
+        champsLectureSupplementaires = {"id", "val", "desce"})
 public class TypeMvtStock extends TypeReference {
 
     public TypeMvtStock() {

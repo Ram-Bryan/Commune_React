@@ -1,5 +1,9 @@
 package referentiel;
 
+import api.annotation.ApjRessource;
+
+@ApjRessource(nom = "unites", lecture = UniteLib.class,
+        champsLectureSupplementaires = {"id", "val", "desce"})
 public class Unite extends TypeReference {
 
     private Integer actif;

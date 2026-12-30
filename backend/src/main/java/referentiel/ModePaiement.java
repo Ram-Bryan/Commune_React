@@ -1,5 +1,9 @@
 package referentiel;
 
+import api.annotation.ApjRessource;
+
+@ApjRessource(nom = "modes-paiement", lecture = ModePaiementLib.class,
+        champsLectureSupplementaires = {"id", "val", "desce"})
 public class ModePaiement extends TypeReference {
 
     public ModePaiement() {
