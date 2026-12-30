@@ -1,7 +1,7 @@
 package commune;
 
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjLookup;
+import api.annotation.ApjChamp;
+import api.annotation.ApjLookup;
 
 @ApjLookup(
         nom = "personnes",

@@ -3,11 +3,11 @@ package commune;
 import bean.CGenUtil;
 import bean.ClassMAPTable;
 import bean.ValidationException;
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjLookup;
-import commune.api.annotation.ApjRelation;
-import commune.api.annotation.ApjRessource;
-import commune.api.registre.TypeFiltre;
+import api.annotation.ApjChamp;
+import api.annotation.ApjLookup;
+import api.annotation.ApjRelation;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 

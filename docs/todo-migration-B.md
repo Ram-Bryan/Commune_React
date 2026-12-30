@@ -1,7 +1,8 @@
 # TODO Migration B — Achat / Vente / Stock (MVP)
 
 Plan de migration du legacy `docs/achat-vente` (schéma `AKOHO`, référence `sql/module.sql`)
-vers le backend Java/APJ de Commune (paquet racine `commune`) et les écrans Angular.
+vers le backend Java/APJ de Commune (modules Java `commune`, `referentiel`, `achat`,
+`vente` et `stock`) et les écrans Angular.
 
 Périmètre : **achat, vente, stock + KPI** de ces modules. Pas de comptabilité, caisse,
 prévision, avoirs, ristournes, fabrication, inventaire, maintenance, chatbot/OCR, etc.
@@ -229,11 +230,14 @@ expressions tordues des vues legacy.
 
 ---
 
-## 3. Backend Java (`backend/src/main/java/commune/`)
+## 3. Backend Java (`backend/src/main/java/`)
 
 ### 3.1 Modèles à migrer / créer
 
-Classes dans le paquet racine `commune` (le registre APJ ne scanne pas les sous-paquets).
+Les domaines métier sont des paquets frères : `commune` pour l'état civil,
+`referentiel` pour les référentiels et produits, `achat` pour les achats, `vente`
+pour les clients et ventes, et `stock` pour les mouvements et transferts. Le registre
+APJ découvre les modèles depuis la liste explicite de ces paquets.
 Nom de classe proposé ← source legacy → table :
 
 **Produit / référentiels**

@@ -18,7 +18,7 @@ Les points sont classés du plus important au moins important pour le MVP.
 > `.meta.ts`. Les ressources et lookups sont déclarés par annotations sur les
 > modèles (`@ApjRessource`, `@ApjChamp`, `@ApjLookup`, `@ApjRelation`,
 > `@ApjAction`) puis chargés par `ApjRegistre`, qui ne retient que les classes
-> annotées du paquet `commune`. Les anciens servlets/services, `apj.resources`,
+> annotées des paquets métiers déclarés. Les anciens servlets/services, `apj.resources`,
 > les routes `/api/v1/communes`, les anciennes pages Angular et le mock API ont
 > été supprimés ; les JSP historiques restent hors périmètre MVP (voir
 > `backend/TODO.md`). Les tests frontend passent et les smoke-tests backend ont
@@ -130,7 +130,7 @@ On perd l’avantage du framework Java/APJ : le modèle et `UserEJB` savent déj
 Un seul servlet générique a été créé :
 
 ```text
-backend/src/main/java/commune/api/web/ApjServlet.java
+backend/src/main/java/api/web/ApjServlet.java
 /api/v1/apj/*
 ```
 
@@ -142,11 +142,11 @@ Les classes de l'API sont réparties par responsabilité dans `commune/api/` :
 fichier.
 
 Le choix retenu est de déclarer la configuration dans les modèles eux-mêmes :
-`@ApjRessource` sur une classe du paquet `commune`, `@ApjChamp` sur chaque
+`@ApjRessource` sur une classe d'un paquet métier déclaré, `@ApjChamp` sur chaque
 champ lisible ou écrivable, `@ApjLookup` pour un lookup, `@ApjRelation` pour une
 relation de fiche et `@ApjAction` pour une action explicite. `ApjRegistre`
 scanne uniquement les classes annotées (`@ApjRessource` / `@ApjLookup`) du
-paquet `commune` pour construire ses définitions. Un champ non annoté est
+paquets métiers déclarés pour construire ses définitions. Un champ non annoté est
 ignoré : il n'est ni lu ni écrit. Il n'y a donc ni scan aveugle de toutes les
 classes/champs, ni propriété `apj.resources`. Les ressources (`communes`,
 `fokontany`, `logements`, `actes`) et les lookups effectivement découverts sont

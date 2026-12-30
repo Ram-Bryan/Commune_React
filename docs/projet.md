@@ -303,7 +303,7 @@ Au MVP, la table est vide, donc ce chemin ne fait rien, mais il doit exister.
   Colonnes facultatives : sans polygone valide, l'élément est affiché sans limite. Elles restent exclues du CRUD
   générique par annotation et des vues `_LIB`, mais `points` est accepté en écriture via le contrat explicite
   ci-dessous.
-- **Lecture serveur** : `commune.utils.GeoJsonService` lit ces CLOB avec des requêtes paramétrées fixes, sur la même
+- **Lecture serveur** : `api.geojson.GeoJsonService` lit ces CLOB avec des requêtes paramétrées fixes, sur la même
   connexion que l'opération en cours. Chaque réponse JSON de Commune, Fokontany ou Logement expose un champ
   `points` de la forme `[{ "longitude": ..., "latitude": ... }]` : listes, fiches, créations, modifications,
   actions et `save-with-details`. Pour Commune et Fokontany, seuls les anneaux extérieurs des `Polygon` et

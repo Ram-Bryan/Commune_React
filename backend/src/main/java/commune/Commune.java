@@ -2,10 +2,10 @@ package commune;
 
 import bean.ClassMAPTable;
 import bean.CGenUtil;
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjLookup;
-import commune.api.registre.TypeFiltre;
-import commune.api.annotation.ApjRessource;
+import api.annotation.ApjChamp;
+import api.annotation.ApjLookup;
+import api.registre.TypeFiltre;
+import api.annotation.ApjRessource;
 import java.sql.Connection;
 
 @ApjRessource(nom = "communes", lecture = CommuneLib.class)

@@ -12,8 +12,8 @@ dans la couche HTTP.
   endpoints.
 - Un seul `ApjServlet` expose `/api/v1/apj/*` : ressources, lookups,
   maître/détail et actions explicites. Il utilise `ApjRegistre`, qui découvre
-  uniquement les classes annotées `@ApjRessource` / `@ApjLookup` du paquet
-  `commune` et ne retient que les champs annotés `@ApjChamp`. Il n'y a pas de
+  uniquement les classes annotées `@ApjRessource` / `@ApjLookup` des paquets
+  métiers déclarés et ne retient que les champs annotés `@ApjChamp`. Il n'y a pas de
   scan aveugle de toutes les classes/champs ni de `apj.resources`.
 - `ApjRestService` relie les opérations APJ aux modèles et à `UserEJB` dans une
   transaction. `RequeteJson` lit et écrit les champs autorisés à partir des
@@ -148,16 +148,16 @@ travaillent avec les mêmes noms.
 
 ### À faire
 
-- [x] Créer `backend/src/main/java/commune/api/web/ApjServlet.java` (le reste
-  de l'API est réparti par responsabilité dans `commune/api/annotation/`,
-  `registre/`, `service/`, `auth/`, `json/`, `error/` et `web/`).
+- [x] Créer `backend/src/main/java/api/web/ApjServlet.java` (le reste
+  de l'API est réparti par responsabilité dans `api/annotation/`, `api/auth/`,
+  `api/error/`, `api/json/`, `api/registre/`, `api/service/` et `api/web/`).
 - [x] Déclarer `ApjServlet` dans `backend/src/main/webapp/WEB-INF/web.xml` :
   - [x] `servlet-name` ;
   - [x] `servlet-class` ;
   - [x] `url-pattern` = `/api/v1/apj/*`.
 - [x] Déclarer les ressources, modèles de lecture, filtres et champs autorisés
   par annotations (`@ApjRessource`, `@ApjChamp`, `@ApjRelation`, `@ApjLookup`,
-  `@ApjAction`) sur les classes du paquet `commune`.
+  `@ApjAction`) sur les classes des paquets métiers déclarés.
 - [x] Refuser les ressources qui ne sont pas dans ce registre.
 - [x] Garder le scan aveugle et le registre `*` hors de la cible : seules les
   classes annotées sont découvertes, et un champ non annoté est ignoré.
@@ -311,7 +311,8 @@ garde toujours le contrôle des actions autorisées.
   - [x] `controlerDelete` bloque bien une commune référencée en conditions
     réelles (`409` sur `COM001` et sur une commune temporaire contenant un
     fokontany).
-- [x] Supprimer `backend/src/main/java/commune/api/CommuneService.java`.
+- [x] Supprimer le prototype `CommuneService` (anciennement dans
+  `backend/src/main/java/commune/api/CommuneService.java`).
 - [x] Retirer `CommuneServlet` et ses entrées dans `web.xml`.
 - [x] Garder les formats et utilitaires utiles (`PageResult`, `ApiProblem`,
   conversion des erreurs).

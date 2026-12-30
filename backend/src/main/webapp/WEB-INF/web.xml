@@ -6,7 +6,7 @@
 
     <filter>
         <filter-name>authentificationApiFiltre</filter-name>
-        <filter-class>commune.api.auth.AuthentificationFiltre</filter-class>
+        <filter-class>api.auth.AuthentificationFiltre</filter-class>
     </filter>
     <filter-mapping>
         <filter-name>authentificationApiFiltre</filter-name>
@@ -15,7 +15,7 @@
 
     <servlet>
         <servlet-name>authApiServlet</servlet-name>
-        <servlet-class>commune.api.auth.AuthServlet</servlet-class>
+        <servlet-class>api.auth.AuthServlet</servlet-class>
     </servlet>
     <servlet-mapping>
         <servlet-name>authApiServlet</servlet-name>
@@ -24,7 +24,7 @@
 
     <servlet>
         <servlet-name>apjApiServlet</servlet-name>
-        <servlet-class>commune.api.web.ApjServlet</servlet-class>
+        <servlet-class>api.web.ApjServlet</servlet-class>
     </servlet>
     <servlet-mapping>
         <servlet-name>apjApiServlet</servlet-name>

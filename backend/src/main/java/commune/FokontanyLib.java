@@ -1,6 +1,6 @@
 package commune;
 
-import commune.api.annotation.ApjChamp;
+import api.annotation.ApjChamp;
 
 public class FokontanyLib extends Fokontany {
     @ApjChamp

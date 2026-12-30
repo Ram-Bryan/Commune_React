@@ -317,15 +317,16 @@ séquence passée à `preparePk`. Le préfixe (`ANI`) et la fonction
 ### 6.2. Backend Java : `commune/Animal.java`
 
 Créer `backend/src/main/java/commune/Animal.java`. Le fichier doit être dans
-le paquet `commune` **direct** (le registre ne scanne pas les sous-paquets) :
+les paquets métiers déclarés (`commune`, `referentiel`, `achat`, `vente`,
+`stock`) :
 
 ```java
 package commune;
 
 import bean.ClassMAPTable;
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjRessource;
-import commune.api.registre.TypeFiltre;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
@@ -598,9 +599,9 @@ package commune;
 
 import bean.ClassMAPTable;
 import bean.ValidationException;
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjRessource;
-import commune.api.registre.TypeFiltre;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 

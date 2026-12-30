@@ -105,7 +105,7 @@ backend/
 ├── build.xml / build.sh
 ├── lib/                       # jars locaux (non versionnés)
 └── src/
-    ├── main/java/             # commune.*, user.*, commune.api (API REST APJ)
+    ├── main/java/             # modules métier + api/ (infrastructure REST APJ)
     ├── main/resources/        # apj.properties
     └── main/webapp/           # WEB-INF/web.xml
 frontend/

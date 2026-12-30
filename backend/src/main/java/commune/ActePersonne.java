@@ -4,8 +4,8 @@ import bean.CGenUtil;
 import bean.ClassFille;
 import bean.ClassMere;
 import bean.ValidationException;
-import commune.api.annotation.ApjChamp;
-import commune.api.annotation.ApjRessource;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
 import java.sql.Connection;
 
 @ApjRessource(nom = "acte-personne", exposee = false)

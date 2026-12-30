@@ -1,7 +1,7 @@
 package commune;
 
-import commune.api.annotation.ApjChamp;
-import commune.api.registre.TypeFiltre;
+import api.annotation.ApjChamp;
+import api.registre.TypeFiltre;
 
 public class LogementLib extends Logement {
     @ApjChamp

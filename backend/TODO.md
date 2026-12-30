@@ -26,13 +26,14 @@ modèles et la façade APJ.
 
 ## Règle d'architecture REST/APJ
 
-- L'API est organisée par responsabilité dans `backend/src/main/java/commune/api/`
+- L'API est organisée par responsabilité dans `backend/src/main/java/api/`
   (`annotation/`, `registre/`, `service/`, `web/`, `auth/`, `json/`, `error/`),
   sans classes imbriquées.
 - `ApjServlet` gère HTTP, JSON et la traduction des erreurs ; il ne porte pas
   les règles métier.
 - `ApjRegistre` construit les définitions à partir des seules classes annotées
-  du paquet `commune` (`@ApjRessource`, `@ApjLookup`) et des seuls champs
+  des paquets métiers déclarés (`commune`, `referentiel`, `achat`, `vente`,
+  `stock`; `@ApjRessource`, `@ApjLookup`) et des seuls champs
   annotés `@ApjChamp` ; un champ non annoté est ignoré. Les relations et
   actions sont portées par `@ApjRelation` et `@ApjAction`. Aucune classe,
   table, colonne, action ou requête SQL n'est acceptée depuis le navigateur.

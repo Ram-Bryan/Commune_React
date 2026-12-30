@@ -1,12 +1,13 @@
 # Annotations APJ — guide pratique
 
-L'API REST du backend est **générique** : elle lit les annotations des classes
-du paquet `commune` au démarrage, puis expose uniquement ce qui est déclaré.
+L'API REST du backend est **générique** : elle lit au démarrage les annotations
+des classes des paquets métiers déclarés (`commune`, `referentiel`, `achat`,
+`vente`, `stock`), puis expose uniquement ce qui est déclaré.
 Le navigateur ne fournit jamais de nom de classe, de table, de colonne SQL ou
 d'action libre : il demande une ressource, un champ ou une action déclarés par
 annotation.
 
-Les annotations sont dans `commune.api.annotation` :
+Les annotations sont dans `api.annotation` :
 
 | Annotation | Cible | Rôle |
 |---|---|---|
@@ -16,7 +17,7 @@ Les annotations sont dans `commune.api.annotation` :
 | `@ApjRelation` | une classe | Ajoute une liste d'objets liés au JSON d'une fiche. |
 | `@ApjAction` / `@ApjActions` | une classe | Déclare une action métier appelable en `POST`. |
 
-Les énumérations utiles sont dans `commune.api.registre` :
+Les énumérations utiles sont dans `api.registre` :
 `TypeFiltre` et `TypeAction`.
 
 ## Règle de base : rien n'est exposé par défaut
@@ -27,8 +28,8 @@ Les énumérations utiles sont dans `commune.api.registre` :
   filtrable, ni triable.
 - Les noms de ressources, lookups, actions et champs sont ceux déclarés dans le
   code. Le client ne peut pas en inventer.
-- Les classes exposées doivent être dans le paquet `commune` (pas dans un
-  sous-paquet) et étendre `ClassMAPTable`.
+- Les classes exposées doivent être directement dans l'un des paquets métiers
+  déclarés et étendre `ClassMAPTable`.
 
 ## Déclarer une ressource
 
