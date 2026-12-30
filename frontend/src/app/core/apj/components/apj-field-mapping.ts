@@ -67,13 +67,21 @@ export function colonnesAffichage<T extends object>(
 
 export function liensAffichage<T extends object>(
   liens: readonly Lien<T>[] = [],
-): { label: string; href: (row: T) => string }[] {
+): { label: string; href: (row: T) => string; visibleSi?: Lien<T>['visibleSi'] }[] {
   return liens.map((lien) => {
     if (typeof lien.href === 'string') {
       const href = lien.href;
-      return { label: lien.label, href: () => href };
+      return {
+        label: lien.label,
+        href: () => href,
+        ...(lien.visibleSi ? { visibleSi: lien.visibleSi } : {}),
+      };
     }
-    return { label: lien.label, href: lien.href };
+    return {
+      label: lien.label,
+      href: lien.href,
+      ...(lien.visibleSi ? { visibleSi: lien.visibleSi } : {}),
+    };
   });
 }
 

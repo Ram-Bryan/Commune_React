@@ -15,7 +15,7 @@ import { ApiProblem } from '../../api/api.models';
 import { RouterLink } from '@angular/router';
 import { ApjFicheComponent } from '../../affichage/apj-fiche.component';
 import { FicheAffichage } from '../../affichage/affichage.models';
-import { ActionMeta, PageConsulte, ResourceMeta } from '../models';
+import { ActionMeta, PageConsulte, ResourceMeta, conditionRespectee } from '../models';
 import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { actionsSelonCapacites, ficheAffichage, valeurAffichageChamp } from './apj-field-mapping';
 import { ApjActionBarComponent } from './apj-action-bar.component';
@@ -32,7 +32,7 @@ import { ApjMapComponent, MapPoint, MapPolygon } from '../../../features/carte/a
     @if (state.value(); as row) {
       <header class="heading">
         <h1>{{ titre(row) }}</h1>
-        @if (resource.capabilities?.update === true && page.editHref) {
+        @if (resource.capabilities?.update === true && page.editHref && estModifiable(row)) {
           <a [routerLink]="hrefModification(row)">Modifier</a>
         }
       </header>
@@ -334,6 +334,13 @@ export class ApjPageConsulteComponent<T extends object> implements OnChanges, On
 
   champs(row: T) {
     return ficheAffichage(this.resource, row, this.page.fields);
+  }
+
+  estModifiable(row: T): boolean {
+    return conditionRespectee(
+      this.page.modifiableSi,
+      row as unknown as Readonly<Record<string, unknown>>,
+    );
   }
 
   hrefModification(row: T): string {

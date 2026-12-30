@@ -25,7 +25,58 @@ export interface MenuGroup {
 export const MENU_GROUPES: readonly MenuGroupConfig[] = [
   {
     label: 'Ventes',
-    items: [{ resource: 'bons-livraison-client', label: 'Livraisons clients' }],
+    items: [
+      { resource: 'bons-commande-client', label: 'Bons de commande clients' },
+      { resource: 'ventes', label: 'Ventes' },
+      { resource: 'bons-livraison-client', label: 'Livraisons clients' },
+    ],
+  },
+  {
+    label: 'Achats',
+    items: [
+      { resource: 'demandes-achat', label: "Demandes d'achat" },
+      {
+        resource: 'bons-commande-fournisseur',
+        label: 'Bons de commande fournisseurs',
+      },
+      {
+        resource: 'bons-livraison-fournisseur',
+        label: 'Livraisons fournisseurs',
+      },
+      {
+        resource: 'factures-fournisseur',
+        label: 'Factures fournisseurs',
+      },
+    ],
+  },
+  {
+    label: 'Stock',
+    items: [
+      { resource: 'mvt-stock', label: 'Mouvements de stock' },
+      { resource: 'transferts-stock', label: 'Transferts de stock' },
+      { resource: 'stock-engage', label: 'Stock engagé' },
+      { resource: 'etat-stock', label: 'État du stock' },
+      {
+        resource: 'etat-stock-engage',
+        label: 'État du stock engagé',
+      },
+      {
+        resource: 'etat-stock-avec-engagement',
+        label: 'Stock avec engagement',
+      },
+      {
+        resource: 'etat-stock-par-entree',
+        label: 'Stock par entrée',
+      },
+      {
+        resource: 'etat-stock-par-entree-fournisseur',
+        label: 'Stock par entrée (fournisseur)',
+      },
+      {
+        resource: 'etat-stock-par-entree-standard',
+        label: 'Stock par entrée (standard)',
+      },
+    ],
   },
   {
     label: 'Géographie',
@@ -54,6 +105,32 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
   {
     label: 'Référentiels',
     items: [
+      { resource: 'produits', label: 'Produits' },
+      { resource: 'clients', label: 'Clients' },
+      { resource: 'fournisseurs', label: 'Fournisseurs' },
+      { resource: 'magasins', label: 'Magasins' },
+      { resource: 'tarifs-produits', label: 'Tarifs produits' },
+      { resource: 'equivalences-vente', label: 'Équivalences de vente' },
+      { resource: 'historique-prix', label: 'Historique des prix' },
+      {
+        resource: 'historique-prix-produits',
+        label: 'Historique des prix produits',
+      },
+      {
+        resource: 'historique-validations-dmd-achat',
+        label: 'Historique des validations de demande d’achat',
+      },
+      { resource: 'unites', label: 'Unités' },
+      { resource: 'categories', label: 'Catégories' },
+      { resource: 'types-stock', label: 'Types de stock' },
+      {
+        resource: 'types-mvt-stock',
+        label: 'Types de mouvement de stock',
+      },
+      { resource: 'types-magasin', label: 'Types de magasin' },
+      { resource: 'types-fournisseur', label: 'Types de fournisseur' },
+      { resource: 'types-achat', label: "Types d'achat" },
+      { resource: 'modes-paiement', label: 'Modes de paiement' },
       { resource: 'sexes' },
       { resource: 'types-actes' },
       { resource: 'types-actes-champs' },

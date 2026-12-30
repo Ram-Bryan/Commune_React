@@ -451,16 +451,21 @@ function construirePages<T extends object>(
       criteres.push({ name: champ.name, order: ordreCritere++ });
     }
   }
+  const modifiableSi =
+    surcharge?.pages?.consulte?.modifiableSi ?? surcharge?.modifiableSi;
   const liens: Lien<T>[] = [
     {
       label: 'Consulter',
       href: (row) => `/apj/${enc(ressource.name)}/${enc(idDeLigne(row))}`,
     },
-    {
+  ];
+  if (ressource.capabilities.update === true) {
+    liens.push({
       label: 'Modifier',
       href: (row) => `/apj/${enc(ressource.name)}/${enc(idDeLigne(row))}/modifier`,
-    },
-  ];
+      ...(modifiableSi ? { visibleSi: modifiableSi } : {}),
+    });
+  }
   const rechercheGenerique: PageRecherche<T> = {
     title: resourceLabel,
     criteria: criteres,
@@ -482,6 +487,7 @@ function construirePages<T extends object>(
     actions,
     returnHref: `/apj/${enc(ressource.name)}`,
     editHref: (row) => `/apj/${enc(ressource.name)}/${enc(idDeLigne(row))}/modifier`,
+    ...(modifiableSi ? { modifiableSi } : {}),
   };
   const surchargeConsulte = surcharge?.pages?.consulte;
   let consulte: PageConsulte<T> = consulteGenerique;
@@ -492,6 +498,9 @@ function construirePages<T extends object>(
       ...reste,
       actions: construireActions<T>(ressource, surchargesActions),
     };
+    if (!consulte.modifiableSi && modifiableSi) {
+      consulte.modifiableSi = modifiableSi;
+    }
   }
 
   const formGenerique: PageInsert['form'] = {

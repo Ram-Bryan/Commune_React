@@ -77,20 +77,72 @@ import { DashboardService } from './dashboard.service';
           }
         </div>
       } @else if (donnees(); as resultat) {
-        <section class="kpis" aria-label="Totaux de la période">
-          <article class="kpi">
-            <span>Actes</span>
-            <strong>{{ nombre(resultat.totalActes) }}</strong>
-          </article>
-          <article class="kpi">
-            <span>Montant total</span>
-            <strong>{{ montant(resultat.totalMontant) }} Ar</strong>
-          </article>
-          <article class="kpi">
-            <span>Montant moyen par acte</span>
-            <strong>{{ montant(resultat.montantMoyen) }} Ar</strong>
-          </article>
-        </section>
+        <div class="dashboard-blocks">
+          <section class="dashboard-block" aria-labelledby="bloc-actes">
+            <h2 id="bloc-actes">Actes</h2>
+            <div class="kpis kpis-3">
+              <article class="kpi">
+                <span>Actes</span>
+                <strong>{{ nombre(resultat.totalActes) }}</strong>
+              </article>
+              <article class="kpi">
+                <span>Montant total</span>
+                <strong>{{ montant(resultat.totalMontant) }} Ar</strong>
+              </article>
+              <article class="kpi">
+                <span>Montant moyen par acte</span>
+                <strong>{{ montant(resultat.montantMoyen) }} Ar</strong>
+              </article>
+            </div>
+          </section>
+
+          <section class="dashboard-block" aria-labelledby="bloc-ventes">
+            <h2 id="bloc-ventes">Ventes</h2>
+            <div class="kpis kpis-2">
+              <article class="kpi">
+                <span>Nombre de ventes</span>
+                <strong>{{ nombre(resultat.nbVentes) }}</strong>
+              </article>
+              <article class="kpi">
+                <span>Montant des ventes</span>
+                <strong>{{ montant(resultat.totalVentes) }} Ar</strong>
+              </article>
+            </div>
+          </section>
+
+          <section class="dashboard-block" aria-labelledby="bloc-achats">
+            <h2 id="bloc-achats">Achats</h2>
+            <div class="kpis kpis-2">
+              <article class="kpi">
+                <span>Nombre d’achats</span>
+                <strong>{{ nombre(resultat.nbAchats) }}</strong>
+              </article>
+              <article class="kpi">
+                <span>Montant des achats</span>
+                <strong>{{ montant(resultat.totalAchats) }} Ar</strong>
+              </article>
+            </div>
+          </section>
+
+          <section class="dashboard-block" aria-labelledby="bloc-stock">
+            <h2 id="bloc-stock">
+              Stock <small class="hors-periode">hors période</small>
+            </h2>
+            <p class="stock-note">
+              Situation actuelle du stock, indépendante de la période sélectionnée.
+            </p>
+            <div class="kpis kpis-2">
+              <article class="kpi">
+                <span>Lignes de stock</span>
+                <strong>{{ nombre(resultat.nbLignesStock) }}</strong>
+              </article>
+              <article class="kpi">
+                <span>Valeur du stock</span>
+                <strong>{{ montant(resultat.valeurStock) }} Ar</strong>
+              </article>
+            </div>
+          </section>
+        </div>
 
         @if (resultat.totalActes === 0) {
           <p class="empty" role="status">
@@ -243,12 +295,36 @@ import { DashboardService } from './dashboard.service';
       .status, .empty { margin: 22px 0 0; color: var(--muted); }
       .error { margin-top: 20px; }
       .error p { margin: 8px 0 0; }
+      .dashboard-blocks {
+        display: grid;
+        gap: 24px;
+        margin-top: 24px;
+      }
+      .dashboard-block h2 {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .hors-periode {
+        color: var(--muted);
+        font-family: var(--font-family);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .stock-note {
+        margin: -4px 0 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
       .kpis {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 24px;
-        margin-top: 24px;
+        margin-top: 0;
       }
+      .kpis-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi {
         display: grid;
         gap: 12px;
@@ -331,7 +407,7 @@ import { DashboardService } from './dashboard.service';
         .page-card { padding: 16px; }
         .filters { align-items: stretch; flex-direction: column; }
         input, select, button { width: 100%; }
-        .kpis { grid-template-columns: 1fr; }
+        .kpis, .kpis-2 { grid-template-columns: 1fr; }
         .comparison-grid { grid-template-columns: 1fr; }
         .chart { gap: 6px; padding: 18px 10px 10px; }
         .chart-value, .chart-date { font-size: 9px; }

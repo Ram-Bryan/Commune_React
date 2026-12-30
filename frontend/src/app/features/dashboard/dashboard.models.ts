@@ -30,6 +30,12 @@ export interface DashboardResponse {
   totalActes: number;
   totalMontant: number;
   montantMoyen: number;
+  nbVentes: number;
+  totalVentes: number;
+  nbAchats: number;
+  totalAchats: number;
+  nbLignesStock: number;
+  valeurStock: number;
   parJour: readonly DashboardJourDto[];
   parType: readonly DashboardTypeDto[];
   parCommune: readonly DashboardCommuneDto[];

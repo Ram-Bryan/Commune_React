@@ -12,6 +12,14 @@ export function champVisible(
   );
 }
 
+/** Vrai si la condition est absente ou satisfaite par les valeurs fournies. */
+export function conditionRespectee(
+  condition: ConditionChamp | undefined,
+  valeurs: Readonly<Record<string, unknown>>,
+): boolean {
+  return condition === undefined || conditionChampVraie(condition, valeurs);
+}
+
 export function conditionChampVraie(
   condition: ConditionChamp,
   valeurs: Readonly<Record<string, unknown>>,

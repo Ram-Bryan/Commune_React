@@ -1,3 +1,5 @@
+import type { ConditionChamp } from '../apj/models';
+
 /** Configuration partagée des affichages APJ utilisés par le module Commune. */
 export type ChampType =
   | 'text'
@@ -57,6 +59,7 @@ export interface PageResult<T> {
 export interface LienAffichage<T> {
   label: string;
   href: (row: T) => string;
+  visibleSi?: ConditionChamp;
 }
 
 export interface FicheAffichage {

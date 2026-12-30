@@ -22,6 +22,7 @@ import {
   ContexteGeneration,
   PayloadMaitreDetail,
   ReponseMaitreDetail,
+  conditionRespectee,
 } from '../models';
 import { metaDuChamp } from './apj-field-mapping';
 import { ApjFormFieldComponent } from './apj-form-field.component';
@@ -72,6 +73,14 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         }
       </div>
     }
+    @if (verrouille()) {
+      <section class="page-card">
+        <p class="locked" role="alert">
+          Ce document a été validé ou annulé : il ne peut plus être modifié.
+        </p>
+        <button type="button" class="secondary" (click)="annuler.emit()">Retour</button>
+      </section>
+    } @else {
     <form [formGroup]="form" (ngSubmit)="enregistrer()">
       @if (afficherTitre) {
         <header class="heading">
@@ -163,6 +172,7 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         <button type="button" class="secondary" (click)="annuler.emit()">Annuler</button>
       </div>
     </form>
+    }
   `,
   styles: [
     `
@@ -300,7 +310,8 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         color: var(--ink);
       }
       .field-errors,
-      .error {
+      .error,
+      .locked {
         color: var(--danger);
       }
       @media (max-width: 760px) {
@@ -327,6 +338,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   @Output() parentChange = new EventEmitter<Record<string, unknown>>();
 
   readonly state = new ApjPageState<ReponseMaitreDetail>();
+  readonly verrouille = signal(false);
   readonly erreursGlobales = signal<readonly string[]>([]);
   readonly erreursStructurelles = signal<
     ReadonlyMap<ApjFormRecord, readonly string[]>
@@ -398,6 +410,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   ngOnChanges(): void {
     this.effacerErreursServeur();
     this.state.reinitialiser();
+    this.verrouille.set(false);
     const premiereDefinition = this.resourceCourante === null;
     const resourceChanged = this.resourceCourante !== this.resource;
     const parentCourant = this.parentForm.getRawValue();
@@ -421,7 +434,10 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
         this.resources.obtenirMaitreDetail(this.resource, this.id).pipe(
           map(verifierReponseMaitreDetail),
         ),
-        (response) => this.initialiser(response, libellesParent, libellesDetails),
+        (response) => {
+          this.verrouille.set(this.estVerrouille(response.parent));
+          this.initialiser(response, libellesParent, libellesDetails);
+        },
       );
     } else {
       this.initialiser(
@@ -561,6 +577,7 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   enregistrer(): void {
+    if (this.verrouille()) return;
     this.effacerErreursServeur();
     this.state.effacerErreur();
     this.parentForm.markAllAsTouched();
@@ -576,6 +593,11 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
       (response) => this.sauvegarde.emit(response.parent),
       (problem) => this.appliquerErreursServeur(problem),
     );
+  }
+
+  private estVerrouille(parent: Readonly<Record<string, unknown>>): boolean {
+    const condition = this.resource.pages.consulte?.modifiableSi;
+    return !conditionRespectee(condition, parent);
   }
 
   private effacerErreursServeur(): void {

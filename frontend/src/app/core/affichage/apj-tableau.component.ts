@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ColonneAffichage, LienAffichage, PageResult } from './affichage.models';
-import { ActionMeta } from '../apj/models';
+import { ActionMeta, conditionChampVraie } from '../apj/models';
 import { ApjActionBarComponent } from '../apj/components/apj-action-bar.component';
 
 @Component({
@@ -63,7 +63,7 @@ import { ApjActionBarComponent } from '../apj/components/apj-action-bar.componen
               }
               @if (liens.length || actions.length) {
                 <td class="actions">
-                  @for (lien of liens; track lien.label) {
+                  @for (lien of liensVisibles(ligne); track lien.label) {
                     <a [routerLink]="lien.href(ligne)">{{ lien.label }}</a>
                   }
                   <apj-action-bar
@@ -269,6 +269,14 @@ export class ApjTableauComponent<T extends object> {
 
   String(value: unknown): string {
     return String(value);
+  }
+
+  liensVisibles(ligne: T): readonly LienAffichage<T>[] {
+    if (!this.liens.some((lien) => lien.visibleSi)) return this.liens;
+    const valeurs = ligne as unknown as Readonly<Record<string, unknown>>;
+    return this.liens.filter(
+      (lien) => !lien.visibleSi || conditionChampVraie(lien.visibleSi, valeurs),
+    );
   }
 
   cleDeTexte(ligne: T): string {

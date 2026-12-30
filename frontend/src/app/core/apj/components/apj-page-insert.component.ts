@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild
 import { Subscription, catchError, of } from 'rxjs';
 import { ApiProblem } from '../../api/api.models';
 import { apiProblemMessage } from '../../api/api-error';
-import { ChampMeta, ChampVue, ResourceMeta } from '../models';
+import { ChampMeta, ChampVue, ResourceMeta, conditionRespectee } from '../models';
 import { ApjMetaService, ApjPageState, ApjResourceService } from '../services';
 import { formulaireValeurs } from './apj-field-mapping';
 import { ApjFormulaireComponent } from './apj-formulaire.component';
@@ -32,6 +32,12 @@ const POINTS_VIDES: readonly MapPoint[] = [];
       </h1>
     </header>
     <section class="page-card">
+      @if (verrouille()) {
+        <p class="locked" role="alert">
+          Ce document a été validé ou annulé : il ne peut plus être modifié.
+        </p>
+        <button type="button" class="secondary" (click)="annuler.emit()">Retour</button>
+      } @else {
       <apj-formulaire
         #formulaire
         [resource]="resource"
@@ -81,6 +87,7 @@ const POINTS_VIDES: readonly MapPoint[] = [];
             cliquez sur un sommet pour le supprimer.
           </p>
         </section>
+      }
       }
     </section>
   `,
@@ -152,6 +159,10 @@ const POINTS_VIDES: readonly MapPoint[] = [];
       .error {
         color: var(--danger);
       }
+      .locked {
+        margin: 0 0 14px;
+        color: var(--danger);
+      }
     `,
   ],
 })
@@ -163,6 +174,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   @ViewChild('formulaire') formulaire?: ApjFormulaireComponent<T>;
 
   readonly state = new ApjPageState<T>();
+  readonly verrouille = signal(false);
   readonly polygonesContexte = signal<readonly MapPolygon[]>([]);
   private valeursFormulaire: Record<string, unknown> = {};
   private champsMemo: readonly ChampVue[] | null = null;
@@ -266,6 +278,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   ngOnChanges(): void {
     this.state.reinitialiser();
     this.valeursFormulaire = {};
+    this.verrouille.set(false);
     this.annulerReferences();
     if (this.editeurPolygone && !this.champParentGeo()) {
       this.chargerToutesLesReferences();
@@ -275,6 +288,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
         this.resources.obtenir(this.resource, this.id),
         (row) => {
           this.valeursFormulaire = formulaireValeurs(row, this.champs);
+          this.verrouille.set(this.estVerrouille(row));
           this.actualiserReference();
         },
       );
@@ -287,6 +301,7 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
   }
 
   enregistrer(values: Record<string, unknown>): void {
+    if (this.verrouille()) return;
     this.valeursFormulaire = { ...values };
     const request = this.id
       ? this.resources.modifier(this.resource, this.id, values)
@@ -295,6 +310,14 @@ export class ApjPageInsertComponent<T extends object> implements OnChanges, OnDe
       this.valeursFormulaire = formulaireValeurs(result, this.champs);
       this.sauvegarde.emit(result);
     });
+  }
+
+  private estVerrouille(row: object): boolean {
+    const condition = this.resource.pages.consulte?.modifiableSi;
+    return !conditionRespectee(
+      condition,
+      row as unknown as Readonly<Record<string, unknown>>,
+    );
   }
 
   messageErreur(problem: ApiProblem): string {

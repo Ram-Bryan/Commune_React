@@ -183,6 +183,7 @@ export interface Colonne<T extends object = Record<string, unknown>> {
 export interface Lien<T extends object = Record<string, unknown>> {
   label: string;
   href: string | ((row: T) => string);
+  visibleSi?: ConditionChamp;
 }
 
 export interface ActionMeta<T extends object = Record<string, unknown>> {
@@ -235,6 +236,8 @@ export interface PageConsulte<T extends object = Record<string, unknown>> {
   actions?: readonly ActionMeta<T>[];
   returnHref?: string;
   editHref?: string | ((row: T) => string);
+  /** Condition qui autorise la modification d'une ligne (documents validés verrouillés). */
+  modifiableSi?: ConditionChamp;
 }
 
 export interface PageConsulteSurcharge<T extends object = Record<string, unknown>>
@@ -276,6 +279,8 @@ export interface PageInsertMultiple {
 export interface ResourceSurcharge<T extends object = Record<string, unknown>> {
   name: string;
   label?: string;
+  /** Condition d'éligibilité à la modification, appliquée par défaut à la fiche. */
+  modifiableSi?: ConditionChamp;
   fields?: readonly ChampSurcharge[];
   masterDetail?: {
     minRows?: number;

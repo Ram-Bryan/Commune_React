@@ -16,6 +16,12 @@ const resultatDashboard: DashboardResponse = {
   totalActes: 3,
   totalMontant: 15000,
   montantMoyen: 5000,
+  nbVentes: 4,
+  totalVentes: 80000,
+  nbAchats: 2,
+  totalAchats: 45000,
+  nbLignesStock: 12,
+  valeurStock: 230000,
   parJour: [{ jour: '2026-12-10', nb: 3, montant: 15000 }],
   parType: [{ idtypeacte: 'NAISSANCE', libelle: 'Naissance', nb: 3, montant: 15000 }],
   parCommune: [{
@@ -118,6 +124,14 @@ describe('DashboardPageComponent', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('15 000 Ar');
+    expect(text).toContain('80 000 Ar');
+    expect(text).toContain('45 000 Ar');
+    expect(text).toContain('230 000 Ar');
+    expect(text).toContain('Nombre de ventes');
+    expect(text).toContain('Nombre d’achats');
+    expect(text).toContain('Lignes de stock');
+    expect(text).toContain('Valeur du stock');
+    expect(text).toContain('hors période');
     expect(text).toContain('Recettes par jour');
     expect(text).toContain('Recettes par type d’acte');
     expect(text).toContain('Classement des communes');

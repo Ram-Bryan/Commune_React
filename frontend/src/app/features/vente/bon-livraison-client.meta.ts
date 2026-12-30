@@ -1,8 +1,17 @@
 import { ResourceSurcharge } from '../../core/apj/models';
+import {
+  ETAT_CREE_CONDITION,
+  actionsDocument,
+  champEtat,
+  formaterDate,
+  formaterNombre,
+  valeursEtat,
+} from '../achat-vente/commun';
 
 export const bonLivraisonClientSurcharge: ResourceSurcharge = {
   name: 'bons-livraison-client',
   label: 'Bon de livraison client',
+  modifiableSi: ETAT_CREE_CONDITION,
   masterDetail: { minRows: 1 },
   fields: [
     { name: 'id', label: 'Identifiant' },
@@ -16,53 +25,60 @@ export const bonLivraisonClientSurcharge: ResourceSurcharge = {
         copyValues: { magasin: 'idmagasin', idclient: 'idclient' },
       },
     },
-    { name: 'daty', label: 'Date de livraison' },
+    { name: 'daty', label: 'Date de livraison', format: formaterDate },
     {
       name: 'magasin',
       label: 'Magasin',
       helpText: 'Repris automatiquement de la vente.',
     },
     { name: 'idclient', label: 'Client' },
-    { name: 'remarque', label: 'Remarque' },
-    { name: 'etat', label: 'État' },
+    { name: 'description', label: 'Description' },
+    { name: 'vehicule', label: 'Véhicule' },
+    { name: 'chauffeur', label: 'Chauffeur' },
+    { name: 'remarque', label: 'Remarque', type: 'textarea' },
+    champEtat,
   ],
   pages: {
     recherche: {
       title: 'Livraisons clients',
-      criteria: [{ name: 'idvente' }, { name: 'daty' }, { name: 'magasin' }],
+      criteria: [{ name: 'daty', order: 1 }],
       columns: [
         { key: 'id', label: 'Bon', sortable: true },
-        { key: 'daty', label: 'Date', sortable: true },
-        { key: 'idvente', label: 'Vente', sortable: true },
+        {
+          key: 'daty',
+          label: 'Date',
+          format: (row) => formaterDate(row['daty']) ?? '—',
+        },
+        { key: 'idvente', label: 'Vente' },
         { key: 'magasin', label: 'Magasin' },
-        { key: 'etat', label: 'État' },
+        { key: 'etat', label: 'État', format: (row) => valeursEtat(row) ?? '—' },
       ],
       createHref: '/apj/bons-livraison-client/nouvelle',
       createLabel: 'Créer une livraison',
     },
     consulte: {
-      title: (livraison) => `Bon de livraison ${livraison['id'] ?? ''}`,
+      title: (livraison) => `Bon de livraison ${livraison['id'] ?? ''}`.trim(),
       fields: [
         { name: 'id', order: 1 },
         { name: 'idvente', label: 'Vente', order: 2 },
         { name: 'daty', label: 'Date de livraison', order: 3 },
         { name: 'magasin', label: 'Magasin', order: 4 },
         { name: 'idclient', label: 'Client', order: 5 },
-        { name: 'remarque', order: 6 },
-        { name: 'etat', label: 'État', order: 7 },
+        { name: 'description', order: 6 },
+        { name: 'vehicule', order: 7 },
+        { name: 'chauffeur', order: 8 },
+        { name: 'remarque', order: 9 },
+        { name: 'etat', label: 'État', order: 10 },
       ],
       returnHref: '/apj/bons-livraison-client',
-      editHref: (livraison) =>
-        `/apj/bons-livraison-client/${encodeURIComponent(String(livraison['id']))}/modifier`,
-      actions: [
-        {
-          name: 'valider',
-          label: 'Valider la livraison',
-          method: 'POST',
-          confirmation: 'Valider cette livraison et sortir le stock ?',
-          visibleSi: { champ: 'etat', operateur: 'egal', valeur: 1 },
-        },
-      ],
+      actions: actionsDocument({
+        annulationMetier: true,
+        libelleValider: 'Valider la livraison',
+        libelleAnnuler: 'Annuler la livraison',
+        confirmationValider: 'Valider cette livraison et sortir le stock ?',
+        confirmationAnnuler: 'Annuler cette livraison et son mouvement de stock ?',
+        confirmationSupprimer: 'Supprimer définitivement cette livraison ?',
+      }),
     },
     insertMultiple: {
       title: 'Nouvelle livraison client',
@@ -75,7 +91,10 @@ export const bonLivraisonClientSurcharge: ResourceSurcharge = {
           { name: 'daty', order: 2 },
           { name: 'magasin', order: 3, readonly: true },
           { name: 'idclient', visible: false },
-          { name: 'remarque', order: 4 },
+          { name: 'description', order: 4 },
+          { name: 'vehicule', order: 5 },
+          { name: 'chauffeur', order: 6 },
+          { name: 'remarque', order: 7 },
         ],
       },
       detailFields: [
@@ -103,6 +122,7 @@ export const bonLivraisonClientLigneSurcharge: ResourceSurcharge = {
   label: 'Ligne de livraison',
   fields: [
     { name: 'id', label: 'Identifiant' },
+    { name: 'numbl', label: 'Bon de livraison' },
     {
       name: 'idventedetail',
       label: 'Article de la vente',
@@ -115,8 +135,13 @@ export const bonLivraisonClientLigneSurcharge: ResourceSurcharge = {
       },
     },
     {
+      name: 'produit',
+      label: 'Produit',
+    },
+    {
       name: 'quantite',
       label: 'Quantité à livrer',
+      format: formaterNombre,
       helpText: 'Préremplie avec le reste à livrer ; vous pouvez la réduire.',
       validations: [
         { type: 'min', valeur: 0.00001, message: 'La quantité doit être positive.' },
@@ -133,5 +158,7 @@ export const bonLivraisonClientLigneSurcharge: ResourceSurcharge = {
         contextFields: { idproduit: 'produit', idmagasin: 'magasin' },
       },
     },
+    { name: 'unite', label: 'Unité' },
+    { name: 'idbc_fille', label: 'Ligne de bon de commande client' },
   ],
 };
