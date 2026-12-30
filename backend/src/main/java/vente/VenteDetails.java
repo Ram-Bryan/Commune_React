@@ -1,9 +1,13 @@
 package vente;
 
 import bean.ClassFille;
+import api.annotation.ApjLookup;
 
 import java.sql.Connection;
 
+@ApjLookup(nom = "lignes-vente", recherche = "idproduit",
+        libelles = {"idproduit"}, valeur = "id",
+        contexte = {"idvente"}, valeurs = {"idproduit", "unite", "qte"})
 public class VenteDetails extends ClassFille {
 
     private String id;

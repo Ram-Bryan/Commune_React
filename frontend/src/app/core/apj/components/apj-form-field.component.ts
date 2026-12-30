@@ -19,6 +19,7 @@ import { ApjLookupComponent } from './apj-lookup.component';
             [placeholder]="champ.placeholder ?? lookupPlaceholder"
             [valeur]="valeur"
             [initialLabel]="libelleInitial"
+            [contextValues]="contextValues"
             [required]="obligatoire"
             [disabled]="vue.disabled ?? false"
             [readOnly]="vue.readonly ?? false"
@@ -66,6 +67,7 @@ export class ApjFormFieldComponent {
   @Input({ required: true }) vue!: ChampVue;
   @Input() valeur: unknown = null;
   @Input() valeurs: Readonly<Record<string, unknown>> = {};
+  @Input() contextValues: Readonly<Record<string, unknown>> = {};
   @Input() libelleInitial = '';
   @Input() obligatoire = false;
   @Input() erreurs: readonly string[] = [];

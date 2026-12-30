@@ -128,7 +128,8 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
                       [champ]="meta"
                       [vue]="champVue"
                       [valeur]="control(ligne, champVue.name)?.value ?? null"
-                      [valeurs]="ligne.getRawValue()"
+                      [valeurs]="valeursContexteDetail(ligne)"
+                      [contextValues]="valeursContexteDetail(ligne)"
                       [libelleInitial]="libelleInitial(ligne, champVue.name, meta.lookup?.initialLabelField)"
                       [obligatoire]="obligatoire(meta, champVue)"
                       [erreurs]="erreurs(ligne, champVue.name)"
@@ -486,12 +487,26 @@ export class ApjPageInsertMultipleComponent implements OnChanges, OnDestroy {
   }
 
   changerOption(form: ApjFormRecord, name: string, option: ApjLookupOption | null): void {
+    const lookup = this.metaForForm(form, name)?.lookup;
+    for (const [champ, source] of Object.entries(lookup?.copyValues ?? {})) {
+      if (!form.controls[champ]) {
+        throw new Error(`Champ de copie de lookup inconnu : ${champ}.`);
+      }
+      this.changer(form, champ, option?.values?.[source] ?? null);
+    }
     const libelles = this.libellesParForm.get(form);
     if (libelles) {
       if (option) libelles[name] = option.label;
       else delete libelles[name];
     }
     this.changer(form, name, option?.value ?? null);
+  }
+
+  valeursContexteDetail(ligne: ApjFormRecord): Record<string, unknown> {
+    return {
+      ...this.parentForm.getRawValue(),
+      ...ligne.getRawValue(),
+    };
   }
 
   changer(form: ApjFormRecord, name: string, value: unknown): void {

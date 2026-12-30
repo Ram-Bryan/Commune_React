@@ -1,6 +1,7 @@
 package stock;
 
 import bean.ClassMere;
+import api.annotation.ApjLookup;
 import referentiel.Produit;
 
 import java.math.BigDecimal;
@@ -19,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 
+@ApjLookup(nom = "lots-disponibles", recherche = "id",
+        libelles = {"id"}, valeur = "id")
 public class MvtStock extends ClassMere {
 
     private String id;
@@ -44,6 +47,17 @@ public class MvtStock extends ClassMere {
         private LotStock(String id, BigDecimal pu, BigDecimal reste) {
             this.id = id;
             this.pu = pu;
+            this.reste = reste;
+        }
+
+    }
+
+    public static final class LotDisponible {
+        public final String id;
+        public final BigDecimal reste;
+
+        private LotDisponible(String id, BigDecimal reste) {
+            this.id = id;
             this.reste = reste;
         }
     }
@@ -359,8 +373,14 @@ public class MvtStock extends ClassMere {
 
     private List<LotStock> lireLots(String idProduit, String idMagasin, String typeStock,
             Connection c) throws SQLException {
+        return lireLots(idProduit, idMagasin, typeStock, null, Integer.MAX_VALUE, c);
+    }
+
+    private List<LotStock> lireLots(String idProduit, String idMagasin, String typeStock,
+            String recherche, int limite, Connection c) throws SQLException {
         String sens = "LIFO".equals(typeStock) ? "DESC" : "ASC";
-        String sql = "SELECT f.ID, NVL(f.PU, 0) AS PU, "
+        StringBuilder sql = new StringBuilder("SELECT ID, PU, RESTE FROM ("
+                + "SELECT f.ID, NVL(f.PU, 0) AS PU, "
                 + "NVL(f.RESTE, f.ENTREE) + NVL(s.ENTREE, 0) - NVL(s.SORTIE, 0) AS RESTE "
                 + "FROM MVTSTOCKFILLE f "
                 + "JOIN MVTSTOCK m ON m.ID = f.IDMVTSTOCK "
@@ -372,13 +392,28 @@ public class MvtStock extends ClassMere {
                 + "ON s.MVTSRC = f.ID "
                 + "WHERE m.ETAT = 11 AND m.IDMAGASIN = ? AND f.IDPRODUIT = ? "
                 + "AND f.ENTREE > 0 AND (f.MVTSRC IS NULL OR f.IDTRANSFERTDETAIL IS NOT NULL) "
-                + "AND NVL(f.RESTE, f.ENTREE) + NVL(s.ENTREE, 0) - NVL(s.SORTIE, 0) > 0 "
-                + "ORDER BY m.DATY " + sens + ", m.ID " + sens + ", f.ID " + sens;
+                + "AND NVL(f.RESTE, f.ENTREE) + NVL(s.ENTREE, 0) - NVL(s.SORTIE, 0) > 0 ");
+        if (recherche != null && !recherche.trim().isEmpty()) {
+            sql.append("AND (UPPER(f.ID) LIKE ? ESCAPE '\\' "
+                    + "OR UPPER(m.DESIGNATION) LIKE ? ESCAPE '\\' "
+                    + "OR UPPER(f.DESIGNATION) LIKE ? ESCAPE '\\') ");
+        }
+        sql.append("ORDER BY m.DATY ").append(sens)
+                .append(", m.ID ").append(sens)
+                .append(", f.ID ").append(sens).append(") WHERE ROWNUM <= ?");
         List<LotStock> lots = new ArrayList<LotStock>();
-        try (PreparedStatement statement = c.prepareStatement(sql)) {
+        try (PreparedStatement statement = c.prepareStatement(sql.toString())) {
             statement.setString(1, idMagasin);
             statement.setString(2, idMagasin);
             statement.setString(3, idProduit);
+            int index = 4;
+            if (recherche != null && !recherche.trim().isEmpty()) {
+                String terme = "%" + echapperLike(recherche.trim().toUpperCase(Locale.ROOT)) + "%";
+                statement.setString(index++, terme);
+                statement.setString(index++, terme);
+                statement.setString(index++, terme);
+            }
+            statement.setInt(index, limite);
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     BigDecimal reste = valeur(result.getBigDecimal("RESTE"));
@@ -390,6 +425,28 @@ public class MvtStock extends ClassMere {
             }
         }
         return lots;
+    }
+
+    public static List<LotDisponible> rechercherLotsDisponibles(String idProduit,
+            String idMagasin, String recherche, int limite, Connection c) throws Exception {
+        if (idProduit == null || idProduit.trim().isEmpty()
+                || idMagasin == null || idMagasin.trim().isEmpty()
+                || limite < 1 || limite > 100) {
+            throw new IllegalArgumentException("Produit, magasin et limite valides obligatoires.");
+        }
+        MvtStock moteur = new MvtStock();
+        List<LotStock> lots = moteur.lireLots(
+                idProduit.trim(), idMagasin.trim(), "FIFO", recherche, limite, c);
+        List<LotDisponible> resultat = new ArrayList<LotDisponible>();
+        for (int i = 0; i < lots.size(); i++) {
+            LotStock lot = lots.get(i);
+            resultat.add(new LotDisponible(lot.id, lot.reste));
+        }
+        return resultat;
+    }
+
+    private static String echapperLike(String valeur) {
+        return valeur.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private void allouerSortie(String utilisateur, Connection c, MvtStockFille ligne,

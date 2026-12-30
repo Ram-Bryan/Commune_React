@@ -619,17 +619,32 @@ public final class ApjRegistre {
                 throw new IllegalStateException(
                         "Lookup APJ mal déclaré pour " + type.getName() + ".");
             }
+            validerChampsLookup(type, marque.contexte(), marque.nom(), "contexte");
+            validerChampsLookup(type, marque.valeurs(), marque.nom(), "valeurs");
             LookupDefinition definition = new LookupDefinition(
                     marque.nom(),
                     type.getName(),
                     marque.recherche(),
                     marque.libelles(),
-                    marque.valeur());
+                    marque.valeur(),
+                    marque.contexte(),
+                    marque.valeurs());
             if (lookups.containsKey(definition.nom)) {
                 throw new IllegalStateException("Lookup APJ dupliqué : " + definition.nom);
             }
             lookups.put(definition.nom, definition);
         }
         return lookups;
+    }
+
+    private static void validerChampsLookup(Class<?> type, String[] champs,
+            String lookup, String groupe) {
+        for (int i = 0; i < champs.length; i++) {
+            String champ = champs[i];
+            if (champ == null || champ.trim().isEmpty() || !existeChamp(type, champ)) {
+                throw new IllegalStateException(
+                        "Champ " + groupe + " introuvable pour le lookup " + lookup + ".");
+            }
+        }
     }
 }

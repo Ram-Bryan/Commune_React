@@ -24,6 +24,10 @@ export interface MenuGroup {
 /** Groupes métier du menu latéral, dans l'ordre d'affichage. */
 export const MENU_GROUPES: readonly MenuGroupConfig[] = [
   {
+    label: 'Ventes',
+    items: [{ resource: 'bons-livraison-client', label: 'Livraisons clients' }],
+  },
+  {
     label: 'Géographie',
     items: [
       { label: 'Carte géographique', href: '/carte' },

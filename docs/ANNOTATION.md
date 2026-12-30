@@ -213,6 +213,8 @@ public class Commune extends ClassMAPTable {
 | `recherche` | oui | — | Champ sur lequel porte le paramètre `q`. |
 | `libelles` | oui | — | Champs utilisés pour construire le libellé affiché. |
 | `valeur` | non | `"id"` | Champ renvoyé comme valeur sélectionnée. |
+| `contexte` | non | `{}` | Noms des paramètres de contexte acceptés par le lookup ; chacun doit correspondre à un champ du modèle. |
+| `valeurs` | non | `{}` | Champs du modèle autorisés dans `values` des options JSON. |
 
 Un lookup n'a pas besoin de `@ApjRessource`. On peut le placer sur une classe de
 lecture pour chercher un champ calculé, comme `PersonneLib` avec
@@ -228,6 +230,12 @@ public class PersonneLib extends Personne {
 
 Le libellé utilise le premier champ de `libelles` s'il est renseigné ; sinon il
 assemble les champs suivants dans l'ordre.
+
+Le contexte permet de filtrer des recherches dépendantes, et `valeurs` limite
+les champs supplémentaires renvoyés avec chaque option. Le frontend peut
+transmettre ces paramètres via `contextFields` et recopier les valeurs choisies
+via `copyValues` ; ces données de présentation ne remplacent pas les validations
+métier côté serveur.
 
 Les références `@ApjChamp(lookup = "...")` sont contrôlées au démarrage : un
 lookup inconnu fait échouer le chargement du registre avec un message explicite.

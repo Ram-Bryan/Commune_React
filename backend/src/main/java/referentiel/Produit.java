@@ -1,10 +1,13 @@
 package referentiel;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjLookup;
 
 import java.sql.Connection;
 import java.sql.Date;
 
+@ApjLookup(nom = "produits", recherche = "libelle",
+        libelles = {"libelle"}, valeur = "id")
 public class Produit extends ClassMAPTable {
 
     private String id;

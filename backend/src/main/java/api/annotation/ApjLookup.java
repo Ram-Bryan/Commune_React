@@ -19,4 +19,8 @@ public @interface ApjLookup {
     String[] libelles();
 
     String valeur() default "id";
+
+    String[] contexte() default {};
+
+    String[] valeurs() default {};
 }

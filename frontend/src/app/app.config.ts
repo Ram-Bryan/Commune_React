@@ -18,6 +18,10 @@ import { sexeSurcharge } from './features/commune/sexe.meta';
 import { typeActeChampSurcharge } from './features/commune/type-acte-champ.meta';
 import { typeActeNecessaireSurcharge } from './features/commune/type-acte-necessaire.meta';
 import { typeActeSurcharge } from './features/commune/type-acte.meta';
+import {
+  bonLivraisonClientLigneSurcharge,
+  bonLivraisonClientSurcharge,
+} from './features/vente/bon-livraison-client.meta';
 
 /**
  * Surcharges de présentation des ressources.
@@ -37,6 +41,8 @@ export const APJ_RESOURCES = [
   typeActeSurcharge,
   typeActeChampSurcharge,
   typeActeNecessaireSurcharge,
+  bonLivraisonClientSurcharge,
+  bonLivraisonClientLigneSurcharge,
 ] as const;
 
 export const appConfig: ApplicationConfig = {

@@ -31,6 +31,8 @@ import api.registre.TypeAction;
 import api.registre.TypeFiltre;
 import api.service.ApjRestService;
 import api.service.PageResult;
+import referentiel.Produit;
+import stock.MvtStock;
 import user.AuthException;
 import user.ErreurLigneDetail;
 import user.UserEJBBean;
@@ -47,6 +49,8 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -348,13 +352,8 @@ public class ApjServlet extends HttpServlet {
             JsonObject resultat;
             try {
                 connection = service.ouvrir();
-                ClassMAPTable filtre = ApjRegistre.instancier(definition.classeModele);
-                filtre.setValChamp(definition.champRecherche, terme);
-                String tri = " ORDER BY " + definition.champRecherche + " ASC, "
-                        + definition.champValeur + " ASC";
-                PageResult page = service.rechercher(
-                        filtre, 1, limite, tri, connection);
-                resultat = convertirLookup(page, definition);
+                resultat = rechercherLookup(route.lookupName, req, service,
+                        definition, terme, limite, connection);
                 service.validerTransaction(connection);
             } catch (Exception e) {
                 service.annulerTransaction(connection);
@@ -366,6 +365,175 @@ public class ApjServlet extends HttpServlet {
             return;
         }
         throw ApiException.introuvable("Ressource de lookup inconnue.");
+    }
+
+    private JsonObject rechercherLookup(String nom, HttpServletRequest req,
+            ApjRestService service, LookupDefinition definition, String terme,
+            int limite, Connection connection) throws Exception {
+        if ("ventes-livrables".equals(nom)) {
+            return rechercherVentesLivrables(connection, terme, limite);
+        }
+        if ("lignes-vente".equals(nom)) {
+            return rechercherLignesVente(connection,
+                    lireIdentifiantLookup(req, "idvente"), terme, limite);
+        }
+        if ("lots-disponibles".equals(nom)) {
+            return rechercherLotsDisponibles(connection,
+                    lireIdentifiantLookup(req, "idproduit"),
+                    lireIdentifiantLookup(req, "idmagasin"), terme, limite);
+        }
+
+        ClassMAPTable filtre = ApjRegistre.instancier(definition.classeModele);
+        filtre.setValChamp(definition.champRecherche, terme);
+        for (int i = 0; i < definition.champsContexte.length; i++) {
+            String champ = definition.champsContexte[i];
+            filtre.setValChamp(champ, lireIdentifiantLookup(req, champ));
+        }
+        String tri = " ORDER BY " + definition.champRecherche + " ASC, "
+                + definition.champValeur + " ASC";
+        PageResult page = service.rechercher(filtre, 1, limite, tri, connection);
+        return convertirLookup(page, definition);
+    }
+
+    private static JsonObject rechercherVentesLivrables(Connection connection,
+            String terme, int limite) throws SQLException {
+        String sql = "SELECT * FROM ("
+                + "SELECT v.ID, v.DESIGNATION, v.IDMAGASIN, v.IDCLIENT "
+                + "FROM VENTE v "
+                + "WHERE v.ETAT = 11 "
+                + "AND EXISTS (SELECT 1 FROM VENTE_DETAILS_RESTE r "
+                + "WHERE r.IDVENTE = v.ID AND r.RESTE > 0) "
+                + "AND (UPPER(v.ID) LIKE ? OR UPPER(NVL(v.DESIGNATION, ' ')) LIKE ?) "
+                + "ORDER BY v.DATY DESC, v.ID DESC) "
+                + "WHERE ROWNUM <= ?";
+        String recherche = "%" + terme.toUpperCase(Locale.ROOT) + "%";
+        JsonArray items = new JsonArray();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, recherche);
+            statement.setString(2, recherche);
+            statement.setInt(3, limite);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    String id = result.getString("ID");
+                    String designation = result.getString("DESIGNATION");
+                    JsonObject item = new JsonObject();
+                    item.addProperty("value", id);
+                    item.addProperty("label",
+                            designation == null || designation.trim().isEmpty()
+                                    ? id : id + " - " + designation.trim());
+                    JsonObject valeurs = new JsonObject();
+                    ajouterValeur(valeurs, "idmagasin", result.getString("IDMAGASIN"));
+                    ajouterValeur(valeurs, "idclient", result.getString("IDCLIENT"));
+                    item.add("values", valeurs);
+                    items.add(item);
+                }
+            }
+        }
+        return reponseLookup(items);
+    }
+
+    private static JsonObject rechercherLignesVente(Connection connection,
+            String idVente, String terme, int limite) throws SQLException {
+        String sql = "SELECT * FROM ("
+                + "SELECT r.ID, r.IDPRODUIT, r.IDUNITE, r.RESTE, r.UNITELIB, "
+                + "NVL(p.LIBELLEVENTE, p.LIBELLE) AS PRODUITLIB "
+                + "FROM VENTE_DETAILS_RESTE r "
+                + "JOIN VENTE v ON v.ID = r.IDVENTE "
+                + "JOIN AS_INGREDIENTS p ON p.ID = r.IDPRODUIT "
+                + "WHERE r.IDVENTE = ? AND v.ETAT = 11 AND r.RESTE > 0 "
+                + "AND (UPPER(r.ID) LIKE ? OR UPPER(r.IDPRODUIT) LIKE ? "
+                + "OR UPPER(NVL(p.LIBELLEVENTE, p.LIBELLE)) LIKE ?) "
+                + "ORDER BY p.LIBELLE, r.ID) WHERE ROWNUM <= ?";
+        String recherche = "%" + terme.toUpperCase(Locale.ROOT) + "%";
+        JsonArray items = new JsonArray();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, idVente);
+            statement.setString(2, recherche);
+            statement.setString(3, recherche);
+            statement.setString(4, recherche);
+            statement.setInt(5, limite);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    String id = result.getString("ID");
+                    String produit = result.getString("PRODUITLIB");
+                    BigDecimal reste = result.getBigDecimal("RESTE");
+                    String unite = result.getString("UNITELIB");
+                    String libelle = (produit == null || produit.trim().isEmpty()
+                            ? result.getString("IDPRODUIT") : produit.trim())
+                            + " - ligne " + id + " - reste "
+                            + formaterNombre(reste)
+                            + (unite == null || unite.trim().isEmpty()
+                                    ? "" : " " + unite.trim());
+                    JsonObject item = new JsonObject();
+                    item.addProperty("value", id);
+                    item.addProperty("label", libelle);
+                    JsonObject valeurs = new JsonObject();
+                    ajouterValeur(valeurs, "idproduit", result.getString("IDPRODUIT"));
+                    ajouterValeur(valeurs, "qte", reste);
+                    ajouterValeur(valeurs, "unite", result.getString("IDUNITE"));
+                    item.add("values", valeurs);
+                    items.add(item);
+                }
+            }
+        }
+        return reponseLookup(items);
+    }
+
+    private static JsonObject rechercherLotsDisponibles(Connection connection,
+            String idProduit, String idMagasin, String terme, int limite) throws Exception {
+        Produit produit = (Produit) new Produit().getById(idProduit, null, connection);
+        if (produit == null) {
+            throw ApiException.champInvalide("idproduit", "Le produit sélectionné n'existe pas.");
+        }
+        if ("CUMP".equalsIgnoreCase(produit.getTypestock())) {
+            throw ApiException.champInvalide("idproduit",
+                    "Un produit géré en CUMP ne possède pas de lot source sélectionnable.");
+        }
+        List<MvtStock.LotDisponible> lots = MvtStock.rechercherLotsDisponibles(
+                idProduit, idMagasin, terme, limite, connection);
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < lots.size(); i++) {
+            MvtStock.LotDisponible lot = lots.get(i);
+            JsonObject item = new JsonObject();
+            item.addProperty("value", lot.id);
+            item.addProperty("label",
+                    lot.id + " - reste " + formaterNombre(lot.reste));
+            items.add(item);
+        }
+        return reponseLookup(items);
+    }
+
+    private static String lireIdentifiantLookup(HttpServletRequest req, String nom)
+            throws ApiException {
+        String[] valeurs = req.getParameterValues(nom);
+        if (valeurs == null || valeurs.length != 1 || valeurs[0] == null
+                || !valeurs[0].matches(PATTERN_ID)) {
+            throw ApiException.champInvalide(nom,
+                    "Un identifiant valide est obligatoire pour ce lookup.");
+        }
+        return valeurs[0];
+    }
+
+    private static void ajouterValeur(JsonObject json, String nom, Object valeur) {
+        if (valeur == null) {
+            json.add(nom, JsonNull.INSTANCE);
+        } else if (valeur instanceof Number) {
+            json.addProperty(nom, (Number) valeur);
+        } else if (valeur instanceof Boolean) {
+            json.addProperty(nom, (Boolean) valeur);
+        } else {
+            json.addProperty(nom, String.valueOf(valeur));
+        }
+    }
+
+    private static JsonObject reponseLookup(JsonArray items) {
+        JsonObject json = new JsonObject();
+        json.add("items", items);
+        return json;
+    }
+
+    private static String formaterNombre(BigDecimal valeur) {
+        return valeur == null ? "0" : valeur.stripTrailingZeros().toPlainString();
     }
 
     private static JsonObject convertirLookup(PageResult page,
@@ -385,11 +553,17 @@ public class ApjServlet extends HttpServlet {
             JsonObject item = new JsonObject();
             item.addProperty("value", valeur);
             item.addProperty("label", libelle);
+            if (definition.champsValeurs.length > 0) {
+                JsonObject valeurs = new JsonObject();
+                for (int j = 0; j < definition.champsValeurs.length; j++) {
+                    String champ = definition.champsValeurs[j];
+                    ajouterValeur(valeurs, champ, RequeteJson.valeurChamp(modele, champ));
+                }
+                item.add("values", valeurs);
+            }
             items.add(item);
         }
-        JsonObject json = new JsonObject();
-        json.add("items", items);
-        return json;
+        return reponseLookup(items);
     }
 
     private static String construireLibelle(ClassMAPTable modele,

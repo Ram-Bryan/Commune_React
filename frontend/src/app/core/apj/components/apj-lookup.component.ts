@@ -56,6 +56,8 @@ import { ApjLookupOption, ApjLookupService } from '../services';
         <small aria-live="polite">Recherche…</small>
       } @else if (erreur) {
         <small class="error" role="alert">{{ erreur }}</small>
+      } @else if (!contexteComplet) {
+        <small>Sélectionnez d’abord les éléments nécessaires.</small>
       } @else if (terme.length >= (lookup.minChars ?? 2) && !resultats.length) {
         <small aria-live="polite">Aucun résultat.</small>
       }
@@ -127,6 +129,7 @@ export class ApjLookupComponent implements OnChanges {
   @Input() placeholder = 'Rechercher…';
   @Input() valeur: unknown = null;
   @Input() initialLabel = '';
+  @Input() contextValues: Readonly<Record<string, unknown>> = {};
   @Input() required = false;
   @Input() disabled = false;
   @Input() readOnly = false;
@@ -139,6 +142,8 @@ export class ApjLookupComponent implements OnChanges {
   private readonly recherches = new Subject<string>();
   private valeurCourante: unknown = null;
   private selectionFaite = false;
+  private cleContexte = '';
+  private contexteInitialise = false;
 
   texte = '';
   terme = '';
@@ -153,12 +158,15 @@ export class ApjLookupComponent implements OnChanges {
           this.terme = query;
           this.erreur = '';
           this.resultats = [];
-          if (query.trim().length < (this.lookup?.minChars ?? 2)) {
+          if (query.trim().length < (this.lookup?.minChars ?? 2)
+              || !this.contexteComplet) {
             this.chargement = false;
             return of(null);
           }
           this.chargement = true;
-          return defer(() => this.lookupService.rechercher(this.lookup, query)).pipe(
+          return defer(() => this.lookupService.rechercher(
+            this.lookup, query, this.contextValues,
+          )).pipe(
             catchError((error: unknown) => {
               const problem: ApiProblem = toApiProblem(error);
               this.erreur = problem.detail ?? problem.title;
@@ -189,6 +197,43 @@ export class ApjLookupComponent implements OnChanges {
     } else if (changes['initialLabel'] && this.initialLabel && !this.terme) {
       this.texte = this.initialLabel;
     }
+    if (changes['contextValues']) {
+      const nouvelleCle = this.calculerCleContexte();
+      if (this.contexteInitialise && nouvelleCle !== this.cleContexte) {
+        this.terme = '';
+        this.texte = '';
+        this.resultats = [];
+        this.selectionFaite = false;
+        this.recherches.next('');
+        if (this.valeurCourante != null) {
+          this.valeurCourante = null;
+          this.optionChange.emit(null);
+          this.valeurChange.emit(null);
+        }
+      }
+      this.cleContexte = nouvelleCle;
+      this.contexteInitialise = true;
+    }
+  }
+
+  get contexteComplet(): boolean {
+    for (const champ of Object.values(this.lookup?.contextFields ?? {})) {
+      const valeur = this.contextValues[champ];
+      if (
+        (typeof valeur !== 'string' && typeof valeur !== 'number') ||
+        !String(valeur).trim()
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private calculerCleContexte(): string {
+    const contexte = Object.entries(this.lookup?.contextFields ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([parametre, champ]) => [parametre, this.contextValues[champ] ?? null]);
+    return JSON.stringify(contexte);
   }
 
   chercher(event: Event): void {

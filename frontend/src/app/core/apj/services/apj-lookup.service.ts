@@ -10,6 +10,7 @@ import { LookupMeta } from '../models';
 export interface ApjLookupOption {
   value: string;
   label: string;
+  values?: Readonly<Record<string, unknown>>;
 }
 
 interface EntreeCacheLookup {
@@ -25,6 +26,7 @@ export class ApjLookupService {
   rechercher(
     lookup: LookupMeta,
     query: string,
+    contextValues: Readonly<Record<string, unknown>> = {},
   ): Observable<readonly ApjLookupOption[]> {
     const terme = query.trim();
     const minChars = lookup.minChars ?? 2;
@@ -42,6 +44,22 @@ export class ApjLookupService {
     }
     if (terme.length < minChars) return of([]);
 
+    const contexte: [string, string][] = [];
+    for (const [parametre, champ] of Object.entries(lookup.contextFields ?? {})) {
+      if (!parametre.trim() || !champ.trim()) {
+        throw new Error(`Contexte de lookup invalide pour "${lookup.resource}".`);
+      }
+      const valeur = contextValues[champ];
+      if (
+        (typeof valeur !== 'string' && typeof valeur !== 'number') ||
+        !String(valeur).trim()
+      ) {
+        return of([]);
+      }
+      contexte.push([parametre, String(valeur)]);
+    }
+    contexte.sort(([a], [b]) => a.localeCompare(b));
+
     const limit = lookup.limit ?? 20;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new RangeError('La limite du lookup doit être entre 1 et 100.');
@@ -57,11 +75,15 @@ export class ApjLookupService {
       lookup.labelField,
       lookup.searchFields,
       limit,
+      contexte,
     ]);
     const cached = this.requeteEnCache(cacheKey);
     if (cached) return cached;
 
-    const params = new HttpParams().set('q', terme).set('limit', limit);
+    let params = new HttpParams().set('q', terme).set('limit', limit);
+    for (const [parametre, valeur] of contexte) {
+      params = params.set(parametre, valeur);
+    }
     const url = `${API_BASE_URL}/apj/lookups/${encodeURIComponent(lookup.resource)}`;
     const request = timer(debounceMs).pipe(
       switchMap(() => this.http.get<unknown>(url, {
@@ -117,12 +139,35 @@ function convertirReponse(
     }
     const value = Reflect.get(row, 'value');
     const label = Reflect.get(row, 'label');
+    const rawValues = Reflect.get(row, 'values');
     if (
       (typeof value !== 'string' && typeof value !== 'number') ||
       (typeof label !== 'string' && typeof label !== 'number')
     ) {
       throw new TypeError(`Élément de lookup invalide pour "${lookup.resource}".`);
     }
-    return { value: String(value), label: String(label) };
+    let values: Record<string, unknown> | undefined;
+    if (rawValues !== undefined) {
+      if (typeof rawValues !== 'object' || rawValues === null || Array.isArray(rawValues)) {
+        throw new TypeError(`Valeurs d'option invalides pour "${lookup.resource}".`);
+      }
+      values = {};
+      for (const [name, item] of Object.entries(rawValues)) {
+        if (
+          item !== null &&
+          typeof item !== 'string' &&
+          typeof item !== 'number' &&
+          typeof item !== 'boolean'
+        ) {
+          throw new TypeError(`Valeur "${name}" invalide pour "${lookup.resource}".`);
+        }
+        values[name] = item;
+      }
+    }
+    return {
+      value: String(value),
+      label: String(label),
+      ...(values ? { values } : {}),
+    };
   });
 }

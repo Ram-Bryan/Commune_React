@@ -286,6 +286,12 @@ function construireChamp(
       ...(presentation?.initialLabelField !== undefined
         ? { initialLabelField: presentation.initialLabelField }
         : {}),
+      ...(presentation?.contextFields
+        ? { contextFields: { ...presentation.contextFields } }
+        : {}),
+      ...(presentation?.copyValues
+        ? { copyValues: { ...presentation.copyValues } }
+        : {}),
     };
   }
   const choices = champ.choices ? [...champ.choices] : undefined;

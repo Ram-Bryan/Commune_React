@@ -1,6 +1,7 @@
 package vente;
 
 import bean.ClassMere;
+import api.annotation.ApjLookup;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -10,6 +11,8 @@ import java.sql.Timestamp;
 
 import stock.StockEngage;
 
+@ApjLookup(nom = "ventes-livrables", recherche = "id",
+        libelles = {"id"}, valeur = "id", valeurs = {"idmagasin", "idclient"})
 public class Vente extends ClassMere {
 
     private String id;

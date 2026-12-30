@@ -438,6 +438,7 @@ const formattedDetailResource: ResourceMeta<never> = {
         labelField: 'nom',
         searchFields: ['nom'],
         initialLabelField: 'communelib',
+        copyValues: { duree: 'dureeRestante' },
       },
     },
     {
@@ -888,6 +889,68 @@ describe('APJ core', () => {
     }
   });
 
+  it('transmet le contexte du lookup, sépare le cache et conserve les valeurs d’option', () => {
+    const service = TestBed.inject(ApjLookupService);
+    const lookup = {
+      resource: 'lignes-vente',
+      valueField: 'id',
+      labelField: 'idproduit',
+      searchFields: ['idproduit'],
+      minChars: 2,
+      debounceMs: 0,
+      contextFields: { idvente: 'vente' },
+    } as const;
+    let premiereRecherche: readonly {
+      value: string;
+      label: string;
+      values?: Readonly<Record<string, unknown>>;
+    }[] = [];
+    let secondeRecherche: readonly {
+      value: string;
+      label: string;
+      values?: Readonly<Record<string, unknown>>;
+    }[] = [];
+
+    vi.useFakeTimers();
+    try {
+      service.rechercher(lookup, 'PR', { vente: 'V1' }).subscribe(
+        (items) => (premiereRecherche = items),
+      );
+      vi.advanceTimersByTime(1);
+      http.expectOne((request) =>
+        request.url === '/api/v1/apj/lookups/lignes-vente' &&
+        request.params.get('q') === 'PR' &&
+        request.params.get('idvente') === 'V1',
+      ).flush({
+        items: [{
+          value: 'VD1',
+          label: 'PR001',
+          values: { idproduit: 'PR001', qte: 3, unite: 'U1' },
+        }],
+      });
+      expect(premiereRecherche).toEqual([{
+        value: 'VD1',
+        label: 'PR001',
+        values: { idproduit: 'PR001', qte: 3, unite: 'U1' },
+      }]);
+
+      service.rechercher(lookup, 'PR', { vente: 'V1' }).subscribe(
+        (items) => (secondeRecherche = items),
+      );
+      expect(secondeRecherche).toEqual(premiereRecherche);
+      http.expectNone('/api/v1/apj/lookups/lignes-vente');
+
+      service.rechercher(lookup, 'PR', { vente: 'V2' }).subscribe();
+      vi.advanceTimersByTime(1);
+      http.expectOne((request) =>
+        request.url === '/api/v1/apj/lookups/lignes-vente' &&
+        request.params.get('idvente') === 'V2',
+      ).flush({ items: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('charge les lookups personnes et types d’actes depuis la liste blanche', () => {
     const service = TestBed.inject(ApjLookupService);
     let personnes: readonly { value: string; label: string }[] = [];
@@ -990,6 +1053,69 @@ describe('APJ core', () => {
         );
       expect(fixture.componentInstance.erreur).toBe('Lookup interdit.');
       fixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('annule un lookup en cours et efface sa sélection lorsque le contexte change', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(ApjLookupComponent);
+      fixture.componentRef.setInput('lookup', {
+        resource: 'lots-disponibles',
+        valueField: 'id',
+        labelField: 'id',
+        searchFields: ['id'],
+        minChars: 2,
+        debounceMs: 250,
+        contextFields: { idmagasin: 'magasin' },
+      });
+      fixture.componentRef.setInput('contextValues', { magasin: 'M1' });
+      fixture.detectChanges(false);
+      const changements: unknown[] = [];
+      fixture.componentInstance.valeurChange.subscribe((value) => changements.push(value));
+
+      const input = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+      input.value = 'LO';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+      const request = http.expectOne((candidate) =>
+        candidate.url === '/api/v1/apj/lookups/lots-disponibles' &&
+        candidate.params.get('idmagasin') === 'M1',
+      );
+
+      fixture.componentRef.setInput('contextValues', { magasin: 'M2' });
+      fixture.detectChanges(false);
+
+      expect(request.cancelled).toBe(true);
+      expect(fixture.componentInstance.texte).toBe('');
+      expect(fixture.componentInstance.resultats).toEqual([]);
+      expect(changements).toEqual([null]);
+      expect(input.value).toBe('');
+      fixture.destroy();
+
+      const selectionFixture = TestBed.createComponent(ApjLookupComponent);
+      selectionFixture.componentRef.setInput('lookup', {
+        resource: 'lots-disponibles',
+        valueField: 'id',
+        labelField: 'id',
+        searchFields: ['id'],
+        contextFields: { idmagasin: 'magasin' },
+      });
+      selectionFixture.componentRef.setInput('contextValues', { magasin: 'M1' });
+      selectionFixture.componentRef.setInput('valeur', 'LOT1');
+      selectionFixture.componentRef.setInput('initialLabel', 'LOT1');
+      selectionFixture.detectChanges(false);
+      const selectionsEffacees: unknown[] = [];
+      selectionFixture.componentInstance.valeurChange.subscribe(
+        (value) => selectionsEffacees.push(value),
+      );
+      selectionFixture.componentRef.setInput('contextValues', { magasin: 'M2' });
+      selectionFixture.detectChanges(false);
+      expect(selectionFixture.componentInstance.texte).toBe('');
+      expect(selectionsEffacees).toEqual([null]);
+      selectionFixture.destroy();
     } finally {
       vi.useRealTimers();
     }
@@ -1336,11 +1462,13 @@ describe('APJ core', () => {
     );
   });
 
-  it('enregistre les 12 ressources et construit le menu par groupes métier', () => {
+  it('enregistre les 14 ressources et construit le menu par groupes métier', () => {
     const noms = APJ_RESOURCES.map((ressource) => ressource.name).sort();
     expect(noms).toEqual([
       'acte-personne',
       'actes',
+      'bon-livraison-client-lignes',
+      'bons-livraison-client',
       'communes',
       'fokontany',
       'logements',
@@ -1363,6 +1491,7 @@ describe('APJ core', () => {
     expect(listables).not.toContain('acte-personne');
 
     expect(MENU_GROUPES.map((groupe) => groupe.label)).toEqual([
+      'Ventes',
       'Géographie',
       'Actes',
       'Personnes et familles',
@@ -1573,12 +1702,32 @@ describe('APJ core', () => {
           },
         ],
       });
+
     fixture.detectChanges(false);
     const component = fixture.componentInstance as ApjPageConsulteComponent<Record<string, unknown>>;
     expect(component.champsDetail(component.details()[0])).toEqual([
       { label: 'Commune', value: 'Ambatondrazaka' },
       { label: 'Durée', value: '12 mois' },
     ]);
+    fixture.destroy();
+  });
+
+  it('copie les valeurs renvoyées par un lookup dans les champs de sa ligne', () => {
+    chargerMetadataTest(http);
+    const fixture = TestBed.createComponent(ApjPageInsertMultipleComponent);
+    fixture.componentRef.setInput('resource', formattedMasterDetailResource);
+    fixture.detectChanges(false);
+
+    fixture.componentInstance.ajouterLigne();
+    const ligne = fixture.componentInstance.details.at(0);
+    fixture.componentInstance.changerOption(ligne, 'idcommune', {
+      value: 'COM001',
+      label: 'Commune centre',
+      values: { dureeRestante: 12 },
+    });
+
+    expect(ligne.controls['idcommune'].value).toBe('COM001');
+    expect(ligne.controls['duree'].value).toBe(12);
     fixture.destroy();
   });
 

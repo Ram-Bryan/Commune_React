@@ -69,6 +69,10 @@ export interface LookupPresentation {
   limit?: number;
   debounceMs?: number;
   initialLabelField?: string;
+  /** Paramètre de recherche -> champ lu dans le formulaire. */
+  contextFields?: Readonly<Record<string, string>>;
+  /** Champ du formulaire -> propriété renvoyée par l'option sélectionnée. */
+  copyValues?: Readonly<Record<string, string>>;
 }
 
 export interface LookupMeta extends LookupPresentation {

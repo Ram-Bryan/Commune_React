@@ -1,18 +1,31 @@
 package vente;
 
 import bean.ClassFille;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeFiltre;
 
 import java.sql.Connection;
 
+@ApjRessource(nom = "bon-livraison-client-lignes", exposee = false)
 public class BonDeLivraisonClientFille extends ClassFille {
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50)
     private String produit;
+    @ApjChamp
     private String numbl;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.NOMBRE)
     private Double quantite;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50,
+            lookup = "lignes-vente")
     private String idventedetail;
+    @ApjChamp(ecriture = true, longueurMax = 100, lookup = "lots-disponibles")
     private String mvtsrc;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String unite;
+    @ApjChamp
     private String idbc_fille;
 
     public BonDeLivraisonClientFille() throws Exception {

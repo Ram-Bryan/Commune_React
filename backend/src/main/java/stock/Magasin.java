@@ -1,9 +1,12 @@
 package stock;
 
 import bean.ClassMAPTable;
+import api.annotation.ApjLookup;
 
 import java.sql.Connection;
 
+@ApjLookup(nom = "magasins", recherche = "val",
+        libelles = {"val"}, valeur = "id")
 public class Magasin extends ClassMAPTable {
 
     private String id;

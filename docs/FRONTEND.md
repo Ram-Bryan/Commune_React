@@ -219,6 +219,11 @@ Sans surcharge, `ApjMetaService` construit automatiquement :
   `GET /api/v1/apj/lookups/{lookup}?q=...&limit=...` avec par défaut
   `minChars = 2`, `limit = 20` et un délai `debounceMs = 250` ms. Seule la
   valeur (`valueField`) est soumise ; le libellé sélectionné reste à l'écran.
+  Une surcharge peut ajouter `contextFields` (paramètre HTTP → champ du
+  formulaire), transmis à la recherche et inclus dans la clé de cache, ainsi
+  que `copyValues` (champ du formulaire → propriété de `option.values`) pour
+  préremplir des champs liés à l'option sélectionnée. En maître/détail, les
+  recherches de ligne reçoivent les valeurs du formulaire parent et de la ligne.
 
 Le titre de création générique est par exemple `Nouveau animals` et le titre
 de fiche `Animals` : ce sont des fallbacks volontairement neutres, que seule

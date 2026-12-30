@@ -557,7 +557,14 @@ describe('APJ métadonnées backend', () => {
         },
         {
           name: 'idtypeacte',
-          lookup: { minChars: 3, limit: 7, debounceMs: 100, initialLabelField: 'id' },
+          lookup: {
+            minChars: 3,
+            limit: 7,
+            debounceMs: 100,
+            initialLabelField: 'id',
+            contextFields: { idvente: 'idvente' },
+            copyValues: { produit: 'idproduit' },
+          },
           validations: [
             { type: 'required', message: 'Ignoré car backend.' },
             { type: 'maxLength', valeur: 5, message: 'Ignoré car backend.' },
@@ -592,6 +599,8 @@ describe('APJ métadonnées backend', () => {
       limit: 7,
       debounceMs: 100,
       initialLabelField: 'id',
+      contextFields: { idvente: 'idvente' },
+      copyValues: { produit: 'idproduit' },
     });
     expect(idTypeActe.required).toBe(true);
     expect(idTypeActe.maxLength).toBe(30);

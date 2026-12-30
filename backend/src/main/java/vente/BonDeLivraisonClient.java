@@ -1,11 +1,18 @@
 package vente;
 
 import bean.ClassMere;
+import api.annotation.ApjAction;
+import api.annotation.ApjActions;
+import api.annotation.ApjChamp;
+import api.annotation.ApjRessource;
+import api.registre.TypeAction;
+import api.registre.TypeFiltre;
 import referentiel.Produit;
 import stock.MvtStock;
 import stock.MvtStockFille;
 import stock.StockEngage;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -15,22 +22,39 @@ import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+@ApjRessource(nom = "bons-livraison-client", champsLectureSupplementaires = {"etat"})
+@ApjActions({
+    @ApjAction(nom = "valider", type = TypeAction.VALIDER)
+})
 public class BonDeLivraisonClient extends ClassMere {
 
     private static final String TYPE_MOUVEMENT_SORTIE = "TPMVST000022";
 
+    @ApjChamp(tri = true)
     private String id;
+    @ApjChamp(ecriture = true, longueurMax = 200)
     private String remarque;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50,
+            lookup = "ventes-livrables")
     private String idvente;
+    @ApjChamp
     private String idbc;
+    @ApjChamp(ecriture = true, obligatoire = true, filtre = TypeFiltre.DATE)
     private Date daty;
+    @ApjChamp(ecriture = true, obligatoire = true, longueurMax = 50)
     private String magasin;
     private String idorigine;
+    @ApjChamp(ecriture = true, longueurMax = 50)
     private String idclient;
+    @ApjChamp(ecriture = true, longueurMax = 250)
     private String description;
+    @ApjChamp(ecriture = true, longueurMax = 250)
     private String vehicule;
+    @ApjChamp(ecriture = true, longueurMax = 250)
     private String chauffeur;
 
     public BonDeLivraisonClient() throws Exception {
@@ -177,8 +201,14 @@ public class BonDeLivraisonClient extends ClassMere {
         });
 
         List<MvtStockFille> lignesSortie = new ArrayList<MvtStockFille>();
-        String sqlDetailVente = "SELECT IDPRODUIT FROM VENTE_DETAILS "
+        Map<String, BigDecimal> quantitesRestantesVente =
+                new HashMap<String, BigDecimal>();
+        String sqlDetailVente = "SELECT IDPRODUIT, NVL(QTE, 0) AS QTE FROM VENTE_DETAILS "
                 + "WHERE ID = ? AND IDVENTE = ? FOR UPDATE";
+        String sqlQuantiteLivree = "SELECT NVL(SUM(NVL(blf.QUANTITE, 0)), 0) "
+                + "FROM AS_BONDELIVRAISON_CLIENT_FILLE blf "
+                + "JOIN AS_BONDELIVRAISON_CLIENT bl ON bl.ID = blf.NUMBL "
+                + "WHERE bl.ETAT = 11 AND blf.IDVENTEDETAIL = ?";
         for (BonDeLivraisonClientFille detail : detailsTries) {
             String idProduit = normaliser(detail.getProduit());
             String idDetailVente = normaliser(detail.getIdventedetail());
@@ -189,6 +219,7 @@ public class BonDeLivraisonClient extends ClassMere {
                         "Chaque ligne de livraison doit référencer un produit, un détail de vente et une quantité positive.");
             }
 
+            BigDecimal quantiteVente;
             try (PreparedStatement statement = c.prepareStatement(sqlDetailVente)) {
                 statement.setString(1, idDetailVente);
                 statement.setString(2, idvente);
@@ -197,8 +228,31 @@ public class BonDeLivraisonClient extends ClassMere {
                         throw new IllegalStateException(
                                 "Le produit de la livraison ne correspond pas au détail de vente " + idDetailVente);
                     }
+                    quantiteVente = result.getBigDecimal("QTE");
                 }
             }
+            BigDecimal quantiteRestante = quantitesRestantesVente.get(idDetailVente);
+            if (quantiteRestante == null) {
+                BigDecimal quantiteLivree = BigDecimal.ZERO;
+                try (PreparedStatement statement = c.prepareStatement(sqlQuantiteLivree)) {
+                    statement.setString(1, idDetailVente);
+                    try (ResultSet result = statement.executeQuery()) {
+                        if (result.next()) {
+                            quantiteLivree = result.getBigDecimal(1);
+                        }
+                    }
+                }
+                quantiteRestante = (quantiteVente == null ? BigDecimal.ZERO : quantiteVente)
+                        .subtract(quantiteLivree == null ? BigDecimal.ZERO : quantiteLivree);
+            }
+            BigDecimal quantiteDemandee = BigDecimal.valueOf(detail.getQuantite().doubleValue());
+            if (quantiteDemandee.compareTo(quantiteRestante) > 0) {
+                throw new IllegalStateException(
+                        "La quantité à livrer dépasse le reste de la ligne de vente "
+                                + idDetailVente + " (reste : " + quantiteRestante + ").");
+            }
+            quantitesRestantesVente.put(
+                    idDetailVente, quantiteRestante.subtract(quantiteDemandee));
 
             Produit produit = (Produit) new Produit().getById(idProduit, null, c);
             if (produit == null) {
