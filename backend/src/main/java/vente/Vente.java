@@ -4,7 +4,11 @@ import bean.ClassMere;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.Savepoint;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+
+import stock.StockEngage;
 
 public class Vente extends ClassMere {
 
@@ -43,6 +47,45 @@ public class Vente extends ClassMere {
         setNomTable("VENTE");
         setLiaisonFille("idvente");
         setNomClasseFille("vente.VenteDetails");
+    }
+
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour valider une vente.");
+        }
+
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+
+        try {
+            Object resultat = super.validerObject(utilisateur, c);
+            StockEngage.creerPourVente(utilisateur, this, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
     }
 
     @Override

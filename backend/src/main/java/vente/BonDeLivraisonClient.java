@@ -1,11 +1,25 @@
 package vente;
 
 import bean.ClassMere;
+import referentiel.Produit;
+import stock.MvtStock;
+import stock.MvtStockFille;
+import stock.StockEngage;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 public class BonDeLivraisonClient extends ClassMere {
+
+    private static final String TYPE_MOUVEMENT_SORTIE = "TPMVST000022";
 
     private String id;
     private String remarque;
@@ -59,6 +73,188 @@ public class BonDeLivraisonClient extends ClassMere {
     @Override
     public String getNomClasseFille() {
         return "vente.BonDeLivraisonClientFille";
+    }
+
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour valider une livraison client.");
+        }
+
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+
+        try {
+            creerMouvementSortie(utilisateur, c);
+            Object resultat = super.validerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private void creerMouvementSortie(String utilisateur, Connection c) throws Exception {
+        if (normaliser(id) == null) {
+            throw new IllegalStateException("La livraison doit être enregistrée avant sa validation.");
+        }
+
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ETAT, IDVENTE, MAGASIN, DATY FROM AS_BONDELIVRAISON_CLIENT "
+                        + "WHERE ID = ? FOR UPDATE")) {
+            statement.setString(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new IllegalStateException("Livraison client introuvable : " + id);
+                }
+                int etatActuel = result.getInt("ETAT");
+                if (etatActuel == 11) {
+                    throw new IllegalStateException("La livraison client est déjà validée : " + id);
+                }
+                if (etatActuel <= 0) {
+                    throw new IllegalStateException("Une livraison client annulée ne peut pas être validée : " + id);
+                }
+                idvente = result.getString("IDVENTE");
+                magasin = result.getString("MAGASIN");
+                daty = result.getDate("DATY");
+            }
+        }
+        if (normaliser(idvente) == null || normaliser(magasin) == null) {
+            throw new IllegalStateException("La vente et le magasin sont obligatoires sur la livraison client.");
+        }
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ETAT, IDMAGASIN FROM VENTE WHERE ID = ? FOR UPDATE")) {
+            statement.setString(1, idvente);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next() || result.getInt("ETAT") != 11) {
+                    throw new IllegalStateException("La vente doit être validée avant sa livraison.");
+                }
+                if (!magasin.equals(result.getString("IDMAGASIN"))) {
+                    throw new IllegalStateException(
+                            "Le magasin de livraison doit correspondre au magasin de la vente.");
+                }
+            }
+        }
+
+        BonDeLivraisonClientFille[] details =
+                (BonDeLivraisonClientFille[]) getFille("AS_BONDELIVRAISON_CLIENT_FILLE", c, "");
+        if (details == null || details.length == 0) {
+            throw new IllegalStateException("La livraison client doit contenir au moins une ligne.");
+        }
+        List<BonDeLivraisonClientFille> detailsTries =
+                new ArrayList<BonDeLivraisonClientFille>();
+        Collections.addAll(detailsTries, details);
+        Collections.sort(detailsTries, new Comparator<BonDeLivraisonClientFille>() {
+            @Override
+            public int compare(BonDeLivraisonClientFille gauche, BonDeLivraisonClientFille droite) {
+                String idGauche = normaliser(gauche.getIdventedetail());
+                String idDroite = normaliser(droite.getIdventedetail());
+                if (idGauche == null) {
+                    return idDroite == null ? 0 : -1;
+                }
+                return idDroite == null ? 1 : idGauche.compareTo(idDroite);
+            }
+        });
+
+        List<MvtStockFille> lignesSortie = new ArrayList<MvtStockFille>();
+        String sqlDetailVente = "SELECT IDPRODUIT FROM VENTE_DETAILS "
+                + "WHERE ID = ? AND IDVENTE = ? FOR UPDATE";
+        for (BonDeLivraisonClientFille detail : detailsTries) {
+            String idProduit = normaliser(detail.getProduit());
+            String idDetailVente = normaliser(detail.getIdventedetail());
+            if (normaliser(detail.getId()) == null || idProduit == null || idDetailVente == null
+                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                throw new IllegalStateException(
+                        "Chaque ligne de livraison doit référencer un produit, un détail de vente et une quantité positive.");
+            }
+
+            try (PreparedStatement statement = c.prepareStatement(sqlDetailVente)) {
+                statement.setString(1, idDetailVente);
+                statement.setString(2, idvente);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next() || !idProduit.equals(result.getString("IDPRODUIT"))) {
+                        throw new IllegalStateException(
+                                "Le produit de la livraison ne correspond pas au détail de vente " + idDetailVente);
+                    }
+                }
+            }
+
+            Produit produit = (Produit) new Produit().getById(idProduit, null, c);
+            if (produit == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
+            }
+            if (!StockEngage.estProduitStockable(produit)) {
+                continue;
+            }
+            if ("LOT".equalsIgnoreCase(produit.getTypestock())) {
+                throw new IllegalStateException("La livraison du produit " + idProduit
+                        + " est différée : aucun lot source n'est défini sur le détail de livraison.");
+            }
+
+            MvtStockFille ligne = new MvtStockFille();
+            ligne.setIdproduit(idProduit);
+            ligne.setIdventedetail(idDetailVente);
+            ligne.setEntree(Double.valueOf(0));
+            ligne.setSortie(detail.getQuantite());
+            ligne.setReste(Double.valueOf(0));
+            lignesSortie.add(ligne);
+        }
+
+        if (lignesSortie.isEmpty()) {
+            return;
+        }
+
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ID FROM MVTSTOCK WHERE IDOBJET = ? AND IDVENTE = ? "
+                        + "AND IDMAGASIN = ? AND IDTYPEMVSTOCK = ? AND ETAT = 11")) {
+            statement.setString(1, id);
+            statement.setString(2, idvente);
+            statement.setString(3, magasin);
+            statement.setString(4, TYPE_MOUVEMENT_SORTIE);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    throw new IllegalStateException(
+                            "Un mouvement de sortie existe déjà pour la livraison client " + id);
+                }
+            }
+        }
+
+        MvtStock mouvement = new MvtStock();
+        mouvement.setIdobjet(id);
+        mouvement.setDaty(daty);
+        mouvement.setDesignation("Mouvement de stock relatif à la livraison " + id);
+        mouvement.setIdpoint(magasin);
+        mouvement.setIdtypemvstock(TYPE_MOUVEMENT_SORTIE);
+        mouvement.setIdvente(idvente);
+        mouvement.setIdmagasin(magasin);
+        mouvement.setFille(lignesSortie.toArray(new MvtStockFille[lignesSortie.size()]));
+        mouvement.createObject(utilisateur, c);
+        mouvement.validerObject(utilisateur, c);
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     public String getId() {

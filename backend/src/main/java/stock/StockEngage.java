@@ -1,11 +1,27 @@
 package stock;
 
 import bean.ClassMere;
+import referentiel.Produit;
+import vente.Vente;
+import vente.VenteDetails;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 
 public class StockEngage extends ClassMere {
+
+    private static final String CATEGORIE_AUTRE = "CATING000041";
+    private static final String CATEGORIE_SERVICE = "CATINGSERVICE";
+    private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private String id;
     private String designation;
@@ -58,6 +74,153 @@ public class StockEngage extends ClassMere {
     @Override
     public String getNomClasseFille() {
         return "stock.StockEngageFille";
+    }
+
+    public static StockEngage creerPourVente(String utilisateur, Vente vente, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour engager le stock.");
+        }
+        if (vente == null || normaliser(vente.getId()) == null || normaliser(vente.getIdmagasin()) == null) {
+            throw new IllegalStateException("La vente et son magasin doivent être enregistrés avant l'engagement.");
+        }
+
+        VenteDetails[] details = (VenteDetails[]) vente.getFille("VENTE_DETAILS", c, "");
+        if (details == null || details.length == 0) {
+            return null;
+        }
+
+        TreeSet<String> idsProduits = new TreeSet<String>();
+        for (VenteDetails detail : details) {
+            String idProduit = normaliser(detail.getIdproduit());
+            if (idProduit != null) {
+                idsProduits.add(idProduit);
+            }
+        }
+
+        Map<String, Produit> produits = new HashMap<String, Produit>();
+        for (String idProduit : idsProduits) {
+            try (PreparedStatement statement = c.prepareStatement(
+                    "SELECT ID FROM AS_INGREDIENTS WHERE ID = ? FOR UPDATE")) {
+                statement.setString(1, idProduit);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        throw new IllegalStateException("Produit introuvable : " + idProduit);
+                    }
+                }
+            }
+            Produit produit = (Produit) new Produit().getById(idProduit, null, c);
+            if (produit == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
+            }
+            produits.put(idProduit, produit);
+        }
+
+        Map<String, BigDecimal> quantitesParProduit = new HashMap<String, BigDecimal>();
+        List<StockEngageFille> lignesEngagees = new ArrayList<StockEngageFille>();
+        for (VenteDetails detail : details) {
+            String idProduit = normaliser(detail.getIdproduit());
+            if (idProduit == null) {
+                continue;
+            }
+            Produit produit = produits.get(idProduit);
+            if (!estProduitStockable(produit)) {
+                continue;
+            }
+            String typeStock = normaliser(produit.getTypestock());
+            if (!"FIFO".equalsIgnoreCase(typeStock) && !"LIFO".equalsIgnoreCase(typeStock)
+                    && !"CUMP".equalsIgnoreCase(typeStock) && !"LOT".equalsIgnoreCase(typeStock)) {
+                throw new IllegalStateException("Type de stock non pris en charge pour le produit " + idProduit
+                        + " : " + typeStock);
+            }
+            if (normaliser(detail.getId()) == null) {
+                throw new IllegalStateException("Chaque détail de vente doit être enregistré avant l'engagement.");
+            }
+
+            BigDecimal quantite = valeur(detail.getQte());
+            if (quantite.signum() <= 0) {
+                throw new IllegalStateException("La quantité doit être positive pour le produit " + idProduit);
+            }
+            BigDecimal cumul = quantitesParProduit.get(idProduit);
+            quantitesParProduit.put(idProduit, (cumul == null ? ZERO : cumul).add(quantite));
+
+            StockEngageFille ligne = new StockEngageFille();
+            ligne.setIdproduit(idProduit);
+            ligne.setIdventedetail(detail.getId());
+            ligne.setDesignation("Engagement détail : " + detail.getId());
+            ligne.setEntree(Double.valueOf(0));
+            ligne.setSortie(Double.valueOf(quantite.doubleValue()));
+            ligne.setPu(detail.getPu());
+            ligne.setReste(Double.valueOf(0));
+            lignesEngagees.add(ligne);
+        }
+
+        if (lignesEngagees.isEmpty()) {
+            return null;
+        }
+
+        for (Map.Entry<String, BigDecimal> demande : quantitesParProduit.entrySet()) {
+            BigDecimal disponible = lireStockDisponible(
+                    demande.getKey(), vente.getIdmagasin(), c);
+            if (demande.getValue().compareTo(disponible) > 0) {
+                throw new IllegalStateException("Stock insuffisant pour le produit " + demande.getKey()
+                        + " dans le magasin " + vente.getIdmagasin() + " (disponible : " + disponible + ").");
+            }
+        }
+
+        StockEngage engagement = new StockEngage();
+        engagement.setDesignation("Engagement de la vente " + vente.getId());
+        engagement.setIdmagasin(vente.getIdmagasin());
+        engagement.setIdvente(vente.getId());
+        engagement.setIdobjet(vente.getId());
+        engagement.setIdtypemvstock("TPMVST000022");
+        engagement.setDaty(vente.getDaty());
+        engagement.setEtat(11);
+        engagement.setFille(lignesEngagees.toArray(new StockEngageFille[lignesEngagees.size()]));
+        engagement.createObject(utilisateur, c);
+        return engagement;
+    }
+
+    public static boolean estProduitStockable(Produit produit) {
+        if (produit == null) {
+            throw new IllegalArgumentException("Le produit est obligatoire pour déterminer son type de stock.");
+        }
+        String categorie = normaliser(produit.getCategorieingredient());
+        return !CATEGORIE_AUTRE.equalsIgnoreCase(categorie)
+                && !CATEGORIE_SERVICE.equalsIgnoreCase(categorie);
+    }
+
+    private static BigDecimal lireStockDisponible(String idProduit, String idMagasin, Connection c)
+            throws SQLException {
+        String sql = "SELECT "
+                + "(SELECT NVL(SUM(NVL(f.ENTREE, 0) - NVL(f.SORTIE, 0)), 0) "
+                + "FROM MVTSTOCKFILLE f JOIN MVTSTOCK m ON m.ID = f.IDMVTSTOCK "
+                + "WHERE m.ETAT = 11 AND f.IDPRODUIT = ? AND m.IDMAGASIN = ?) "
+                + "- (SELECT NVL(SUM(NVL(sf.SORTIE, 0) - NVL(sf.ENTREE, 0)), 0) "
+                + "FROM STOCK_ENGAGE_FILLE sf JOIN STOCK_ENGAGE se ON se.ID = sf.IDMVTSTOCK "
+                + "WHERE se.ETAT = 11 AND sf.IDPRODUIT = ? AND se.IDMAGASIN = ?) AS DISPONIBLE "
+                + "FROM DUAL";
+        try (PreparedStatement statement = c.prepareStatement(sql)) {
+            statement.setString(1, idProduit);
+            statement.setString(2, idMagasin);
+            statement.setString(3, idProduit);
+            statement.setString(4, idMagasin);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return valeur(result.getBigDecimal("DISPONIBLE"));
+            }
+        }
+    }
+
+    private static BigDecimal valeur(Double valeur) {
+        return valeur == null ? ZERO : BigDecimal.valueOf(valeur.doubleValue());
+    }
+
+    private static BigDecimal valeur(BigDecimal valeur) {
+        return valeur == null ? ZERO : valeur;
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     public String getId() {

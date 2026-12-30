@@ -1,11 +1,23 @@
 package achat;
 
 import bean.ClassMere;
+import referentiel.Produit;
+import stock.MvtStock;
+import stock.MvtStockFille;
+import stock.StockEngage;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.util.ArrayList;
+import java.util.List;
 
 public class BonDeLivraisonFournisseur extends ClassMere {
+
+    private static final String TYPE_MOUVEMENT_ENTREE = "TPMVST000001";
 
     private String id;
     private String remarque;
@@ -56,6 +68,150 @@ public class BonDeLivraisonFournisseur extends ClassMere {
     @Override
     public String getNomClasseFille() {
         return "achat.BonDeLivraisonFournisseurFille";
+    }
+
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour valider une livraison fournisseur.");
+        }
+
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+
+        try {
+            creerMouvementEntree(utilisateur, c);
+            Object resultat = super.validerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private void creerMouvementEntree(String utilisateur, Connection c) throws Exception {
+        if (normaliser(id) == null) {
+            throw new IllegalStateException("La livraison fournisseur doit être enregistrée avant sa validation.");
+        }
+
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ETAT, MAGASIN, DATY FROM AS_BONDELIVRAISON WHERE ID = ? FOR UPDATE")) {
+            statement.setString(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new IllegalStateException("Livraison fournisseur introuvable : " + id);
+                }
+                int etatActuel = result.getInt("ETAT");
+                if (etatActuel == 11) {
+                    throw new IllegalStateException("La livraison fournisseur est déjà validée : " + id);
+                }
+                if (etatActuel <= 0) {
+                    throw new IllegalStateException(
+                            "Une livraison fournisseur annulée ne peut pas être validée : " + id);
+                }
+                magasin = result.getString("MAGASIN");
+                daty = result.getDate("DATY");
+            }
+        }
+        if (normaliser(magasin) == null) {
+            throw new IllegalStateException("Le magasin est obligatoire sur la livraison fournisseur.");
+        }
+
+        BonDeLivraisonFournisseurFille[] details =
+                (BonDeLivraisonFournisseurFille[]) getFille("AS_BONDELIVRAISON_FILLE", c, "");
+        if (details == null || details.length == 0) {
+            throw new IllegalStateException("La livraison fournisseur doit contenir au moins une ligne.");
+        }
+
+        List<MvtStockFille> lignesEntree = new ArrayList<MvtStockFille>();
+        for (BonDeLivraisonFournisseurFille detail : details) {
+            String idProduit = normaliser(detail.getProduit());
+            if (normaliser(detail.getId()) == null || idProduit == null
+                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                throw new IllegalStateException(
+                        "Chaque ligne de livraison doit avoir un produit et une quantité positive.");
+            }
+
+            Produit produit = (Produit) new Produit().getById(idProduit, null, c);
+            if (produit == null) {
+                throw new IllegalStateException("Produit introuvable : " + idProduit);
+            }
+            if (!StockEngage.estProduitStockable(produit)) {
+                continue;
+            }
+
+            double taux = detail.getTauxdechange() == null ? 1 : detail.getTauxdechange().doubleValue();
+            if (Double.isNaN(taux) || Double.isInfinite(taux) || taux < 0) {
+                throw new IllegalStateException("Le taux de change est invalide pour le produit " + idProduit);
+            }
+            double pu = detail.getPu() == null ? 0 : detail.getPu().doubleValue();
+            if (Double.isNaN(pu) || Double.isInfinite(pu) || pu < 0) {
+                throw new IllegalStateException("Le prix unitaire est invalide pour le produit " + idProduit);
+            }
+
+            MvtStockFille ligne = new MvtStockFille();
+            ligne.setIdproduit(idProduit);
+            ligne.setDesignation(detail.getDesignation());
+            ligne.setEntree(detail.getQuantite());
+            ligne.setSortie(Double.valueOf(0));
+            ligne.setPu(pu * taux);
+            ligne.setReste(Double.valueOf(0));
+            lignesEntree.add(ligne);
+        }
+
+        if (lignesEntree.isEmpty()) {
+            return;
+        }
+
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ID FROM MVTSTOCK WHERE IDOBJET = ? AND IDMAGASIN = ? "
+                        + "AND IDTYPEMVSTOCK = ? AND ETAT = 11")) {
+            statement.setString(1, id);
+            statement.setString(2, magasin);
+            statement.setString(3, TYPE_MOUVEMENT_ENTREE);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    throw new IllegalStateException(
+                            "Un mouvement d'entrée existe déjà pour la livraison fournisseur " + id);
+                }
+            }
+        }
+
+        MvtStock mouvement = new MvtStock();
+        mouvement.setIdobjet(id);
+        mouvement.setDaty(daty);
+        mouvement.setDesignation("Mouvement de stock relatif à la livraison " + id);
+        mouvement.setIdpoint(magasin);
+        mouvement.setIdtypemvstock(TYPE_MOUVEMENT_ENTREE);
+        mouvement.setIdmagasin(magasin);
+        mouvement.setFille(lignesEntree.toArray(new MvtStockFille[lignesEntree.size()]));
+        mouvement.createObject(utilisateur, c);
+        mouvement.validerObject(utilisateur, c);
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     public String getId() {

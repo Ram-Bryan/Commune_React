@@ -4,8 +4,17 @@ import bean.ClassMere;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.util.ArrayList;
+import java.util.List;
 
 public class TransfertStock extends ClassMere {
+
+    private static final String TYPE_MOUVEMENT_ENTREE = "TPMVST000001";
+    private static final String TYPE_MOUVEMENT_SORTIE = "TPMVST000022";
 
     private String id;
     private String designation;
@@ -56,6 +65,147 @@ public class TransfertStock extends ClassMere {
     @Override
     public String getNomClasseFille() {
         return "stock.TransfertStockDetails";
+    }
+
+    @Override
+    public Object validerObject(String utilisateur, Connection c) throws Exception {
+        if (c == null) {
+            throw new IllegalArgumentException("La connexion est obligatoire pour valider un transfert.");
+        }
+
+        boolean gererTransaction = c.getAutoCommit();
+        Savepoint savepoint = null;
+        if (gererTransaction) {
+            c.setAutoCommit(false);
+        } else {
+            savepoint = c.setSavepoint();
+        }
+
+        try {
+            creerMouvements(utilisateur, c);
+            Object resultat = super.validerObject(utilisateur, c);
+            if (gererTransaction) {
+                c.commit();
+            }
+            return resultat;
+        } catch (Exception e) {
+            try {
+                if (gererTransaction) {
+                    c.rollback();
+                } else if (savepoint != null) {
+                    c.rollback(savepoint);
+                }
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            if (gererTransaction) {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private void creerMouvements(String utilisateur, Connection c) throws Exception {
+        if (normaliser(id) == null) {
+            throw new IllegalStateException("Le transfert doit être enregistré avant sa validation.");
+        }
+
+        try (PreparedStatement statement = c.prepareStatement(
+                "SELECT ETAT, IDMAGASINDEPART, IDMAGASINARRIVE FROM TRANSFERTSTOCK "
+                        + "WHERE ID = ? FOR UPDATE")) {
+            statement.setString(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new IllegalStateException("Transfert introuvable : " + id);
+                }
+                int etatActuel = result.getInt("ETAT");
+                if (etatActuel == 11) {
+                    throw new IllegalStateException("Le transfert est déjà validé : " + id);
+                }
+                if (etatActuel <= 0) {
+                    throw new IllegalStateException("Un transfert annulé ne peut pas être validé : " + id);
+                }
+                idmagasindepart = result.getString("IDMAGASINDEPART");
+                idmagasinarrive = result.getString("IDMAGASINARRIVE");
+            }
+        }
+        controler(c);
+        if (Integer.valueOf(1).equals(isvente)) {
+            throw new IllegalStateException(
+                    "Les transferts avec conversion de vente ne sont pas encore pris en charge.");
+        }
+
+        TransfertStockDetails[] details =
+                (TransfertStockDetails[]) getFille("TRANSFERTSTOCKDETAILS", c, "");
+        if (details == null || details.length == 0) {
+            throw new IllegalStateException("Le transfert doit contenir au moins une ligne.");
+        }
+
+        List<MvtStockFille> lignesSortie = new ArrayList<MvtStockFille>();
+        for (TransfertStockDetails detail : details) {
+            String idProduit = normaliser(detail.getIdproduit());
+            if (normaliser(detail.getId()) == null || idProduit == null
+                    || detail.getQuantite() == null || Double.isNaN(detail.getQuantite())
+                    || Double.isInfinite(detail.getQuantite()) || detail.getQuantite().doubleValue() <= 0) {
+                throw new IllegalStateException("Chaque ligne du transfert doit avoir un produit et une quantité positive.");
+            }
+            MvtStockFille ligne = new MvtStockFille();
+            ligne.setIdproduit(idProduit);
+            ligne.setIdtransfertdetail(detail.getId());
+            ligne.setDesignation(detail.getRemarque());
+            ligne.setEntree(Double.valueOf(0));
+            ligne.setSortie(detail.getQuantite());
+            ligne.setPu(detail.getPu());
+            ligne.setMvtsrc(normaliser(detail.getIdsource()));
+            ligne.setReste(Double.valueOf(0));
+            lignesSortie.add(ligne);
+        }
+
+        MvtStock mouvementSortie = creerMouvement(utilisateur, c, idmagasindepart,
+                TYPE_MOUVEMENT_SORTIE, "sortie", lignesSortie);
+        mouvementSortie.validerObject(utilisateur, c);
+
+        MvtStockFille[] sortiesValidees =
+                (MvtStockFille[]) mouvementSortie.getFille("MVTSTOCKFILLE", c, "");
+        if (sortiesValidees == null || sortiesValidees.length == 0) {
+            throw new IllegalStateException("Le mouvement de sortie du transfert ne contient aucune ligne.");
+        }
+
+        List<MvtStockFille> lignesEntree = new ArrayList<MvtStockFille>();
+        for (MvtStockFille sortie : sortiesValidees) {
+            MvtStockFille entree = new MvtStockFille();
+            entree.setIdproduit(sortie.getIdproduit());
+            entree.setIdtransfertdetail(sortie.getIdtransfertdetail());
+            entree.setDesignation(sortie.getDesignation());
+            entree.setEntree(sortie.getSortie());
+            entree.setSortie(Double.valueOf(0));
+            entree.setPu(sortie.getPu());
+            entree.setMvtsrc(sortie.getMvtsrc());
+            entree.setReste(Double.valueOf(0));
+            lignesEntree.add(entree);
+        }
+
+        MvtStock mouvementEntree = creerMouvement(utilisateur, c, idmagasinarrive,
+                TYPE_MOUVEMENT_ENTREE, "entrée", lignesEntree);
+        mouvementEntree.validerObject(utilisateur, c);
+    }
+
+    private MvtStock creerMouvement(String utilisateur, Connection c, String idMagasin,
+            String idTypeMouvement, String sens, List<MvtStockFille> lignes) throws Exception {
+        MvtStock mouvement = new MvtStock();
+        mouvement.setDaty(daty);
+        mouvement.setIdtransfert(id);
+        mouvement.setIdmagasin(idMagasin);
+        mouvement.setIdtypemvstock(idTypeMouvement);
+        mouvement.setDesignation("Transfert " + designation + " (" + sens + ")");
+        mouvement.setFille(lignes.toArray(new MvtStockFille[lignes.size()]));
+        mouvement.createObject(utilisateur, c);
+        return mouvement;
+    }
+
+    private static String normaliser(String valeur) {
+        return valeur == null || valeur.trim().isEmpty() ? null : valeur.trim();
     }
 
     public String getId() {
