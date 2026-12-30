@@ -18,7 +18,7 @@ public class FactureFournisseurFilleCpl extends FactureFournisseurFille {
     private Double montantttc;
 
     public FactureFournisseurFilleCpl() throws Exception {
-        setNomTable("APJ_FACTUREFOURNISSEURFILLE_CPL");
+        setNomTable("APJ_FACTURE_FOURN_FILLE_CPL");
     }
 
     public String getIdproduitlib() {

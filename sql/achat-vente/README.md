@@ -19,9 +19,16 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/run_all.sql
 ```
 
-`run_all.sql` enchaîne le reset (`drop.sql`), les droits `AKOHO`, le schéma
-(`002` à `005`), l'import (`007` à `009`), la vérification (`010`), puis les vues
-applicatives (`vues.sql`) et la vue `DASHBOARD_LIB` étendue (`dashboardlib.sql`).
+`run_all.sql` enchaîne, dans l'ordre :
+1. le reset (`drop.sql`) et les droits `AKOHO` (`006`) ;
+2. le schéma (`002` à `005`) et la migration additive
+   `migrations/V001__add_mvtsrc_to_bl_client.sql` (colonne `MVTSRC` du détail des
+   livraisons client) ;
+3. l'import (`007` à `009`) et la vérification (`010`) ;
+4. les vues applicatives (`vues.sql`, qui inclut les 38 vues de lecture et les
+   41 vues `APJ_*` de l'API) ;
+5. la vue et les agrégats `DASHBOARD_LIB` (`dashboardlib.sql`).
+
 Les évolutions additives sont versionnées dans `migrations/`, une migration par
 changement. `run_all.sql` les rejoue après la création du schéma, mais cette
 commande réinitialise d'abord les tables : elle est réservée à une installation
@@ -38,10 +45,12 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 Cette migration ajoute `MVTSRC` au détail des livraisons client, sans modifier les
 lignes existantes. Elle est idempotente et peut être relancée sans erreur.
 
-Pour ne (re)créer que les vues après l'import :
+Pour mettre à jour une base déjà importée sans reset (migration BL client puis
+vues et dashboard), exécuter les trois scripts dans cet ordre :
 
 ```sql
 CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/migrations/V001__add_mvtsrc_to_bl_client.sql
 @/tmp/achat-vente/vues.sql
 @/tmp/achat-vente/dashboardlib.sql
 ```
@@ -64,6 +73,7 @@ CONNECT akoho/Akoho123@//127.0.0.1:1521/EE.oracle.docker
 CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/002_referentiels.sql
 @/tmp/achat-vente/003_vente.sql
+@/tmp/achat-vente/migrations/V001__add_mvtsrc_to_bl_client.sql
 @/tmp/achat-vente/004_achat.sql
 @/tmp/achat-vente/005_stock.sql
 @/tmp/achat-vente/007_import_donnees.sql
