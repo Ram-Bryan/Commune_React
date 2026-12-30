@@ -207,14 +207,11 @@ public class BonDeLivraisonClient extends ClassMere {
             if (!StockEngage.estProduitStockable(produit)) {
                 continue;
             }
-            if ("LOT".equalsIgnoreCase(produit.getTypestock())) {
-                throw new IllegalStateException("La livraison du produit " + idProduit
-                        + " est différée : aucun lot source n'est défini sur le détail de livraison.");
-            }
 
             MvtStockFille ligne = new MvtStockFille();
             ligne.setIdproduit(idProduit);
             ligne.setIdventedetail(idDetailVente);
+            ligne.setMvtsrc(normaliser(detail.getMvtsrc()));
             ligne.setEntree(Double.valueOf(0));
             ligne.setSortie(detail.getQuantite());
             ligne.setReste(Double.valueOf(0));

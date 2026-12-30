@@ -22,6 +22,21 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 `run_all.sql` enchaîne le reset (`drop.sql`), les droits `AKOHO`, le schéma
 (`002` à `005`), l'import (`007` à `009`), la vérification (`010`), puis les vues
 applicatives (`vues.sql`) et la vue `DASHBOARD_LIB` étendue (`dashboardlib.sql`).
+Les évolutions additives sont versionnées dans `migrations/`, une migration par
+changement. `run_all.sql` les rejoue après la création du schéma, mais cette
+commande réinitialise d'abord les tables : elle est réservée à une installation
+neuve ou à un reset volontaire.
+
+Pour mettre à jour une base déjà importée sans la réinitialiser, copier les scripts
+puis exécuter la migration additive dans SQL*Plus :
+
+```sql
+CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
+@/tmp/achat-vente/migrations/V001__add_mvtsrc_to_bl_client.sql
+```
+
+Cette migration ajoute `MVTSRC` au détail des livraisons client, sans modifier les
+lignes existantes. Elle est idempotente et peut être relancée sans erreur.
 
 Pour ne (re)créer que les vues après l'import :
 

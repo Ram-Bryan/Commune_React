@@ -11,6 +11,7 @@ public class BonDeLivraisonClientFille extends ClassFille {
     private String numbl;
     private Double quantite;
     private String idventedetail;
+    private String mvtsrc;
     private String unite;
     private String idbc_fille;
 
@@ -84,6 +85,14 @@ public class BonDeLivraisonClientFille extends ClassFille {
 
     public void setIdventedetail(String idventedetail) {
         this.idventedetail = idventedetail;
+    }
+
+    public String getMvtsrc() {
+        return mvtsrc;
+    }
+
+    public void setMvtsrc(String mvtsrc) {
+        this.mvtsrc = mvtsrc;
     }
 
     public String getUnite() {

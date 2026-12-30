@@ -16,6 +16,7 @@ CONNECT akoho/Akoho123@//127.0.0.1:1521/EE.oracle.docker
 CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 @/tmp/achat-vente/002_referentiels.sql
 @/tmp/achat-vente/003_vente.sql
+@/tmp/achat-vente/migrations/V001__add_mvtsrc_to_bl_client.sql
 @/tmp/achat-vente/004_achat.sql
 @/tmp/achat-vente/005_stock.sql
 @/tmp/achat-vente/007_import_donnees.sql
