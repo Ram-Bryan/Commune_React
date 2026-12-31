@@ -11,6 +11,57 @@ parties indépendantes :
 - **`docs/`** — spécifications du projet et documentation du framework APJ ;
 - **`tools/`** — gabarit `new-java.sh` de génération d'un squelette APJ.
 
+## Démarrage rapide
+
+Pour lancer le projet complet sur une machine de développement, suivre les
+étapes dans cet ordre. Le guide détaillé (création de la base, migrations,
+smoke-tests et dépannage) est dans [`docs/setup.md`](docs/setup.md).
+
+**Prérequis** : Node.js 22 LTS (ou version compatible avec Angular 21) et npm,
+JDK 17 ou plus récent, Ant, une base Oracle 11g accessible sur le port `1521`
+et Tomcat 9 sur le port `8080`.
+
+1. **Préparer la base Oracle.** Sur une base existante, ne rien rejouer. Pour
+   une nouvelle base, restaurer l'instantané (structure SQL + données Data Pump)
+   depuis la racine du dépôt :
+
+   ```bash
+   ./sql/snapshot/restore-snapshot.sh
+   ```
+
+   Détails et options dans [`sql/snapshot/README.md`](sql/snapshot/README.md).
+   Les anciens scripts `sql/1-init.sql`, `sql/2-apj.sql`, `sql/4-schema.sql`,
+   `sql/5-seed.sql` et `sql/achat-vente/*` restent dans le dépôt à titre
+   historique et ne sont plus nécessaires pour une installation neuve.
+2. **Configurer la connexion JDBC** dans
+   `backend/src/main/resources/apj.properties`.
+3. **Déposer les jars backend** dans `backend/lib/` et `backend/lib/provided/`
+   (liste dans [`backend/lib/README.md`](backend/lib/README.md)).
+4. **Construire et déployer l'API**, avec Tomcat 9 démarré :
+
+   ```bash
+   cd backend
+   ./build.sh
+   ```
+
+   Le WAR est copié dans le dossier `webapps` de Tomcat sous le contexte
+   `/commune`. Vérifier que Tomcat répond sur
+   `http://localhost:8080/commune/api/v1/apj`.
+5. **Lancer le frontend** dans un autre terminal :
+
+   ```bash
+   cd frontend
+   npm install
+   npm start
+   ```
+
+6. **Ouvrir** `http://localhost:4200` et se connecter avec le compte de
+   démonstration `admin` / `test`.
+
+Le frontend envoie `/api` vers `http://localhost:8080/commune/api` via le proxy
+Angular. Les commandes de vérification de l'API (`curl`, smoke-tests) sont
+détaillées dans [`docs/setup.md`](docs/setup.md#vérifier-lapi-rest).
+
 ## Frontend Angular
 
 ```bash
@@ -46,9 +97,11 @@ Prérequis : JDK 17 ou plus récent (driver `ojdbc17`), Ant, une base Oracle
 accessible et Tomcat 9 sur le port `8080`. Tomcat 9 est le conteneur testé ;
 WildFly n'est pas couvert par le parcours de mise en place actuel.
 
-1. Pour une nouvelle base uniquement, exécuter les scripts dans l'ordre :
-   `sql/1-init.sql`, `sql/2-apj.sql`, `sql/4-schema.sql`, `sql/5-seed.sql`.
-   Ne pas les rejouer sur une base déjà initialisée.
+1. Pour une nouvelle base uniquement, restaurer l'instantané avec
+   `./sql/snapshot/restore-snapshot.sh` : `sql/snapshot/structure.sql` recrée la
+   structure et `sql/snapshot/data.dmp` charge les données via Oracle Data Pump
+   (voir [`sql/snapshot/README.md`](sql/snapshot/README.md)). Ne pas rejouer les
+   scripts historiques sur une base déjà initialisée.
 2. Configurer la connexion dans `backend/src/main/resources/apj.properties`.
 3. Déposer les jars dans `backend/lib/` et `backend/lib/provided/`
    (voir `backend/lib/README.md`).

@@ -241,6 +241,26 @@ Ne suivre cette section que pour une nouvelle base vide. L'exécution de
 `4-schema.sql` et `5-seed.sql` n'est pas une procédure de mise à jour et ne doit
 pas être répétée sur un schéma déjà initialisé.
 
+### Méthode recommandée : instantané complet
+
+Depuis la racine du dépôt, avec le conteneur Oracle `oracle11g` démarré :
+
+```bash
+./sql/snapshot/restore-snapshot.sh
+```
+
+Le script crée le compte `commune` s'il n'existe pas, importe la structure
+(`sql/snapshot/structure.sql`), charge les données avec Oracle Data Pump
+(`sql/snapshot/data.dmp`), puis réactive et valide les clés étrangères. Il
+refuse d'écraser un schéma déjà peuplé. Les options (`ORACLE_CONTAINER`,
+`DB_USER`, `DB_PASSWORD`, etc.) et la régénération de l'instantané sont
+documentées dans [`sql/snapshot/README.md`](../sql/snapshot/README.md).
+
+### Ancienne procédure manuelle (historique)
+
+La procédure ci-dessous reste documentée pour référence ; elle n'est plus
+nécessaire pour une installation neuve.
+
 Créer le conteneur si nécessaire :
 
 ```bash
