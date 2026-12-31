@@ -1,7 +1,7 @@
 -- Migration des données achat / vente / stock : import depuis AKOHO.
 --
 -- À exécuter connecté en COMMUNE, après avoir exécuté 006_grants_select_akoho.sql en AKOHO :
---   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/007_import_donnees.sql
+--   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/archive/achat-vente/007_import_donnees.sql
 --
 -- Prérequis : le schéma cible (scripts 002 à 005) est créé et les tables sont vides.
 -- Les INSERT ... SELECT sont exécutés côté serveur Oracle, dans l'ordre des dépendances.

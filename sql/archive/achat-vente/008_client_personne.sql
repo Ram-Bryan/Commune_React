@@ -1,7 +1,7 @@
 -- Migration des données achat / vente / stock : rapprochement PERSONNE / CLIENT.
 --
 -- À exécuter connecté en COMMUNE, après 007_import_donnees.sql :
---   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/008_client_personne.sql
+--   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/archive/achat-vente/008_client_personne.sql
 --
 -- 1. Les CLIENT legacy importés (IDPERSONNE NULL) sont rattachés à une PERSONNE
 --    uniquement si le nom complet normalisé (NOM + PRENOM, majuscules, espaces

@@ -1,6 +1,6 @@
 -- Migration 004 : documents d'achat du module achat / vente / stock.
 --
--- Source : sql/module.sql (schéma legacy AKOHO), sans données.
+-- Source : sql/archive/module.sql (schéma legacy AKOHO), sans données.
 -- Adaptations : FK vers DEVISE et TYPE_FACTURE supprimées (colonnes
 -- conservées), types harmonisés.
 

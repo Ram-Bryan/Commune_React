@@ -28,7 +28,8 @@
 
 ## Objectif
 
-Régler les points de Priorité 1 puis de Priorité 2 du document `MANQUE-MOTEUR.md`.
+Régler les points de Priorité 1 puis de Priorité 2 du document
+[`MANQUE-MOTEUR.md`](../archive/refractor/MANQUE-MOTEUR.md) (archivé).
 
 Pour ce MVP :
 

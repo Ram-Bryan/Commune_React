@@ -1,6 +1,6 @@
 -- Migration 003 : documents de vente du module achat / vente / stock.
 --
--- Source : sql/module.sql (schéma legacy AKOHO), sans données.
+-- Source : sql/archive/module.sql (schéma legacy AKOHO), sans données.
 -- Adaptations : FK vers DEVISE supprimées (colonnes conservées), types
 -- harmonisés, VENTE_DETAILS.QTE en NUMBER(30,5).
 

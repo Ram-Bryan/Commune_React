@@ -1,7 +1,7 @@
 -- Migration des données achat / vente / stock : recalage des séquences.
 --
 -- À exécuter connecté en COMMUNE, après 007_import_donnees.sql et 008_client_personne.sql :
---   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/009_sequences.sql
+--   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/archive/achat-vente/009_sequences.sql
 --
 -- Pour chaque table, la séquence SEQ_* est positionnée au-dessus du plus grand
 -- numéro de séquence présent dans les ID importés, afin que GETSEQ_* ne produise

@@ -1,7 +1,7 @@
 -- Extraction DDL des objets du module achat/vente/stock vers /tmp/module.sql
 -- Usage (SQL*Plus non interactif, connecte avec l'utilisateur PROPRIETAIRE) :
 --   sqlplus -s commune/Commune123 @/tmp/extract_module.sql
--- Le fichier est ensuite recopie sur l'hote vers sql/module.sql.
+-- Le fichier est ensuite recopie sur l'hote vers sql/archive/module.sql.
 
 SET ECHO OFF
 SET TERMOUT OFF

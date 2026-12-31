@@ -1,6 +1,6 @@
 -- Migration 002 : référentiels du module achat / vente / stock.
 --
--- Source : sql/module.sql (schéma legacy AKOHO) et décisions de
+-- Source : sql/archive/module.sql (schéma legacy AKOHO) et décisions de
 -- docs/todo-migration-B.md.
 --
 -- Périmètre : tables référentielles uniquement, sans données (le seed

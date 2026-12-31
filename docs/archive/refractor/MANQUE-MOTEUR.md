@@ -2,9 +2,9 @@
 
 > **Document historique.** Cette analyse décrit l’état initial du core
 > `core/affichage`. Les manques ont depuis été traités ou reportés : voir la
-> checklist à jour dans [`todo-moteur.md`](todo-moteur.md) et le plan des
+> checklist à jour dans [`todo-moteur.md`](../../refractor/todo-moteur.md) et le plan des
 > écrans métier (dont l’écran Acte dédié) dans
-> [`../../frontend/todo-frontend-projet.md`](../../frontend/todo-frontend-projet.md).
+> [`../../../frontend/todo-frontend-projet.md`](../../../frontend/todo-frontend-projet.md).
 
 ## But du document
 

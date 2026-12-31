@@ -186,26 +186,19 @@ Le test vérifie que `testrefus` peut créer et modifier un logement, que la
 suppression de ce logement lui répond `403`, qu'aucune trace de suppression
 n'est écrite, puis que l'administrateur peut le supprimer.
 
-## Migrations Oracle
+## Évolutions de la base Oracle
 
-Ne pas rejouer `4-schema.sql` ni `5-seed.sql` sur une base existante. Les
-évolutions ordonnées et vérifiées passent par `sql/migrations/` (voir
-[`sql/migrations/README.md`](../sql/migrations/README.md)) :
+Ne pas rejouer les scripts historiques `sql/archive/4-schema.sql` ni
+`sql/archive/5-seed.sql` sur une base existante. Les évolutions de schéma ou de
+données sont appliquées sur la base Oracle cible, puis intégrées à l'instantané
+(`sql/snapshot/structure.sql` et `sql/snapshot/data.dmp`) avec :
 
 ```bash
-python3 sql/migrations/migrate.py status
-python3 sql/migrations/migrate.py verify
-python3 sql/migrations/migrate.py apply
+./sql/snapshot/export-snapshot.sh
 ```
 
-`status` lit le journal `APJ_SCHEMA_MIGRATION` sans rien modifier, `verify`
-échoue s'il reste une migration en attente ou si un checksum diverge, et
-`apply` applique les migrations en attente dans l'ordre. Sur une base déjà
-initialisée avant le journal, lancer `apply` une fois : `001_baseline.sql`
-vérifie seulement les préconditions du socle existant et enregistre la
-baseline, sans modifier les données de démonstration. Le script utilise
-SQL*Plus local s'il est présent, sinon `docker exec` dans le conteneur Oracle
-`oracle` configurable par `APJ_ORACLE_CONTAINER`.
+L'instantané régénéré devient la référence pour les installations neuves et les
+restaurations via `./sql/snapshot/restore-snapshot.sh`.
 
 ## Coordonnées de Logement (`double` primitif)
 
@@ -237,9 +230,10 @@ backend ; il n'y a plus de mock local (`API_BASE_URL` est défini dans
 
 ## Initialiser une nouvelle base uniquement
 
-Ne suivre cette section que pour une nouvelle base vide. L'exécution de
-`4-schema.sql` et `5-seed.sql` n'est pas une procédure de mise à jour et ne doit
-pas être répétée sur un schéma déjà initialisé.
+Ne suivre cette section que pour une nouvelle base vide. L'exécution des
+scripts historiques `sql/archive/4-schema.sql` et `sql/archive/5-seed.sql` n'est
+pas une procédure de mise à jour et ne doit pas être répétée sur un schéma déjà
+initialisé.
 
 ### Méthode recommandée : instantané complet
 
@@ -271,10 +265,10 @@ docker run -d --name oracle11g --restart unless-stopped --shm-size=1g \
 Depuis la racine du dépôt, copier les scripts dans le conteneur :
 
 ```bash
-docker cp sql/1-init.sql oracle11g:/tmp/1-init.sql
-docker cp sql/2-apj.sql oracle11g:/tmp/2-apj.sql
-docker cp sql/4-schema.sql oracle11g:/tmp/4-schema.sql
-docker cp sql/5-seed.sql oracle11g:/tmp/5-seed.sql
+docker cp sql/archive/1-init.sql oracle11g:/tmp/1-init.sql
+docker cp sql/archive/2-apj.sql oracle11g:/tmp/2-apj.sql
+docker cp sql/archive/4-schema.sql oracle11g:/tmp/4-schema.sql
+docker cp sql/archive/5-seed.sql oracle11g:/tmp/5-seed.sql
 docker exec -it oracle11g bash
 ```
 

@@ -301,8 +301,10 @@ donnerait `/api/v1/apj/animal` et `/apj/animal`.
 
 ### 6.1. Base de données
 
-Pour une base neuve, ajouter au schéma (`sql/4-schema.sql`) ; pour une base
-existante, créer une migration SQL dans `sql/migrations/` :
+Pour une base neuve, ajouter au schéma (instantané
+`sql/snapshot/structure.sql`, référence historique `sql/archive/4-schema.sql`) ;
+pour une base existante, appliquer la modification en base puis régénérer
+l'instantané :
 
 ```sql
 CREATE TABLE ANIMAL (
@@ -575,8 +577,9 @@ Il ne faut donc **pas** redéclarer `@ApjLookup(nom = "personnes")` sur
 
 ### 7.1. Base de données
 
-Table + séquence + fonction, dans `sql/4-schema.sql` (base neuve) ou dans une
-migration `sql/migrations/` (base existante) :
+Table + séquence + fonction, dans l'instantané de structure
+(`sql/snapshot/structure.sql`, référence historique `sql/archive/4-schema.sql`)
+ou appliquées en base existante puis exportées :
 
 ```sql
 CREATE TABLE FACTURE (

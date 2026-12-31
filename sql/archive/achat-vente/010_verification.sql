@@ -1,7 +1,7 @@
 -- Migration des données achat / vente / stock : vérification post-import.
 --
 -- À exécuter connecté en COMMUNE, après 006, 007, 008 et 009 :
---   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/010_verification.sql
+--   sqlplus commune/Commune123@//127.0.0.1:1521/EE.oracle.docker @sql/archive/achat-vente/010_verification.sql
 --
 -- Contrôles : comptages AKOHO/COMMUNE, cohérence PERSONNE/CLIENT,
 -- contraintes et objets, position des séquences. Statut attendu : OK partout ;

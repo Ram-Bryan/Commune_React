@@ -1,9 +1,14 @@
 # Ajouter un type d’acte et son métier
 
 Ce guide décrit l’implémentation actuelle du projet Java/APJ. Les sources de
-vérité sont `sql/4-schema.sql`, `sql/5-seed.sql`, les modèles
+vérité sont l’instantané Oracle
+[`structure.sql`](../sql/snapshot/structure.sql) et
+[`data.dmp`](../sql/snapshot/data.dmp) (régénérés par
+`sql/snapshot/export-snapshot.sh`), les modèles
 `backend/src/main/java/commune/` et les décisions de
 [`api/POINTS-A-VALIDER-BACKEND.md`](../api/POINTS-A-VALIDER-BACKEND.md).
+Les anciens scripts `sql/archive/4-schema.sql` et `sql/archive/5-seed.sql`
+sont conservés à titre historique.
 
 > Les références à l’ancienne application C# (`OperationActe.cs`,
 > `Saisie.cshtml`, `apresTarif.cshtml`, etc.) sont conservées uniquement comme
@@ -89,10 +94,12 @@ ci-dessous).
 
 ### En SQL, pour les références/jeux de données
 
-Le schéma courant est défini dans [`4-schema.sql`](../sql/4-schema.sql), tandis
-que les références de démonstration sont dans
-[`5-seed.sql`](../sql/5-seed.sql). Exemple de type sans effet métier
-particulier, avec logement obligatoire :
+Le schéma courant est décrit dans l’instantané
+[`structure.sql`](../sql/snapshot/structure.sql), et les données de
+démonstration dans [`data.dmp`](../sql/snapshot/data.dmp). Les anciens scripts
+[`4-schema.sql`](../sql/archive/4-schema.sql) et
+[`5-seed.sql`](../sql/archive/5-seed.sql) sont conservés à titre historique.
+Exemple de type sans effet métier particulier, avec logement obligatoire :
 
 ```sql
 INSERT INTO TYPE_ACTE
@@ -120,10 +127,11 @@ séquence/fonction prévue par le schéma lors d’une insertion applicative) ; 
 pas réutiliser un code `TAC…` / `TNE…` existant. Les scripts Oracle utilisent
 les noms de colonnes sans underscore.
 
-Insérer les lignes nécessaires dans `sql/5-seed.sql` à l’endroit de la section
-des types/champs, avant `COMMIT`. Cette modification est à faire en SQL source :
-une ligne créée manuellement dans une base locale ne sera pas reproduite après
-réinitialisation.
+Insérer les lignes nécessaires via l’API (`POST /api/v1/apj/types-actes` et
+`types-actes-champs`) ou directement dans la base, puis régénérer l’instantané
+avec `./sql/snapshot/export-snapshot.sh`. Une ligne créée seulement dans une
+base locale sans régénération de l’instantané ne sera pas reproduite lors
+d’une restauration.
 
 ### Règles des champs spécifiques dans `Acte`
 
@@ -166,7 +174,8 @@ dans la configuration quand c’est suffisant, plutôt que d’être codées ave
 ### Étape B — déclarer l’opération dans le code Java
 
 1. Ajouter la valeur dans `TypeActe.OPERATIONS` et dans la contrainte `CHECK`
-   `typeacte_operation_ck` de `sql/4-schema.sql`, ainsi que dans le type
+   `typeacte_operation_ck` du schéma (voir `sql/snapshot/structure.sql` ;
+   référence historique `sql/archive/4-schema.sql`), ainsi que dans le type
    TypeScript correspondant si l’UI doit la proposer.
 2. Vérifier que `TypeActe.controler(Connection)` reconnaît la nouvelle valeur
    et que les seeds SQL restent cohérents.
@@ -242,19 +251,19 @@ quand l’opération est déclenchée via l’API générique.
 
 ### Étape E — schéma, seeds et vues
 
-Si les champs existants dans `ACTE` et `TYPE_ACTE_CHAMP` suffisent, aucune colonne n’est nécessaire. Ajouter alors le code du type et ses champs dans `5-seed.sql`.
+Si les champs existants dans `ACTE` et `TYPE_ACTE_CHAMP` suffisent, aucune colonne n’est nécessaire. Ajouter alors le code du type et ses champs dans la base (voir API ci-dessus), puis régénérer l’instantané.
 
 Si le métier requiert une nouvelle donnée persistée :
 
-1. Modifier `sql/4-schema.sql` : colonne/table, contraintes, index et clés
-   étrangères nécessaires.
+1. Appliquer la modification de schéma dans la base cible : colonne/table,
+   contraintes, index et clés étrangères nécessaires.
 2. Respecter Oracle 11g ; ne pas introduire de syntaxe JSON 12c+ ou de valeurs métier calculées par trigger.
 3. Mettre à jour les modèles Java et les annotations `@ApjChamp` concernés. Le
    mapping APJ fait correspondre les propriétés aux colonnes ; les noms doivent
    être compatibles.
 4. Mettre à jour les vues `_LIB` et classes de lecture lorsqu’elles exposent ces données.
-5. Ajouter des données cohérentes dans `5-seed.sql` et le nettoyage requis dans `drop.sql` si un nouvel objet de schéma est introduit.
-6. Mettre à jour les scripts depuis leurs sources versionnées ; ne pas compter sur une modification faite seulement dans Oracle.
+5. Ajouter des données cohérentes en base si nécessaire.
+6. Toujours régénérer l’instantané avec `./sql/snapshot/export-snapshot.sh` après une modification de schéma ou de données ; ne pas compter sur une modification faite seulement dans Oracle.
 
 La table `TYPE_ACTE_NECESSAIRE` peut créer des brouillons d’actes requis
 automatiquement. `Acte.createObject` détecte les cycles ; ajouter une relation
@@ -305,12 +314,12 @@ Pour chaque nouvelle opération, vérifier au minimum :
 
 | Besoin | Fichiers généralement concernés |
 |---|---|
-| Nouveau code de type, opération existante, tarif/champs | `sql/5-seed.sql` ou API `/api/v1/apj/types-actes` et `types-actes-champs` |
-| Nouvelle opération | `TypeActe.java` (`OPERATIONS`), `Acte.java`, `sql/4-schema.sql` (contrainte `CHECK`) et `sql/5-seed.sql` |
+| Nouveau code de type, opération existante, tarif/champs | API `/api/v1/apj/types-actes` et `types-actes-champs` (ou base), puis régénération de l’instantané (`sql/snapshot/export-snapshot.sh`) ; référence historique `sql/archive/5-seed.sql` |
+| Nouvelle opération | `TypeActe.java` (`OPERATIONS`), `Acte.java`, contrainte `CHECK` du schéma (instantané `sql/snapshot/structure.sql` ; historique `sql/archive/4-schema.sql`), puis régénération de l’instantané |
 | Interaction ou validation dynamique | configuration Angular (`features/commune/*.meta.ts`, éventuel composant) et règles serveur dans `Acte` |
-| Nouveau champ d’acte | `sql/4-schema.sql`, champ `@ApjChamp` dans `Acte.java`, vues/classes `…Lib`, et éventuellement `TypeActeChamp.NOMS_CHAMPS` |
+| Nouveau champ d’acte | schéma (instantané `sql/snapshot/structure.sql`), champ `@ApjChamp` dans `Acte.java`, vues/classes `…Lib`, et éventuellement `TypeActeChamp.NOMS_CHAMPS` |
 | Nouvel effet sur une table existante | `Acte.java` et modèle métier concerné (`Personne.java`, `Residence.java`, `Mariage.java`, etc.) |
-| Nouvelle table ou vue | `sql/4-schema.sql`, `sql/drop.sql` si besoin, modèle métier/lecture, scripts seed et écrans pertinents |
+| Nouvelle table ou vue | schéma (instantané `sql/snapshot/structure.sql` ; historique `sql/archive/4-schema.sql`), modèle métier/lecture et écrans pertinents, puis régénération de l’instantané |
 | Action HTTP spéciale | exceptionnellement `@ApjAction`/registre APJ ; garder la logique métier dans les modèles et ne jamais accepter de SQL/classes du client |
 
 ## 7. Pièges fréquents
@@ -319,7 +328,7 @@ Pour chaque nouvelle opération, vérifier au minimum :
 - Ajouter une valeur dans `TypeActe.OPERATIONS` sans la ligne correspondante dans `TYPE_ACTE` ou sans mise à jour du `CHECK` SQL bloque ou rend le type incohérent.
 - Ajouter uniquement le traitement au visa dans `Acte` oublie les préconditions de création, la cardinalité, les champs obligatoires et les cas « personne décédée ».
 - Un contrôle Angular améliore l’expérience mais n’est jamais une protection métier ; refaire le contrôle côté serveur et au visa.
-- Les opérations possibles en base sont contraintes par le `CHECK` `typeacte_operation_ck` dans `4-schema.sql`.
+- Les opérations possibles en base sont contraintes par le `CHECK` `typeacte_operation_ck` du schéma (voir `sql/snapshot/structure.sql` ; référence historique `sql/archive/4-schema.sql`).
 - Les nouveaux champs dynamiques doivent être ajoutés à `TypeActeChamp.NOMS_CHAMPS` et traités dans `Acte` ; l’ajout d’une ligne SQL seule ne crée pas de contrôle.
 - `Acte.verifierChampsType` contrôle les champs configurés `obligatoire = 1` et efface les champs spécifiques non configurés ; les règles de cible sont dans `Acte`, pas dans `TypeActeChamp`.
 - Ne pas insérer de valeurs utilisateur dans du SQL par concaténation. Utiliser les modèles/`CGenUtil` ou des requêtes préparées ; les fragments `apresWhere` sont construits et échappés côté serveur uniquement.

@@ -1,6 +1,6 @@
 -- Migration 005 : mouvements de stock du module achat / vente / stock.
 --
--- Source : sql/module.sql (schéma legacy AKOHO), sans données.
+-- Source : sql/archive/module.sql (schéma legacy AKOHO), sans données.
 -- Adaptations : FK vers POINT, CATEGORIESTOCK, OFAB et DEMANDETRANSFERT
 -- supprimées (colonnes conservées), types harmonisés.
 

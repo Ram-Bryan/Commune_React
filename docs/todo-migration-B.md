@@ -1,6 +1,6 @@
 # TODO Migration B — Achat / Vente / Stock (MVP)
 
-Plan de migration du legacy `docs/achat-vente` (schéma `AKOHO`, référence `sql/module.sql`)
+Plan de migration du legacy `docs/achat-vente` (schéma `AKOHO`, référence `sql/archive/module.sql`)
 vers le backend Java/APJ de Commune (modules Java `commune`, `referentiel`, `achat`,
 `vente` et `stock`) et les écrans Angular.
 
@@ -46,7 +46,7 @@ métier restent dans les modèles APJ (`createObject`, `updateObject`, `validerO
 
 ### 2.0 Schéma créé (migrations appliquées)
 
-Les scripts SQL de schéma sans aucune donnée sont dans `sql/achat-vente/`
+Les scripts SQL de schéma sans aucune donnée sont dans `sql/archive/achat-vente/`
 (à exécuter manuellement dans SQL*Plus) :
 
 - `002_referentiels.sql` : 16 tables référentielles (dont `TYPESTOCK` et
@@ -555,19 +555,19 @@ directement dans les modèles `Vente`/`BonDeCommandeClient`.)
 - Le premier passage a révélé `GETSEQHISTORIQUE` absent dans la base active malgré
   la séquence présente. La fonction définie dans `2-apj.sql` a été recréée et le
   smoke-test complet passe ensuite.
-- Deux scripts de suppression distincts : `sql/drop.sql` supprime uniquement les
+- Deux scripts de suppression distincts : `sql/archive/drop.sql` supprime uniquement les
   objets propres au projet Commune (les tables APJ partagées comme `UTILISATEUR`,
-  `ROLES` ou `MENUDYNAMIQUE` sont préservées) ; `sql/achat-vente/drop.sql` réinitialise
+  `ROLES` ou `MENUDYNAMIQUE` sont préservées) ; `sql/archive/achat-vente/drop.sql` réinitialise
   uniquement les 37 tables, séquences et fonctions du module achat/vente/stock. La
   section menu de `5-seed.sql` nettoie ses seules lignes `MNDNCOMM` avant insertion,
   donc elle peut être relancée seule sans collision de clé primaire. Les étapes 9 et
   11 restent ouvertes pour les scénarios transactionnels achat/vente/stock et la
   recette complète sur la base migrée.
 - Correctifs de la dernière passe : vues de numérotation simplifiées et
-  `LISTECOLONNETABLE` basée sur `USER_TAB_COLUMNS` dans `sql/2-apj.sql`. Ces scripts
+  `LISTECOLONNETABLE` basée sur `USER_TAB_COLUMNS` dans `sql/archive/2-apj.sql`. Ces scripts
   SQL n'ont pas été rejoués par l'agent ; ils restent à appliquer manuellement sur la
-  base cible (`sql/achat-vente/vues.sql` et le bloc `LISTECOLONNETABLE` de
-  `sql/2-apj.sql`).
+  base cible (`sql/archive/achat-vente/vues.sql` et le bloc `LISTECOLONNETABLE` de
+  `sql/archive/2-apj.sql`).
 
 ---
 

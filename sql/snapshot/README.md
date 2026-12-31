@@ -8,10 +8,11 @@ deux fichiers :
 - `data.dmp` — données seules au format **Oracle Data Pump**.
 
 Cet instantané remplace les anciens scripts d'initialisation/migration
-(`sql/1-init.sql`, `sql/2-apj.sql`, `sql/4-schema.sql`, `sql/5-seed.sql`,
-`sql/achat-vente/*`, etc.) pour la création d'une **base neuve**. Les scripts
-historiques restent présents pour la traçabilité et les éventuelles mises à
-jour d'une base existante.
+(`sql/archive/1-init.sql`, `sql/archive/2-apj.sql`, `sql/archive/4-schema.sql`,
+`sql/archive/5-seed.sql`, `sql/archive/achat-vente/*`, etc.) pour la création
+d'une **base neuve**. Les scripts historiques sont conservés dans
+`sql/archive/` pour la traçabilité et la compréhension de l'historique du
+projet.
 
 ## Restaurer une base neuve
 

@@ -7,7 +7,7 @@ parties indépendantes :
   sans dépendance UI supplémentaire ;
 - **`backend/`** — application Java/APJ (servlets, Tomcat 9, base Oracle) ;
 - **`api/`** — décisions backend validées (voir `api/POINTS-A-VALIDER-BACKEND.md`) ;
-- **`sql/`** — scripts Oracle (initialisation, schéma, jeu de données) ;
+- **`sql/`** — instantané Oracle (structure + données) et scripts historiques ;
 - **`docs/`** — spécifications du projet et documentation du framework APJ ;
 - **`tools/`** — gabarit `new-java.sh` de génération d'un squelette APJ.
 
@@ -30,9 +30,11 @@ et Tomcat 9 sur le port `8080`.
    ```
 
    Détails et options dans [`sql/snapshot/README.md`](sql/snapshot/README.md).
-   Les anciens scripts `sql/1-init.sql`, `sql/2-apj.sql`, `sql/4-schema.sql`,
-   `sql/5-seed.sql` et `sql/achat-vente/*` restent dans le dépôt à titre
-   historique et ne sont plus nécessaires pour une installation neuve.
+   Les anciens scripts (`sql/archive/1-init.sql`, `sql/archive/2-apj.sql`,
+   `sql/archive/4-schema.sql`, `sql/archive/5-seed.sql`,
+   `sql/archive/achat-vente/*`, etc.) restent dans le dépôt à titre historique
+   et ne sont plus nécessaires pour une installation neuve ; voir
+   [`sql/README.md`](sql/README.md).
 2. **Configurer la connexion JDBC** dans
    `backend/src/main/resources/apj.properties`.
 3. **Déposer les jars backend** dans `backend/lib/` et `backend/lib/provided/`
@@ -129,14 +131,13 @@ Le build utilise le JDK de `JAVA_HOME` (ou celui du `PATH`) : compiler et
 exécuter le backend avec le même JDK et un driver Oracle compatible.
 
 Le parcours complet de mise en place, les smoke-tests API, la fixture de refus
-de rôle, les migrations Oracle et le comportement des coordonnées `double`
-primitives de `Logement` (`0` par défaut) sont détaillés dans
+de rôle, les évolutions de la base Oracle et le comportement des coordonnées
+`double` primitives de `Logement` (`0` par défaut) sont détaillés dans
 [`docs/setup.md`](docs/setup.md). En résumé, sur Tomcat/Oracle local :
 
 ```bash
-# Migrations (journal APJ_SCHEMA_MIGRATION)
-python3 sql/migrations/migrate.py status
-python3 sql/migrations/migrate.py verify
+# Régénérer l'instantané après une évolution de schéma ou de données
+./sql/snapshot/export-snapshot.sh
 
 # Smoke-tests avec contrôles SQL et compte de refus de rôle
 APJ_TEST_BASE_URL=http://localhost:8080/commune \
@@ -146,8 +147,10 @@ APJ_TEST_DENIED_PASSWORD=testrefus \
 ./backend/test-api.sh
 ```
 
-Les migrations (`sql/migrations/`) ne rejouent jamais `4-schema.sql` ni
-`5-seed.sql` sur une base existante. La fixture
+Les évolutions de schéma ou de données sont appliquées sur la base cible puis
+intégrées à l'instantané (`sql/snapshot/`). Ne pas rejouer les scripts
+historiques `sql/archive/4-schema.sql` ni `sql/archive/5-seed.sql` sur une base
+existante. La fixture
 [`sql/fixtures/denied-role.sql`](sql/fixtures/denied-role.sql) crée le compte
 de test `testrefus` (rôle `agent`, insertion/modification `LOGEMENT`, sans
 suppression) et reste limitée à ce compte.

@@ -1,7 +1,7 @@
 -- Migration des données achat / vente / stock : octroi des droits de lecture.
 --
 -- À exécuter connecté en AKOHO (propriétaire des tables sources) :
---   sqlplus akoho/Akoho123@//127.0.0.1:1521/EE.oracle.docker @sql/achat-vente/006_grants_select_akoho.sql
+--   sqlplus akoho/Akoho123@//127.0.0.1:1521/EE.oracle.docker @sql/archive/achat-vente/006_grants_select_akoho.sql
 --
 -- Permet ensuite à COMMUNE de lire les tables AKOHO pour les INSERT ... SELECT
 -- du script 007_import_donnees.sql, sans dump ni transfert client.

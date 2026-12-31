@@ -107,7 +107,7 @@ de ces annotations.
 
 ---
 
-## Correspondance avec `MANQUE-SERVEUR.md`
+## Correspondance avec [`MANQUE-SERVEUR.md`](../archive/refractor/MANQUE-SERVEUR.md) (archivé)
 
 | Point de `MANQUE-SERVEUR.md` | Étape |
 |---|---|

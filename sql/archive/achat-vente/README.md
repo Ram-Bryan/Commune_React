@@ -7,7 +7,7 @@ Il faut copier les scripts dans le conteneur depuis un terminal de l'hôte :
 cd /absolute/path/root/projet
 
 docker exec oracle rm -rf /tmp/achat-vente
-docker cp sql/achat-vente oracle:/tmp/achat-vente
+docker cp sql/archive/achat-vente oracle:/tmp/achat-vente
 ```
 
 Exécuter dans SQL*Plus (scripts copiés dans `/tmp/achat-vente` du conteneur) :
@@ -20,7 +20,7 @@ CONNECT commune/Commune123@//127.0.0.1:1521/EE.oracle.docker
 ```
 
 `run_all.sql` enchaîne, dans l'ordre :
-1. le reset du module (`sql/achat-vente/drop.sql`, qui ne touche pas aux tables APJ
+1. le reset du module (`sql/archive/achat-vente/drop.sql`, qui ne touche pas aux tables APJ
    partagées) et les droits `AKOHO` (`006`) ;
 2. le schéma (`002` à `005`) et la migration additive
    `migrations/V001__add_mvtsrc_to_bl_client.sql` (colonne `MVTSRC` du détail des
