@@ -131,23 +131,25 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
                 </div>
               }
               <div class="detail-row">
-                @for (champVue of page.detailFields; track champVue.name) {
-                  @if (metaDetail(champVue.name); as meta) {
-                    <apj-form-field
-                      [champ]="meta"
-                      [vue]="champVue"
-                      [valeur]="control(ligne, champVue.name)?.value ?? null"
-                      [valeurs]="valeursContexteDetail(ligne)"
-                      [contextValues]="valeursContexteDetail(ligne)"
-                      [libelleInitial]="libelleInitial(ligne, champVue.name, meta.lookup?.initialLabelField)"
-                      [obligatoire]="obligatoire(meta, champVue)"
-                      [erreurs]="erreurs(ligne, champVue.name)"
-                      [lookupPlaceholder]="'Rechercher par nom ou identifiant…'"
-                      (valeurChange)="changer(ligne, champVue.name, $event)"
-                      (optionChange)="changerOption(ligne, champVue.name, $event)"
-                    />
+                <div class="detail-fields">
+                  @for (champVue of page.detailFields; track champVue.name) {
+                    @if (metaDetail(champVue.name); as meta) {
+                      <apj-form-field
+                        [champ]="meta"
+                        [vue]="champVue"
+                        [valeur]="control(ligne, champVue.name)?.value ?? null"
+                        [valeurs]="valeursContexteDetail(ligne)"
+                        [contextValues]="valeursContexteDetail(ligne)"
+                        [libelleInitial]="libelleInitial(ligne, champVue.name, meta.lookup?.initialLabelField)"
+                        [obligatoire]="obligatoire(meta, champVue)"
+                        [erreurs]="erreurs(ligne, champVue.name)"
+                        [lookupPlaceholder]="'Rechercher par nom ou identifiant…'"
+                        (valeurChange)="changer(ligne, champVue.name, $event)"
+                        (optionChange)="changerOption(ligne, champVue.name, $event)"
+                      />
+                    }
                   }
-                }
+                </div>
                 <div class="detail-action">
                   <button
                     type="button"
@@ -246,6 +248,13 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         align-items: start;
         gap: 12px;
       }
+      .detail-fields {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+        align-items: start;
+        gap: 12px;
+        min-width: 0;
+      }
       .detail-field {
         min-width: 0;
       }
@@ -321,6 +330,9 @@ function messagesServeur(control: AbstractControl<unknown>): string[] {
         }
         .detail-row {
           grid-template-columns: minmax(0, 1fr) 40px;
+        }
+        .detail-fields {
+          grid-template-columns: minmax(0, 1fr);
         }
         .actions {
           position: static;

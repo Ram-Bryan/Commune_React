@@ -90,6 +90,7 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
       .field {
         display: grid;
         gap: 6px;
+        min-width: 0;
         color: var(--ink);
         font-size: 12px;
         font-weight: 600;
@@ -97,6 +98,7 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
       input,
       select,
       textarea {
+        min-width: 0;
         min-height: 38px;
         font: inherit;
         padding: 8px 12px;
@@ -106,6 +108,11 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
         color: var(--ink);
         font-size: 13px;
         font-weight: 400;
+      }
+      input:not([type='checkbox']),
+      select,
+      textarea {
+        width: 100%;
       }
       textarea {
         min-height: 96px;
