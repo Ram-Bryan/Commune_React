@@ -36,7 +36,7 @@ export function verifierAccesRessource(
 
   if (route.data['apjRequiresId'] === true) {
     const id = route.paramMap.get('id');
-    if (!id || !/^[A-Za-z0-9-]{1,128}$/.test(id)) {
+    if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
       return router.createUrlTree(['/apj/erreur'], {
         queryParams: { cause: 'id-invalide', resource: resourceName },
       });

@@ -336,7 +336,8 @@ public class Acte extends ClassMere {
 | Attribut | Effet |
 |---|---|
 | `nom` | Segment d'URL de l'action ; doit être unique pour la ressource. |
-| `type` | Comportement APJ utilisé : `TypeAction.VALIDER` ou `TypeAction.ANNULER`. |
+| `type` | Comportement APJ utilisé : `TypeAction.VALIDER`, `TypeAction.ANNULER` ou `TypeAction.ENREGISTRER`. |
+| `publiee` | Défaut `true`. `false` retire l'action de `GET /api/v1/apj/metadata` (usage d'un écran dédié) ; l'endpoint explicite reste appelable. |
 
 Une action non déclarée est refusée. Le type d'action s'appuie sur le cycle de
 vie APJ (`ClassEtat`, `UserEJB`) et vérifie les droits de l'utilisateur connecté ;
@@ -350,6 +351,54 @@ restaure le lot via `mvtsrc`). Un modèle qui hérite seulement de
 `ClassEtat.annulerObject` ne peut annuler qu'un brouillon ; l'API renvoie une
 erreur de validation sur `etat` sinon. Cette détection est automatique : il n'y
 a pas d'annotation supplémentaire à poser sur l'action.
+
+### Action avec corps JSON : `TypeAction.ENREGISTRER`
+
+`TypeAction.ENREGISTRER` déclare une action d'enregistrement qui reçoit un corps
+JSON et peut créer ou modifier plusieurs objets dans une même transaction. Le
+modèle doit implémenter `api.action.ActionAvecCorps` (le registre refuse le
+démarrage sinon) :
+
+```java
+@ApjAction(nom = "enregistrer", type = TypeAction.ENREGISTRER, publiee = false)
+public class TypeActe extends ClassMAPTable implements ActionAvecCorps {
+    @Override
+    public JsonObject executerAction(String id, JsonObject corps, Connection c)
+            throws Exception { /* validations + écritures + réponse */ }
+
+    @Override
+    public String idResultat(JsonObject reponse) { return getId(); }
+}
+```
+
+L'endpoint accepte deux formes :
+
+- `POST /api/v1/apj/{ressource}/actions/{nom}` : création ; le servlet instancie
+  un modèle neuf, vérifie le droit `insert`, exécute `executerAction(null, corps,
+  connection)`, valide la transaction puis répond `201` avec un en-tête
+  `Location` vers `/api/v1/apj/{ressource}/{idResultat}` ;
+- `POST /api/v1/apj/{ressource}/{id}/actions/{nom}` : modification ; le servlet
+  charge l'existant, vérifie le droit `update`, passe le modèle chargé à
+  `executerAction(id, corps, connection)` et répond `200`.
+
+Le modèle reçoit l'utilisateur connecté (`setUserEJBBean`) et une connexion
+unique : toute exception annule l'ensemble des écritures (rollback global). Le
+modèle peut lever `ApiException.validation(errors)` ou des `ValidationException`
+(que le modèle convertit en clés indexées) pour renvoyer `400` avec
+`application/problem+json` et des erreurs par champ, par exemple
+`parent.nom`, `champs[0].nomchamp` ou `necessaires[1].idtyperequis`. Les règles
+métier restent dans les modèles ; `ApjServlet` se contente du routage, de la
+transaction et des en-têtes.
+
+Une action `ENREGISTRER` n'est jamais publiée dans `/metadata` avec le filtre
+actuel : seules les actions `VALIDER` et `ANNULER` publiées y figurent. Les
+surcharges frontend appellent ces actions explicites avec
+`ApjResourceService.executerAction(resource, nom, corps, id)`. Exemple
+d'agrégat : `TypeActe.executerAction` (`POST /api/v1/apj/types-actes/actions/enregistrer`
+ou `.../types-actes/{id}/actions/enregistrer`) valide et enregistre le parent
+`types-actes` ainsi que ses collections `champs` (`nomchamp`, `obligatoire`) et
+`necessaires` (`idtyperequis`) ; en modification, les enfants existants sont
+remplacés intégralement dans la même transaction.
 
 ## Maître-détail
 

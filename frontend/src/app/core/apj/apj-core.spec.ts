@@ -1560,6 +1560,7 @@ describe('APJ core', () => {
     expect(menu[1].items).toEqual([
       { label: 'Saisie d’acte', link: '/apj/actes/nouvelle' },
       { label: 'Registre des actes', link: '/apj/actes' },
+      { label: 'Types d’actes', link: '/apj/types-actes' },
     ]);
     expect(menu[4].items).toEqual([
       { label: 'Tableau de bord', link: '/dashboard' },
@@ -1590,8 +1591,16 @@ describe('APJ core', () => {
     expect(chemins).toContain('carte');
     expect(chemins).toContain('apj/actes/nouvelle');
     expect(chemins).toContain('apj/actes/:id/modifier');
+    expect(chemins).toContain('apj/types-actes/nouvelle');
+    expect(chemins).toContain('apj/types-actes/:id/modifier');
     expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/actes/nouvelle')!)).toBeLessThan(
       toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource/:id')!),
+    );
+    expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/types-actes/nouvelle')!)).toBeLessThan(
+      toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource/nouvelle')!),
+    );
+    expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/types-actes/:id/modifier')!)).toBeLessThan(
+      toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource/:id/modifier')!),
     );
     expect(toutes.indexOf(toutes.find((route) => route.path === 'apj/actes/nouvelle')!)).toBeLessThan(
       toutes.indexOf(toutes.find((route) => route.path === 'apj/:resource')!),
@@ -1866,6 +1875,7 @@ describe('APJ core', () => {
     expect(router.serializeUrl(idInvalide as UrlTree)).toContain('cause=id-invalide');
 
     expect(verifier('communes', 'read', 'ABC-123', true)).toBe(true);
+    expect(verifier('communes', 'read', 'TEST_UI_AGG', true)).toBe(true);
   });
 
   it('masque les actions de suppression quand la capacité delete est désactivée', () => {
@@ -2263,6 +2273,27 @@ describe('APJ core', () => {
     emise = 'inchangée';
     fichier.dispatchEvent(new Event('change', { bubbles: true }));
     expect(emise).toBeNull();
+    fixture.destroy();
+  });
+
+  it('présélectionne la valeur d’un champ select avec ses options statiques', () => {
+    const fixture = TestBed.createComponent(ApjChampComponent);
+    fixture.componentRef.setInput('champ', {
+      name: 'operation',
+      label: 'Opération',
+      type: 'select',
+      options: [
+        { value: 'NAISSANCE', label: 'Naissance' },
+        { value: 'AUTRE', label: 'Autre' },
+      ],
+    });
+    fixture.componentRef.setInput('vue', { name: 'operation' });
+    fixture.componentRef.setInput('valeur', 'AUTRE');
+    fixture.detectChanges();
+
+    const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('AUTRE');
+    expect(select.options[select.selectedIndex].textContent?.trim()).toBe('Autre');
     fixture.destroy();
   });
 
@@ -3376,6 +3407,20 @@ describe('Étape 3 — saisie d’acte dynamique', () => {
       apjRequiresId: true,
     });
     expect(toutes.indexOf(nouvelle!)).toBeLessThan(toutes.indexOf(generiqueModifier!));
+
+    const typeActeNouvelle = toutes.find((route) => route.path === 'apj/types-actes/nouvelle');
+    const typeActeModifier = toutes.find((route) => route.path === 'apj/types-actes/:id/modifier');
+    expect(typeActeNouvelle?.data).toMatchObject({
+      apjResource: 'types-actes',
+      apjCapability: 'create',
+    });
+    expect(typeActeModifier?.data).toMatchObject({
+      apjResource: 'types-actes',
+      apjCapability: 'update',
+      apjRequiresId: true,
+    });
+    expect(toutes.indexOf(typeActeNouvelle!)).toBeLessThan(toutes.indexOf(generiqueModifier!));
+    expect(toutes.indexOf(typeActeModifier!)).toBeLessThan(toutes.indexOf(generiqueModifier!));
   });
 });
 

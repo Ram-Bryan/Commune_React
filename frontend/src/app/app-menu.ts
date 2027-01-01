@@ -92,6 +92,7 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
     items: [
       { label: 'Saisie d’acte', href: '/apj/actes/nouvelle' },
       { resource: 'actes', label: 'Registre des actes' },
+      { resource: 'types-actes', label: 'Types d’actes' },
     ],
   },
   {
@@ -132,7 +133,6 @@ export const MENU_GROUPES: readonly MenuGroupConfig[] = [
       { resource: 'types-achat', label: "Types d'achat" },
       { resource: 'modes-paiement', label: 'Modes de paiement' },
       { resource: 'sexes' },
-      { resource: 'types-actes' },
       { resource: 'types-actes-champs' },
       { resource: 'types-actes-necessaires' },
     ],

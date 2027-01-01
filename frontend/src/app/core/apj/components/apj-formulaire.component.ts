@@ -37,12 +37,14 @@ import { erreursChamp } from './apj-form-validation';
           />
         }
       }
-      <div class="actions">
-        <button type="submit" [disabled]="envoiEnCours">
-          {{ envoiEnCours ? 'Enregistrement…' : libelleAction }}
-        </button>
-        <button type="button" class="secondary" (click)="annuler.emit()">Annuler</button>
-      </div>
+      @if (afficherActions) {
+        <div class="actions">
+          <button type="submit" [disabled]="envoiEnCours">
+            {{ envoiEnCours ? 'Enregistrement…' : libelleAction }}
+          </button>
+          <button type="button" class="secondary" (click)="annuler.emit()">Annuler</button>
+        </div>
+      }
     </form>
   `,
   styles: [
@@ -107,6 +109,8 @@ export class ApjFormulaireComponent<T extends object> implements OnChanges {
   @Input() libelleAction = 'Enregistrer';
   @Input() envoiEnCours = false;
   @Input() modeEdition = false;
+  /** Permet à une page de placer ses propres actions sous des sections supplémentaires. */
+  @Input() afficherActions = true;
   @Output() enregistrer = new EventEmitter<Record<string, unknown>>();
   @Output() annuler = new EventEmitter<void>();
   @Output() valeursChange = new EventEmitter<Readonly<Record<string, unknown>>>();

@@ -172,6 +172,28 @@ export class ApjResourceService {
       .pipe(this.convertirErreurs<void>());
   }
 
+  /**
+   * Exécute une action métier explicite avec un corps JSON.
+   * `id` vaut `null` pour une action de collection (création) et l'identifiant
+   * de la ressource pour une action portant sur un élément existant.
+   */
+  executerAction<TReponse>(
+    resource: ApjEndpointResource,
+    nom: string,
+    corps: unknown,
+    id: string | null = null,
+  ): Observable<TReponse> {
+    const nomAction = nom.trim();
+    if (!nomAction) throw new Error('Nom d’action APJ requis.');
+    if (id !== null && !id) throw new Error('Identifiant de ressource invalide.');
+    const parent = id === null
+      ? this.endpoints.collectionUrl(resource)
+      : this.endpoints.itemUrl(resource, id);
+    return this.http
+      .post<TReponse>(`${parent}/actions/${encodeURIComponent(nomAction)}`, corps)
+      .pipe(this.convertirErreurs<TReponse>());
+  }
+
   obtenirMaitreDetail(
     resource: ApjMasterDetailResource,
     id: string,

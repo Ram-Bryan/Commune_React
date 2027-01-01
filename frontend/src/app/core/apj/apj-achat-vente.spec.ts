@@ -251,6 +251,7 @@ describe('APJ — surcharges achat, vente, stock et référentiels', () => {
       '/apj/etat-stock-par-entree-fournisseur',
       '/apj/etat-stock-par-entree-standard',
     ]);
+    expect(liens('Actes')).toContain('/apj/types-actes');
     expect(liens('Référentiels')).toEqual(
       expect.arrayContaining([
         '/apj/produits',
@@ -260,9 +261,11 @@ describe('APJ — surcharges achat, vente, stock et référentiels', () => {
         '/apj/tarifs-produits',
         '/apj/equivalences-vente',
         '/apj/sexes',
-        '/apj/types-actes',
+        '/apj/types-actes-champs',
+        '/apj/types-actes-necessaires',
       ]),
     );
+    expect(liens('Référentiels')).not.toContain('/apj/types-actes');
   });
 });
 

@@ -83,6 +83,13 @@ public class ApiException extends Exception {
         return status;
     }
 
+    public Map<String, List<String>> getErrors() {
+        if (errors == null) {
+            return Collections.emptyMap();
+        }
+        return Collections.unmodifiableMap(errors);
+    }
+
     public JsonObject versJson() {
         JsonObject json = new JsonObject();
         json.addProperty("status", status);

@@ -17,6 +17,7 @@ import constante.ConstanteEtat;
 import commune.DashboardLib;
 import api.geojson.GeoJsonService;
 import api.auth.SessionApj;
+import api.action.ActionAvecCorps;
 import api.error.ApiException;
 import api.json.RequeteJson;
 import api.registre.ActionRessource;
@@ -197,9 +198,16 @@ public class ApjServlet extends HttpServlet {
                 sauverAvecDetails(req, resp, utilisateur, resource, route.id, contexte);
                 return;
             }
+            ActionRessource action = resource.actions.get(route.action);
+            if (action.type == TypeAction.ENREGISTRER) {
+                contexte.operation = route.id == null ? Operation.CREATION : Operation.MODIFICATION;
+                executerActionAvecCorps(req, resp, utilisateur, resource, route.id,
+                        action, contexte);
+                return;
+            }
             contexte.operation = Operation.ACTION;
             executerAction(req, resp, utilisateur, resource, route.id,
-                    resource.actions.get(route.action), contexte);
+                    action, contexte);
             return;
         }
         if (route.id != null) {
@@ -250,11 +258,11 @@ public class ApjServlet extends HttpServlet {
         if (action == null) {
             throw ApiException.introuvable("Action APJ inconnue.");
         }
-        if (route.id == null) {
-            throw ApiException.introuvable("Route APJ inconnue.");
-        }
         if (!"POST".equals(methode)) {
             throw ApiException.methodeNonAutorisee(methode);
+        }
+        if (route.id == null && action.type != TypeAction.ENREGISTRER) {
+            throw ApiException.introuvable("Route APJ inconnue.");
         }
     }
 
@@ -1103,6 +1111,63 @@ public class ApjServlet extends HttpServlet {
         ecrireJson(resp, HttpServletResponse.SC_OK, body);
     }
 
+    private void executerActionAvecCorps(HttpServletRequest req,
+            HttpServletResponse resp, UserEJBBean utilisateur,
+            RessourceDefinition resource, String id, ActionRessource action,
+            Contexte contexte) throws Exception {
+        verifierNonLectureSeule(resource);
+        JsonObject payload = lireCorps(req);
+        ApjRestService service = new ApjRestService(utilisateur);
+        Connection connection = null;
+        JsonObject body;
+        String idResultat = id;
+        try {
+            connection = service.ouvrir();
+            ClassMAPTable modele;
+            if (id == null) {
+                modele = ApjRegistre.instancier(resource.classeModele);
+                utilisateur.verifierAutorisation("insert", modele);
+            } else {
+                modele = service.obtenir(
+                        ApjRegistre.instancier(resource.classeModele), id, connection);
+                if (modele == null) {
+                    throw introuvable(id);
+                }
+                utilisateur.verifierAutorisation("update", modele);
+            }
+            if (!(modele instanceof ActionAvecCorps)) {
+                throw new IllegalStateException(
+                        "L'action APJ " + action.nom + " n'est pas implémentée par "
+                                + resource.classeModele + ".");
+            }
+            modele.setUserEJBBean(utilisateur);
+            ActionAvecCorps executable = (ActionAvecCorps) modele;
+            body = executable.executerAction(id, payload, connection);
+            String idRetour = executable.idResultat(body);
+            if (idRetour != null && !idRetour.trim().isEmpty()) {
+                idResultat = idRetour;
+            }
+            service.validerTransaction(connection);
+        } catch (Exception e) {
+            service.annulerTransaction(connection);
+            throw e;
+        } finally {
+            service.fermer(connection);
+        }
+        if (id == null) {
+            if (idResultat == null || idResultat.trim().isEmpty()) {
+                throw new IllegalStateException(
+                        "L'action APJ " + action.nom + " n'a pas retourné d'identifiant.");
+            }
+            resp.setHeader("Location",
+                    req.getContextPath() + req.getServletPath() + "/" + resource.nom
+                            + "/" + encodeSegment(idResultat));
+        }
+        ecrireJson(resp,
+                id == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK,
+                body);
+    }
+
     private void sauverAvecDetails(HttpServletRequest req, HttpServletResponse resp,
             UserEJBBean utilisateur, RessourceDefinition resource,
             String id, Contexte contexte) throws Exception {
@@ -1710,6 +1775,9 @@ public class ApjServlet extends HttpServlet {
 
         JsonArray actions = new JsonArray();
         for (ActionRessource action : resource.actions.values()) {
+            if (!action.publiee) {
+                continue;
+            }
             boolean autorise = false;
             if (resource.exposee) {
                 if (action.type == TypeAction.VALIDER) {

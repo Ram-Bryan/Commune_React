@@ -15,14 +15,15 @@ import { ChampMeta, ChampVue, champVisible } from '../models';
           <span>{{ vue?.label ?? champ.label }}@if (obligatoire) { <span class="required">*</span> }</span>
           @if (champ.type === 'select') {
             <select
-              [value]="texteValeur"
               [required]="obligatoire"
               [disabled]="desactive || lectureSeule"
               (change)="emettreValeur($event)"
             >
-              <option value="">Sélectionner…</option>
+              <option value="" [selected]="texteValeur === ''">Sélectionner…</option>
               @for (option of champ.options ?? []; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
+                <option [value]="option.value" [selected]="option.value === texteValeur">
+                  {{ option.label }}
+                </option>
               }
             </select>
           } @else if (champ.type === 'textarea') {

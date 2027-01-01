@@ -84,6 +84,65 @@ ci-dessous).
 
 ### Créer un type via l’API REST
 
+Les CRUD génériques restent disponibles, mais le parcours recommandé pour
+configurer un type complet (parent + champs + actes nécessaires) est l’action
+agrégée `enregistrer` déclarée sur `TypeActe` avec
+`@ApjAction(nom = "enregistrer", type = TypeAction.ENREGISTRER, publiee = false)`.
+Elle implémente `ActionAvecCorps` et exécute toutes les validations et écritures
+dans une seule transaction.
+
+- Création : `POST /api/v1/apj/types-actes/actions/enregistrer` → `201` avec
+  `Location` vers `/api/v1/apj/types-actes/{id}`.
+- Modification : `POST /api/v1/apj/types-actes/{id}/actions/enregistrer` → `200`.
+  Les collections `champs` et `necessaires` sont **remplacées intégralement**
+  (suppression puis recréation dans la même transaction) ; le parent est chargé
+  et mis à jour sans accepter `id` dans son corps.
+
+Payload :
+
+```json
+{
+  "parent": {
+    "id": "EXTRAIT_SPECIAL",
+    "nom": "Extrait spécial",
+    "operation": "AUTRE",
+    "prix": 4000,
+    "dureevaliditemois": null,
+    "personnesmin": 1,
+    "personnesmax": 1,
+    "ageminimum": null,
+    "ciblepossible": 0
+  },
+  "champs": [
+    { "nomchamp": "idlogement", "obligatoire": 1 },
+    { "nomchamp": "designation", "obligatoire": 0 }
+  ],
+  "necessaires": [
+    { "idtyperequis": "NAISSANCE" }
+  ]
+}
+```
+
+- `parent` est obligatoire et doit être un objet (en création, `id` est
+  obligatoire ; en modification, l’omettre est autorisé).
+- `champs` et `necessaires` sont optionnels ; absents, ils valent tableau vide.
+- Seules les clés `parent`, `champs`, `necessaires` sont acceptées. Dans chaque
+  ligne enfant, seules `nomchamp`/`obligatoire` et `idtyperequis` sont
+  acceptées ; `id`, `idtypeacte` et `idtypemere` sont fixés par le serveur.
+- Les erreurs sont agrégées dans `application/problem+json` avec des clés
+  préfixées : `parent.*`, `champs[i].*`, `necessaires[i].*`, plus les clés de
+  structure (`parent`, `champs`, `necessaires`, clé inconnue). Les validations
+  métier des modèles (`TypeActe`, `TypeActeChamp`, `TypeActeNecessaire`,
+  doublons, cycles, types inexistants) sont renvoyées de la même façon. Une
+  erreur sur une ligne tardive annule aussi le parent et les lignes déjà
+  traitées (rollback de la connexion).
+- Réponse : `{ "parent": {...}, "champs": [...], "necessaires": [...] }`, relue
+  depuis la base (les enfants sont triés par `id`).
+- L’action est déclarée `publiee = false` : elle n’apparaît pas dans
+  `GET /api/v1/apj/metadata` (`types-actes.actions == []`).
+
+Parcours CRUD détaillé si l’on n’utilise pas l’action agrégée :
+
 1. `POST /api/v1/apj/types-actes` avec `id`, `nom`, `operation` et les autres
    paramètres souhaités (`prix`, `dureevaliditemois`, `personnesmin`,
    `personnesmax`, `ageminimum`, `ciblepossible`).
@@ -91,6 +150,38 @@ ci-dessous).
 3. Ajouter les dépendances avec `POST /api/v1/apj/types-actes-necessaires`.
 4. Pour modifier un type, utiliser `PUT /api/v1/apj/types-actes/{id}` **sans**
    `id` dans le corps.
+
+### Écran Angular dédié
+
+Le parcours est disponible dans l’interface sans ajouter de dépendance UI :
+
+- `/apj/types-actes/nouvelle` : création d’un type avec le formulaire parent
+  (`ApjFormulaireComponent` surchargé par `type-acte.meta.ts`) et les sections
+  « Champs configurés » et « Actes nécessaires » ;
+- `/apj/types-actes/:id/modifier` : même écran en modification, préchargé avec
+  le parent et les enfants existants ;
+- la fiche et la liste restent sur les routes génériques `/apj/types-actes...`.
+  Les routes dédiées sont déclarées avant les routes génériques et protégées
+  par `apjProtectedResourceGuard` (`data.apjResource = 'types-actes'`).
+
+Le composant `TypeActePageComponent` s’appuie sur les métadonnées backend
+(`GET /api/v1/apj/metadata`), charge les options `nomchamp` depuis les
+métadonnées de `types-actes-champs` (repli sur `typeActeChampNoms`) et les types
+disponibles via la recherche paginée de `types-actes`. Il valide localement
+lignes vides, doublons et auto-dépendance avant d’appeler
+`ApjResourceService.executerAction(meta, 'enregistrer', payload, id)`. Les
+erreurs serveur sont réparties vers les champs du parent (`parent.*`), les
+cartes de ligne (`champs[i]`, `necessaires[i]`) ou le bloc global ; après succès
+il redirige vers `/apj/types-actes/{id}`. Le menu « Types d’actes » se trouve
+dans le groupe **Actes** (aux côtés de « Saisie d’acte » et « Registre des
+actes ») ; les ressources techniques `types-actes-champs` et
+`types-actes-necessaires` restent dans **Référentiels**. Aucun appel HTTP direct
+n’est fait dans le composant : le service APJ et le moteur de formulaire
+gèrent les requêtes et les surcharges.
+
+Pour la recette API, `backend/test-api.sh` couvre création, modification avec
+remplacement des enfants, validations indexées, rollback et absence de
+`enregistrer` dans `/metadata`.
 
 ### En SQL, pour les références/jeux de données
 

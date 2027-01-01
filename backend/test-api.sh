@@ -37,6 +37,8 @@ geo_fokontany_id=""
 sexe_id=""
 type_acte_a_id=""
 type_acte_b_id=""
+type_acte_action_id=""
+type_acte_simple_id=""
 type_acte_champ_id=""
 type_acte_necessaire_id=""
 personne_a_id=""
@@ -117,6 +119,21 @@ cleanup() {
     curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
       -H "X-CSRF-Token: $csrf" \
       "$BASE_URL/api/v1/apj/types-actes-necessaires/$type_acte_necessaire_id" >/dev/null 2>&1
+  fi
+  if [[ -n "${type_acte_action_id:-}" && -s "$COOKIE" && -n "${csrf:-}" ]]; then
+    curl -sS -o /dev/null -b "$COOKIE" \
+      -H 'Content-Type: application/json' \
+      -H "X-CSRF-Token: $csrf" \
+      -d '{"parent":{"nom":"Nettoyage test","operation":"AUTRE","prix":0},"champs":[],"necessaires":[]}' \
+      "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id/actions/enregistrer" >/dev/null 2>&1
+    curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
+      -H "X-CSRF-Token: $csrf" \
+      "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id" >/dev/null 2>&1
+  fi
+  if [[ -n "${type_acte_simple_id:-}" && -s "$COOKIE" && -n "${csrf:-}" ]]; then
+    curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
+      -H "X-CSRF-Token: $csrf" \
+      "$BASE_URL/api/v1/apj/types-actes/$type_acte_simple_id" >/dev/null 2>&1
   fi
   if [[ -n "${type_acte_champ_id:-}" && -s "$COOKIE" && -n "${csrf:-}" ]]; then
     curl -sS -o /dev/null -b "$COOKIE" -X DELETE \
@@ -693,6 +710,14 @@ if resources["actes"]["actions"] != [
         {"name": "valider", "type": "valider"},
         {"name": "annuler", "type": "annuler"}]:
     raise SystemExit(f"Métadonnées : actions actes incorrectes : {resources['actes']['actions']}")
+if resources["types-actes"]["actions"] != []:
+    raise SystemExit(
+        "Métadonnées : l'action interne enregistrer ne doit pas être publiée "
+        f"pour types-actes : {resources['types-actes']['actions']}")
+if any(action["name"] == "enregistrer"
+       for resource in resources.values()
+       for action in resource["actions"]):
+    raise SystemExit("Métadonnées : aucune action enregistrer ne doit être publiée")
 if resources["actes"]["masterDetail"] != {
         "detailResource": "acte-personne", "parentLinkField": "idacte"}:
     raise SystemExit(f"Métadonnées : masterDetail actes incorrect : {resources['actes']['masterDetail']}")
@@ -2696,6 +2721,302 @@ http_request -b "$COOKIE" -X DELETE \
 [[ "$HTTP_CODE" == "204" ]] ||
   fail "Suppression TYPE_ACTE B : HTTP 204 attendu, reçu $HTTP_CODE"
 type_acte_b_id=""
+
+# --- Action agrégée TYPE_ACTE : enregistrer (création/modification/rollback) --
+
+type_acte_action_id="TEST_TYPE_AGG"
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG","nom":"Type agrégé","operation":"AUTRE","prix":800},"champs":[{"nomchamp":"designation","obligatoire":1},{"nomchamp":"dateevenement","obligatoire":0}],"necessaires":[{"idtyperequis":"NAISSANCE"}]}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+[[ "$HTTP_CODE" == "201" ]] ||
+  fail "Action TYPE_ACTE enregistrer création : HTTP 201 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+assert_json_content_type "Action TYPE_ACTE enregistrer création"
+python3 - "$HTTP_HEADERS" <<'PY'
+import sys
+with open(sys.argv[1], encoding='utf-8', errors='replace') as fichier:
+    entetes = fichier.read().splitlines()
+locations = [ligne.split(':', 1)[1].strip() for ligne in entetes
+             if ligne.lower().startswith('location:')]
+if not any(loc.endswith('/api/v1/apj/types-actes/TEST_TYPE_AGG') for loc in locations):
+    raise SystemExit(f"Action TYPE_ACTE enregistrer création : Location incorrecte {locations}")
+PY
+type_acte_action_children="$(python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+parent = value.get("parent")
+attendu = {
+    "id": "TEST_TYPE_AGG",
+    "nom": "Type agrégé",
+    "operation": "AUTRE",
+    "prix": 800.0,
+    "dureevaliditemois": None,
+    "personnesmin": 1,
+    "personnesmax": None,
+    "ageminimum": None,
+    "ciblepossible": 0,
+}
+if parent != attendu:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : parent incorrect {parent}")
+champs = value.get("champs")
+if not isinstance(champs, list) or len(champs) != 2:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : champs incorrects {champs}")
+for ligne in champs:
+    if set(ligne) != {"id", "idtypeacte", "nomchamp", "obligatoire"}:
+        raise SystemExit(f"Action TYPE_ACTE enregistrer : clés de champ inattendues {ligne}")
+    if not isinstance(ligne["id"], str) or not ligne["id"].startswith("TAC"):
+        raise SystemExit(f"Action TYPE_ACTE enregistrer : id de champ invalide {ligne}")
+    if ligne["idtypeacte"] != "TEST_TYPE_AGG":
+        raise SystemExit(f"Action TYPE_ACTE enregistrer : idtypeacte incorrect {ligne}")
+if {(c["nomchamp"], c["obligatoire"]) for c in champs} != {
+        ("designation", 1), ("dateevenement", 0)}:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : champs configurés incorrects {champs}")
+if [c["id"] for c in champs] != sorted(c["id"] for c in champs):
+    raise SystemExit("Action TYPE_ACTE enregistrer : champs non triés par id")
+necessaires = value.get("necessaires")
+if not isinstance(necessaires, list) or len(necessaires) != 1:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : nécessaires incorrects {necessaires}")
+ligne = necessaires[0]
+if set(ligne) != {"id", "idtypemere", "idtyperequis"}:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : clés de nécessaire inattendues {ligne}")
+if (not isinstance(ligne["id"], str) or not ligne["id"].startswith("TNE")
+        or ligne["idtypemere"] != "TEST_TYPE_AGG" or ligne["idtyperequis"] != "NAISSANCE"):
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : nécessaire incorrect {ligne}")
+print(champs[0]["id"])
+print(necessaires[0]["id"])
+PY
+)"
+old_agg_champ_id="$(printf '%s\n' "$type_acte_action_children" | sed -n '1p')"
+old_agg_necessaire_id="$(printf '%s\n' "$type_acte_action_children" | sed -n '2p')"
+
+if [[ "$DB_CHECK" == "1" ]]; then
+  counts_db="$(sql_scalar "SELECT (SELECT COUNT(*) FROM TYPE_ACTE_CHAMP WHERE IDTYPEACTE='$type_acte_action_id') || '|' || (SELECT COUNT(*) FROM TYPE_ACTE_NECESSAIRE WHERE IDTYPEMERE='$type_acte_action_id') FROM DUAL;")"
+  [[ "$counts_db" == "2|1" ]] ||
+    fail "Action TYPE_ACTE enregistrer création : enfants en base $counts_db au lieu de 2|1"
+fi
+
+# Création réduite au parent seul : champs et nécessaires absents = vides.
+type_acte_simple_id="TEST_TYPE_AGG_SIMPLE"
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG_SIMPLE","nom":"Type agrégé simple","operation":"AUTRE","prix":0}}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+[[ "$HTTP_CODE" == "201" ]] ||
+  fail "Action TYPE_ACTE enregistrer parent seul : HTTP 201 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+if value.get("champs") != [] or value.get("necessaires") != []:
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : enfants absents doivent être vides {value}")
+if (value.get("parent") or {}).get("id") != "TEST_TYPE_AGG_SIMPLE":
+    raise SystemExit(f"Action TYPE_ACTE enregistrer : parent simple incorrect {value.get('parent')}")
+PY
+http_request -b "$COOKIE" -X DELETE \
+  -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/types-actes/$type_acte_simple_id"
+[[ "$HTTP_CODE" == "204" ]] ||
+  fail "Suppression TYPE_ACTE simple : HTTP 204 attendu, reçu $HTTP_CODE"
+type_acte_simple_id=""
+
+expect_problem 400 "Action TYPE_ACTE enregistrer clé inconnue et parent absent" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"inconnu":1}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+assert_error_key "inconnu" "Action TYPE_ACTE enregistrer clé inconnue"
+assert_error_key "parent" "Action TYPE_ACTE enregistrer parent absent"
+
+expect_problem 400 "Action TYPE_ACTE enregistrer structures invalides" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":[],"champs":{},"necessaires":"x"}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+for key in parent champs necessaires; do
+  assert_error_key "$key" "Action TYPE_ACTE enregistrer structures invalides"
+done
+
+expect_problem 400 "Action TYPE_ACTE enregistrer erreurs indexées" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG_INVALIDE","nom":"","operation":"INCONNUE","prix":-1},"champs":[{"nomchamp":"inconnu","obligatoire":2},{"idtypeacte":"X"},123],"necessaires":[null]}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+for key in parent.nom champs[1].idtypeacte champs[1].nomchamp "champs[2]" \
+    "necessaires[0]"; do
+  assert_error_key "$key" "Action TYPE_ACTE enregistrer erreurs indexées"
+done
+
+expect_problem 400 "Action TYPE_ACTE enregistrer opération invalide" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG_INVALIDE","nom":"Type invalide","operation":"INCONNUE","prix":0},"champs":[],"necessaires":[]}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+assert_error_key "parent.operation" "Action TYPE_ACTE enregistrer opération invalide"
+expect_problem 404 "Action TYPE_ACTE enregistrer rollback opération" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes/TEST_TYPE_AGG_INVALIDE"
+
+expect_problem 400 "Action TYPE_ACTE enregistrer doublon de champ" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG_INVALIDE","nom":"Type invalide","operation":"AUTRE","prix":0},"champs":[{"nomchamp":"designation","obligatoire":1},{"nomchamp":"designation","obligatoire":0}]}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+assert_error_key "champs[1].nomchamp" "Action TYPE_ACTE enregistrer doublon de champ"
+expect_problem 404 "Action TYPE_ACTE enregistrer rollback doublon" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes/TEST_TYPE_AGG_INVALIDE"
+
+expect_problem 400 "Action TYPE_ACTE enregistrer nécessaire inconnu" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"id":"TEST_TYPE_AGG_INVALIDE","nom":"Type invalide","operation":"AUTRE","prix":0},"champs":[],"necessaires":[{"idtyperequis":"TEST_TYPE_INCONNU"}]}' \
+  "$BASE_URL/api/v1/apj/types-actes/actions/enregistrer"
+assert_error_key "necessaires[0].idtyperequis" "Action TYPE_ACTE enregistrer nécessaire inconnu"
+expect_problem 404 "Action TYPE_ACTE enregistrer rollback nécessaire" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes/TEST_TYPE_AGG_INVALIDE"
+
+expect_problem 404 "Action TYPE_ACTE enregistrer modification inexistante" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"nom":"Absent","operation":"AUTRE","prix":0}}' \
+  "$BASE_URL/api/v1/apj/types-actes/TEST_TYPE_INCONNU/actions/enregistrer"
+
+# Modification en échec sur l'auto-dépendance : le parent modifié, la
+# suppression des anciens enfants et les nouveaux ajouts doivent être annulés.
+expect_problem 400 "Action TYPE_ACTE enregistrer auto-dépendance" \
+  -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"nom":"Ne doit pas etre applique","operation":"AUTRE","prix":999},"champs":[{"nomchamp":"designation","obligatoire":1}],"necessaires":[{"idtyperequis":"TEST_TYPE_AGG"}]}' \
+  "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id/actions/enregistrer"
+assert_error_key "necessaires[0].idtyperequis" "Action TYPE_ACTE enregistrer auto-dépendance"
+http_request -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "GET TYPE_ACTE après rollback modification"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+if value.get("nom") != "Type agrégé" or value.get("prix") != 800.0:
+    raise SystemExit(f"Action TYPE_ACTE rollback modification : parent altéré {value}")
+PY
+http_request -b "$COOKIE" \
+  "$BASE_URL/api/v1/apj/types-actes-champs?page=1&pageSize=25&idtypeacte=$type_acte_action_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "Liste TYPE_ACTE_CHAMP après rollback modification"
+python3 - "$HTTP_BODY" "$old_agg_champ_id" <<'PY'
+import json
+import sys
+rows = json.load(open(sys.argv[1], encoding='utf-8'))["rows"]
+if len(rows) != 2 or not any(row.get("id") == sys.argv[2] for row in rows):
+    raise SystemExit(f"Action TYPE_ACTE rollback modification : champs altérés {rows}")
+PY
+http_request -b "$COOKIE" \
+  "$BASE_URL/api/v1/apj/types-actes-necessaires?page=1&pageSize=25&idtypemere=$type_acte_action_id"
+[[ "$HTTP_CODE" == "200" ]] || fail "Liste TYPE_ACTE_NECESSAIRE après rollback modification"
+python3 - "$HTTP_BODY" "$old_agg_necessaire_id" <<'PY'
+import json
+import sys
+rows = json.load(open(sys.argv[1], encoding='utf-8'))["rows"]
+if len(rows) != 1 or rows[0].get("id") != sys.argv[2]:
+    raise SystemExit(f"Action TYPE_ACTE rollback modification : nécessaires altérés {rows}")
+PY
+
+# Modification réussie : les collections sont intégralement remplacées.
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"nom":"Type agrégé modifié","operation":"AUTRE","prix":1200,"personnesmin":2},"champs":[{"nomchamp":"idactecible","obligatoire":1}],"necessaires":[{"idtyperequis":"CERTIFICATION"}]}' \
+  "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id/actions/enregistrer"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Action TYPE_ACTE enregistrer modification : HTTP 200 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+assert_json_content_type "Action TYPE_ACTE enregistrer modification"
+type_acte_action_children="$(python3 - "$HTTP_BODY" "$old_agg_champ_id" "$old_agg_necessaire_id" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+old_champ, old_necessaire = sys.argv[2], sys.argv[3]
+parent = value.get("parent")
+attendu = {
+    "id": "TEST_TYPE_AGG",
+    "nom": "Type agrégé modifié",
+    "operation": "AUTRE",
+    "prix": 1200.0,
+    "dureevaliditemois": None,
+    "personnesmin": 2,
+    "personnesmax": None,
+    "ageminimum": None,
+    "ciblepossible": 0,
+}
+if parent != attendu:
+    raise SystemExit(f"Action TYPE_ACTE modification : parent incorrect {parent}")
+champs = value.get("champs")
+if not isinstance(champs, list) or len(champs) != 1:
+    raise SystemExit(f"Action TYPE_ACTE modification : champs incorrects {champs}")
+c = champs[0]
+if (c.get("id") == old_champ or c.get("idtypeacte") != "TEST_TYPE_AGG"
+        or c.get("nomchamp") != "idactecible" or c.get("obligatoire") != 1):
+    raise SystemExit(f"Action TYPE_ACTE modification : champ incorrect {c}")
+necessaires = value.get("necessaires")
+if not isinstance(necessaires, list) or len(necessaires) != 1:
+    raise SystemExit(f"Action TYPE_ACTE modification : nécessaires incorrects {necessaires}")
+n = necessaires[0]
+if (n.get("id") == old_necessaire or n.get("idtypemere") != "TEST_TYPE_AGG"
+        or n.get("idtyperequis") != "CERTIFICATION"):
+    raise SystemExit(f"Action TYPE_ACTE modification : nécessaire incorrect {n}")
+print(c["id"])
+print(n["id"])
+PY
+)"
+new_agg_champ_id="$(printf '%s\n' "$type_acte_action_children" | sed -n '1p')"
+new_agg_necessaire_id="$(printf '%s\n' "$type_acte_action_children" | sed -n '2p')"
+expect_problem 404 "Ancien champ TYPE_ACTE remplacé supprimé" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes-champs/$old_agg_champ_id"
+expect_problem 404 "Ancien nécessaire TYPE_ACTE remplacé supprimé" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes-necessaires/$old_agg_necessaire_id"
+if [[ "$DB_CHECK" == "1" ]]; then
+  counts_db="$(sql_scalar "SELECT (SELECT COUNT(*) FROM TYPE_ACTE_CHAMP WHERE IDTYPEACTE='$type_acte_action_id') || '|' || (SELECT COUNT(*) FROM TYPE_ACTE_NECESSAIRE WHERE IDTYPEMERE='$type_acte_action_id') FROM DUAL;")"
+  [[ "$counts_db" == "1|1" ]] ||
+    fail "Action TYPE_ACTE enregistrer modification : enfants en base $counts_db au lieu de 1|1"
+  ancien_db="$(sql_scalar "SELECT (SELECT COUNT(*) FROM TYPE_ACTE_CHAMP WHERE ID='$old_agg_champ_id') || '|' || (SELECT COUNT(*) FROM TYPE_ACTE_NECESSAIRE WHERE ID='$old_agg_necessaire_id') FROM DUAL;")"
+  [[ "$ancien_db" == "0|0" ]] ||
+    fail "Action TYPE_ACTE enregistrer modification : anciens enfants encore en base $ancien_db"
+fi
+
+# Modification sans tableaux : les deux collections sont vidées.
+http_request -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -H "X-CSRF-Token: $csrf" \
+  -d '{"parent":{"nom":"Type agrégé vidé","operation":"AUTRE","prix":1300}}' \
+  "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id/actions/enregistrer"
+[[ "$HTTP_CODE" == "200" ]] ||
+  fail "Action TYPE_ACTE enregistrer vidage : HTTP 200 attendu, reçu $HTTP_CODE ($(cat "$HTTP_BODY"))"
+python3 - "$HTTP_BODY" <<'PY'
+import json
+import sys
+value = json.load(open(sys.argv[1], encoding='utf-8'))
+if value.get("champs") != [] or value.get("necessaires") != []:
+    raise SystemExit(f"Action TYPE_ACTE vidage : enfants non vidés {value}")
+if (value.get("parent") or {}).get("nom") != "Type agrégé vidé":
+    raise SystemExit(f"Action TYPE_ACTE vidage : parent incorrect {value.get('parent')}")
+PY
+expect_problem 404 "Champ TYPE_ACTE supprimé par vidage" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes-champs/$new_agg_champ_id"
+expect_problem 404 "Nécessaire TYPE_ACTE supprimé par vidage" \
+  -b "$COOKIE" "$BASE_URL/api/v1/apj/types-actes-necessaires/$new_agg_necessaire_id"
+
+http_request -b "$COOKIE" -X DELETE \
+  -H "X-CSRF-Token: $csrf" \
+  "$BASE_URL/api/v1/apj/types-actes/$type_acte_action_id"
+[[ "$HTTP_CODE" == "204" ]] ||
+  fail "Suppression TYPE_ACTE agrégé : HTTP 204 attendu, reçu $HTTP_CODE"
+type_acte_action_id=""
 
 # --- API REST des personnes -------------------------------------------------
 

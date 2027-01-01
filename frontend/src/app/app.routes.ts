@@ -10,6 +10,7 @@ import { LayoutComponent } from './layout.component';
 import { CartePageComponent } from './features/carte/carte-page.component';
 import { DashboardPageComponent } from './features/dashboard/dashboard-page.component';
 import { ActeSaisiePageComponent } from './features/commune/acte-saisie-page.component';
+import { TypeActePageComponent } from './features/commune/type-acte-page.component';
 import { AppearancePageComponent } from './features/appearance/appearance-page.component';
 
 function redirectionAccueil(): string {
@@ -57,6 +58,24 @@ export const routes: Routes = [
         data: {
           apjView: 'edit',
           apjResource: 'actes',
+          apjCapability: 'update',
+          apjRequiresId: true,
+        },
+      },
+      // Routes dédiées de configuration d'un type d'acte, avant les routes génériques.
+      {
+        path: 'apj/types-actes/nouvelle',
+        component: TypeActePageComponent,
+        canActivate: [apjProtectedResourceGuard],
+        data: { apjView: 'create', apjResource: 'types-actes', apjCapability: 'create' },
+      },
+      {
+        path: 'apj/types-actes/:id/modifier',
+        component: TypeActePageComponent,
+        canActivate: [apjProtectedResourceGuard],
+        data: {
+          apjView: 'edit',
+          apjResource: 'types-actes',
           apjCapability: 'update',
           apjRequiresId: true,
         },

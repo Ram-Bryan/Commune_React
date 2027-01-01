@@ -3,6 +3,7 @@ package api.registre;
 import bean.ClassFille;
 import bean.ClassMAPTable;
 import bean.ClassMere;
+import api.action.ActionAvecCorps;
 import api.annotation.ApjAction;
 import api.annotation.ApjChamp;
 import api.annotation.ApjLookup;
@@ -549,7 +550,19 @@ public final class ApjRegistre {
                             "Action APJ dupliquée : " + marques[i].nom());
                 }
             }
-            actions.add(new ActionRessource(marques[i].nom(), marques[i].type()));
+            if (marques[i].type() == null) {
+                throw new IllegalStateException(
+                        "Action APJ sans type : " + marques[i].nom());
+            }
+            if (marques[i].type() == TypeAction.ENREGISTRER
+                    && !ActionAvecCorps.class.isAssignableFrom(modele)) {
+                throw new IllegalStateException(
+                        "L'action APJ ENREGISTRER " + marques[i].nom()
+                                + " exige une implémentation de ActionAvecCorps pour "
+                                + modele.getName() + ".");
+            }
+            actions.add(new ActionRessource(
+                    marques[i].nom(), marques[i].type(), marques[i].publiee()));
         }
         return actions.toArray(new ActionRessource[actions.size()]);
     }

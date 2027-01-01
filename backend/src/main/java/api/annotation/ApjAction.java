@@ -19,4 +19,11 @@ public @interface ApjAction {
     String nom();
 
     TypeAction type();
+
+    /**
+     * Indique si l'action est publiée dans {@code GET /api/v1/apj/metadata}.
+     * Une action interne peut être déclarée avec {@code publiee = false} tout
+     * en restant appelable par son endpoint explicite.
+     */
+    boolean publiee() default true;
 }
